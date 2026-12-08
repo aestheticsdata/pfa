@@ -1,0 +1,62 @@
+# Deploy on every push to master, once `checks` has passed (PFA-308).
+#
+# The deploy itself is unchanged: the CI runs the same nest-api/deploy-api.sh and
+# front/deploy-front.sh as the laptop did — release folder, build on ks-b, atomic switch, automatic
+# rollback, changelog, report to Zeus. The only difference is where they start from: a container
+# on ks-b that reaches ks-b over SSH with a deploy key, instead of the laptop.
+#
+# Only what changed is deployed: a push that touches front/ alone does not redeploy the API.
+
+when:
+  - event: push
+    branch: master
+
+depends_on:
+  - checks
+
+# The steps run in order; one whose `path` did not change is skipped.
+steps:
+  - name: deploy-api
+    image: node:24.11.1-bookworm
+    environment:
+      KS_B_DEPLOY_KEY:
+        from_secret: ks_b_deploy_key
+      PFA_CHECKS_PASSED_IN_CI: "1"
+      # Only `prisma generate` reads it during the build on ks-b; the running API gets the real
+      # one from pm2's ecosystem file there.
+      DATABASE_URL: mysql://ci:ci@localhost:3306/ci
+    commands:
+      - bash .woodpecker/scripts/sshSetup.sh
+      - bash .woodpecker/scripts/prepareCheckout.sh
+      - npm install -g pnpm@12.2.1 >/dev/null
+      - bash nest-api/deploy-api.sh
+    when:
+      - path: nest-api/**
+
+  # After the API, never at the same time: steps without `depends_on` run one after another.
+  - name: deploy-front
+    image: node:24.11.1-bookworm
+    environment:
+      KS_B_DEPLOY_KEY:
+        from_secret: ks_b_deploy_key
+      PFA_CHECKS_PASSED_IN_CI: "1"
+    commands:
+      - bash .woodpecker/scripts/sshSetup.sh
+      - bash .woodpecker/scripts/prepareCheckout.sh
+      - npm install -g pnpm@12.2.1 >/dev/null
+      - bash front/deploy-front.sh
+    when:
+      - path: front/**
+
+  # The API as a container image, built on ks-b's Docker and tagged with the commit. Production
+  # still runs under pm2: this keeps an image of every release ready for the day it does not.
+  - name: api-image
+    image: node:24.11.1-bookworm
+    environment:
+      KS_B_DEPLOY_KEY:
+        from_secret: ks_b_deploy_key
+    commands:
+      - bash .woodpecker/scripts/sshSetup.sh
+      - bash .woodpecker/scripts/buildApiImage.sh
+    when:
+      - path: nest-api/**

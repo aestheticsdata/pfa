@@ -362,6 +362,12 @@ ensure_gate_node() {
 FRONT_DEPS_INSTALLED="false"
 
 check_quality_gate() {
+  # PFA-308. The Woodpecker pipeline runs these same checks (.woodpecker/checks.yaml) and only
+  # starts a deploy once they pass, so a CI deploy does not run them twice.
+  if [ "${PFA_CHECKS_PASSED_IN_CI:-}" = "1" ]; then
+    log "➡️  Quality gate — already passed in CI, skipped"
+    return 0
+  fi
   ensure_gate_node
   log "➡️  Quality gate — install check, Biome, types, unit tests (node $(node -v))"
 
