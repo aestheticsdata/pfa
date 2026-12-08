@@ -1,4 +1,5 @@
-# Deploy on every push to master, once `checks` has passed (PFA-308).
+# Deploy on every push to master (PFA-308), straight away: the PR pipeline already ran the checks
+# on that code, and they no longer run again on master (PFA-311).
 #
 # The deploy itself is unchanged: the CI runs the same nest-api/deploy-api.sh and
 # front/deploy-front.sh as the laptop did — release folder, build on ks-b, atomic switch, automatic
@@ -10,9 +11,6 @@
 when:
   - event: push
     branch: master
-
-depends_on:
-  - checks
 
 # The steps run in order; one whose `path` did not change is skipped.
 steps:

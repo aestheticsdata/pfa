@@ -1,11 +1,18 @@
-# Fast checks on every push and pull request (PFA-308): lint, types, unit tests — the same ones the
-# deploy scripts used to run on the laptop. No build and no e2e here: that is a rule, not a gap.
+# Fast checks on every pull request and every push to a branch (PFA-308): lint, types, unit tests —
+# the same ones the deploy scripts used to run on the laptop. No build and no e2e here: that is a
+# rule, not a gap.
+#
+# Not on master (PFA-311): what lands there is a squash of a PR these checks already passed, so
+# re-running them only held the deploy back a minute or two.
 #
 # Runs on the Woodpecker server on ks-b (https://ci.1991computer.com), each step in its own
 # throwaway container. The two steps have no `depends_on` between them, so they run in parallel.
 
 when:
-  - event: [push, pull_request]
+  - event: push
+    branch:
+      exclude: master
+  - event: pull_request
 
 steps:
   - name: api
