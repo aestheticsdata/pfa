@@ -11,7 +11,7 @@ import { useState } from "react";
 
 import type { ControlProps } from "@components/panel/overview/interfaces/overviewTypes";
 
-const PRESETS = [0, 10, 50, 120, 250, 500];
+const PRESETS = [0, 50, 250, 500, 1000, 2000];
 const STEP = 10;
 const STEPPER =
   "size-11 shrink-0 rounded-ctl border border-line bg-panel2 font-mono text-lg font-medium disabled:cursor-default disabled:opacity-35 tablet:size-8.5";

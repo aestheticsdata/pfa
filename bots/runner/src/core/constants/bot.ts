@@ -26,3 +26,11 @@ export const LOAD_PACE = {
   daily: "daily",
   burst: "burst",
 } as const;
+
+/**
+ * The load-bot ceiling (PFA-309). Measured on ks-b: about 2.2 MB of runner memory per bot that has
+ * visited, so 2,000 bots hold about 4.4 GB out of the 15 GB the box keeps available. Past that, the
+ * runner's in-memory model of each bot would have to change. Throughput stays bounded on its own
+ * (50 visits at once, `maxRps`).
+ */
+export const MAX_BOTS = 2000;

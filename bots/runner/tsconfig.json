@@ -20,7 +20,8 @@
       "@apps/*": ["src/apps/*"],
       "@cli/*": ["src/cli/*"],
       "@pfa-api/*": ["../../nest-api/src/*"],
-      "@config/*": ["../../nest-api/src/config/*"]
+      "@config/*": ["../../nest-api/src/platform/config/*"],
+      "@contexts/*": ["../../nest-api/src/contexts/*"]
     }
   },
   "include": ["src/**/*.ts", "vitest.config.ts"]

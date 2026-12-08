@@ -1,4 +1,5 @@
 import { createControlServer } from "@core/control/controlServer";
+import { DiskGuard } from "@core/limits/diskGuard";
 import { fakeRunner } from "@core/testing/fakeRunner";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -9,8 +10,8 @@ import type { FakeRunnerOptions } from "@core/testing/interfaces/fakeRunnerTypes
 const TOKEN = "s".repeat(40);
 let server: Server | undefined;
 
-async function start(options: FakeRunnerOptions = {}): Promise<string> {
-  const created = createControlServer({ runner: await fakeRunner(options), token: TOKEN });
+async function start(options: FakeRunnerOptions = {}, disk?: DiskGuard): Promise<string> {
+  const created = createControlServer({ runner: await fakeRunner(options), token: TOKEN, disk });
   server = created;
   await new Promise<void>((resolve) => created.listen(0, "127.0.0.1", resolve));
   return `http://127.0.0.1:${(created.address() as AddressInfo).port}`;
@@ -169,5 +170,27 @@ describe("control API", () => {
     server?.close();
     const without = await start();
     expect((await fetch(`${without}/accounts/bot-0/disable`, { method: "POST", headers: auth })).status).toBe(502);
+  });
+
+  it("refuses to switch the load bots on while the disk is nearly full, and says so (PFA-309)", async () => {
+    let freeBytes = 1;
+    const disk = new DiskGuard({ minFreeBytes: 10, readFreeBytes: async () => freeBytes });
+    const base = await start({ loadBots: 2 }, disk);
+    const put = (enabled: boolean) =>
+      fetch(`${base}/load`, { method: "PUT", headers: auth, body: JSON.stringify({ enabled }) });
+
+    const refused = await put(true);
+    expect(refused.status).toBe(409);
+    expect(await (await fetch(`${base}/disk`, { headers: auth })).json()).toEqual({
+      freeBytes: 1,
+      minFreeBytes: 10,
+      low: true,
+    });
+    // Switching off is always allowed.
+    expect((await put(false)).status).toBe(200);
+
+    freeBytes = 100;
+    expect(await (await put(true)).json()).toEqual({ enabled: true });
+    await put(false);
   });
 });

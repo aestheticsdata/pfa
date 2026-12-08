@@ -3,6 +3,7 @@ import { loadReceipts } from "@apps/pfa/receipts/receiptImages";
 import { loadRunnerConfig } from "@core/config/runnerConfig";
 import { createControlServer } from "@core/control/controlServer";
 import { createRunner } from "@core/engine/bootstrap";
+import { DiskGuard, enforceDiskGuard, freeBytesOf } from "@core/limits/diskGuard";
 import { logger } from "@core/log/logger";
 
 /**
@@ -14,9 +15,15 @@ async function main(): Promise<void> {
   // Fails the boot if the fixed receipt set is not exactly what it must be.
   await loadReceipts();
   const runner = await createRunner(config, pfaApp(process.env));
+  // Checked before the bots resume: a restart on a nearly full disk brings no load bot back.
+  const disk = new DiskGuard({ minFreeBytes: config.disk.minFreeBytes, readFreeBytes: freeBytesOf(config.disk.path) });
+  await enforceDiskGuard(disk, runner);
   runner.resume();
+  const diskTimer = setInterval(() => {
+    enforceDiskGuard(disk, runner).catch((error: unknown) => logger.warn("disk guard", { error: String(error) }));
+  }, config.disk.checkEveryMs);
 
-  const server = createControlServer({ runner, token: config.controlToken });
+  const server = createControlServer({ runner, token: config.controlToken, disk });
   server.listen(config.controlPort, config.controlHost, () => {
     logger.info("control API listening", {
       host: config.controlHost,
@@ -26,6 +33,7 @@ async function main(): Promise<void> {
   });
 
   const shutdown = () => {
+    clearInterval(diskTimer);
     server.close();
     process.exit(0);
   };

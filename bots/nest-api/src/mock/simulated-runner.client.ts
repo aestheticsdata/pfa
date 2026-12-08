@@ -1,4 +1,4 @@
-import { LOAD_PACE } from "#app/contracts/panel.js";
+import { LOAD_PACE, MAX_LOAD_BOTS } from "#app/contracts/panel.js";
 import { isQuiet, quietSnapshot } from "#app/infrastructure/quiet-hours.js";
 import { SeededRandom } from "#app/mock/seeded-random.js";
 
@@ -39,7 +39,7 @@ const QUARTERS = 4;
 const QUARTER_MS = HOUR_MS / QUARTERS;
 const QUARTER_SHARES = [0.4, 0.1, 0.3, 0.2];
 const MB = 1024 * 1024;
-const LIMITS = { maxBots: 500, maxRps: 40, uploadBudgetBytes: 400 * MB, uploadWindowDays: 365 };
+const LIMITS = { maxBots: MAX_LOAD_BOTS, maxRps: 40, uploadBudgetBytes: 400 * MB, uploadWindowDays: 365 };
 const DAILY = ["saturnus", "ceres", "janus", "minerva"];
 const TIME_ZONE = "Europe/Paris";
 const BOOT_TARGET = 120;

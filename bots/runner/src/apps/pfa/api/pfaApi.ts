@@ -7,7 +7,7 @@ import type { AppClient } from "@core/http/appClient";
 import type { AuthSession } from "@core/interfaces/appTypes";
 import type { HttpResponse } from "@core/interfaces/httpTypes";
 // The API's own DTO is the source of truth for the payload: when the back changes, this stops compiling.
-import type { CreateSpendingDto } from "@pfa-api/spendings/dto/create-spending.dto";
+import type { CreateSpendingDto } from "@pfa-api/contexts/spending/interface/dto/create-spending.dto";
 
 const UNKNOWN_USER = "User does not exist";
 const CSRF_REFUSED = "Invalid CSRF token";
