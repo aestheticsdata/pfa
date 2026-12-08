@@ -1,0 +1,36 @@
+# Fast checks on every push and pull request (PFA-308): lint, types, unit tests — the same ones the
+# deploy scripts used to run on the laptop. No build and no e2e here: that is a rule, not a gap.
+#
+# Runs on the Woodpecker server on ks-b (https://ci.1991computer.com), each step in its own
+# throwaway container. The two steps have no `depends_on` between them, so they run in parallel.
+
+when:
+  - event: [push, pull_request]
+
+steps:
+  - name: api
+    image: node:24.11.1-bookworm-slim
+    directory: nest-api
+    depends_on: []
+    environment:
+      # `prisma generate` needs a URL to parse, never a database.
+      DATABASE_URL: mysql://ci:ci@localhost:3306/ci
+    commands:
+      - npm install -g pnpm@12.2.1 >/dev/null
+      - pnpm install --frozen-lockfile
+      - pnpm exec prisma generate
+      - pnpm exec biome ci .
+      - pnpm exec tsc --noEmit -p tsconfig.json
+      - NODE_OPTIONS=--experimental-vm-modules pnpm exec jest
+
+  - name: front
+    image: node:22.20.0-bookworm-slim
+    directory: front
+    depends_on: []
+    commands:
+      - npm install -g pnpm@12.2.1 >/dev/null
+      - pnpm install --frozen-lockfile
+      - pnpm exec biome ci ./src
+      - node scripts/checkTypePlacement.mjs
+      - pnpm exec tsc --noEmit -p tsconfig.json
+      - pnpm test

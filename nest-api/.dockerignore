@@ -1,0 +1,17 @@
+node_modules
+dist
+coverage
+generated
+invoicesUpload
+dump.rdb
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+prisma.config.js
+prisma.config.js.map
+prisma.config.d.ts
+deploy-api.sh
+ecosystem.config.js
+Dockerfile
+.dockerignore
