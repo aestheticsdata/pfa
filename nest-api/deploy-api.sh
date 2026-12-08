@@ -673,9 +673,18 @@ EOF
   ######################################
   # Rsync ecosystem.config.js
   ######################################
-  log "➡️  Syncing ecosystem.config.js"
-
-  scp "$SCRIPT_DIR/ecosystem.config.js" "$REMOTE_USER_HOST:$API_ROOT/ecosystem.config.js"
+  # The file holds the API's production secrets, so it is gitignored and lives on the laptop. A CI
+  # checkout (PFA-308) has no copy: it keeps the one already on ks-b, which the last laptop deploy
+  # put there. Changing an env value is then a laptop deploy, or an edit on ks-b.
+  if [ -f "$SCRIPT_DIR/ecosystem.config.js" ]; then
+    log "➡️  Syncing ecosystem.config.js"
+    scp "$SCRIPT_DIR/ecosystem.config.js" "$REMOTE_USER_HOST:$API_ROOT/ecosystem.config.js"
+  elif ssh "$REMOTE_USER_HOST" "test -f '$API_ROOT/ecosystem.config.js'"; then
+    log "➡️  No local ecosystem.config.js: keeping the one on the server"
+  else
+    echo "❌ ERROR: ecosystem.config.js is neither here nor on the server" >&2
+    exit 1
+  fi
 
   ######################################
   # Switch current ↔ backup (atomic)

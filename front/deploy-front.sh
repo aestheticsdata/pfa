@@ -484,7 +484,14 @@ deploy() {
   # NEXT_PUBLIC_ values are inlined at build time, so a missing file does not fail the build — it
   # ships a bundle with sign-ups reopened and error reporting switched off, and says nothing.
   # Checked before anything is uploaded, so a fresh clone fails here rather than on the server.
-  if [ ! -f "$SCRIPT_DIR/.env.production" ]; then
+  #
+  # A CI checkout (PFA-308) has no copy either: there, the build on ks-b takes the one already in the
+  # live release (the env-file copy before `pnpm build` below), so its presence is checked on ks-b.
+  if [ -f "$SCRIPT_DIR/.env.production" ]; then
+    :
+  elif ssh "$REMOTE_USER_HOST" "test -f '$CURRENT_DIR/.env.production'"; then
+    log "➡️  No local .env.production: the build uses the one in the live release on the server"
+  else
     echo "❌ ERROR: missing front/.env.production — copy .env.example and fill it in. It is not committed." >&2
     exit 1
   fi
