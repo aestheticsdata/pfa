@@ -17,7 +17,7 @@ export const makeSpendingSchema = (
   const isGroup = mode === SPENDING_MODAL_MODE.group;
   const labelMax = isGroup ? FIELD_LIMITS.groupLabel : FIELD_LIMITS.label;
   return z.object({
-    spendingLabel: z.string().min(1, validation.labelRequired).max(labelMax, common.tooLong(labelMax)),
+    spendingLabel: z.string().trim().min(1, validation.labelRequired).max(labelMax, common.tooLong(labelMax)),
     // Deliberately a string, not a number (COS-109): the field accepts an
     // arithmetic expression ("12+3"), evaluated on submit by @lib/amountExpression.
     spendingAmount: isGroup

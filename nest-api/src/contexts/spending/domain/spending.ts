@@ -1,4 +1,5 @@
 import type { NewSpending, SpendingRevision, SpendingState } from "@contexts/spending/domain/interfaces/spendingTypes";
+import { BlankSpendingLabel } from "@contexts/spending/domain/spending-errors";
 import { SPENDING_EVENT } from "@contexts/spending/domain/spending-events";
 import { AggregateRoot } from "@shared-kernel/aggregate-root";
 import { Money } from "@shared-kernel/money";
@@ -14,7 +15,7 @@ export class Spending extends AggregateRoot {
   }
 
   static record(input: NewSpending): Spending {
-    return new Spending({ ...input, receipt: null, groupId: null });
+    return new Spending({ ...input, label: Spending.labelOf(input.label), receipt: null, groupId: null });
   }
 
   static restore(state: SpendingState): Spending {
@@ -38,7 +39,7 @@ export class Spending extends AggregateRoot {
   }
 
   revise(revision: SpendingRevision): void {
-    this.state.label = revision.label;
+    this.state.label = Spending.labelOf(revision.label);
     this.state.amount = Money.of(revision.amount, this.state.amount.currency);
     this.state.categoryId = revision.categoryId;
   }
@@ -51,6 +52,13 @@ export class Spending extends AggregateRoot {
       subjectId: this.state.id,
       receipts: [this.state.receipt],
     });
+  }
+
+  /** A label is stored trimmed, and never blank (PFA-304). */
+  private static labelOf(label: string): string {
+    const trimmed = label.trim();
+    if (!trimmed) throw new BlankSpendingLabel();
+    return trimmed;
   }
 
   snapshot(): Readonly<SpendingState> {
