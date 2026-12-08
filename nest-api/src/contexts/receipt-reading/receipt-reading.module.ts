@@ -5,6 +5,7 @@ import { InvoiceImagesService } from "@contexts/receipt-reading/application/invo
 import { ReceiptAttachmentsService } from "@contexts/receipt-reading/application/receipt-attachments.service";
 import { ReceiptLinesService } from "@contexts/receipt-reading/application/receipt-lines.service";
 import { ReleaseReceiptsHandler } from "@contexts/receipt-reading/application/release-receipts.handler";
+import { BulkReadLock } from "@contexts/receipt-reading/domain/ports/bulk-read-lock";
 import { ProductTypeCatalog } from "@contexts/receipt-reading/domain/ports/product-type-catalog";
 import { QueuedReceiptRepository } from "@contexts/receipt-reading/domain/ports/queued-receipt.repository";
 import { ReceiptFileStore } from "@contexts/receipt-reading/domain/ports/receipt-file-store";
@@ -21,6 +22,7 @@ import {
 import { PrismaQueuedReceiptRepository } from "@contexts/receipt-reading/infrastructure/prisma-queued-receipt.repository";
 import { PrismaReceiptHolders } from "@contexts/receipt-reading/infrastructure/prisma-receipt-holders";
 import { PrismaReceiptLinesRepository } from "@contexts/receipt-reading/infrastructure/prisma-receipt-lines.repository";
+import { RedisBulkReadLock } from "@contexts/receipt-reading/infrastructure/redis-bulk-read-lock";
 import { SpendingEventSubscriptions } from "@contexts/receipt-reading/infrastructure/spending-event-subscriptions";
 import { InvoiceImagesController } from "@contexts/receipt-reading/interface/invoice-images.controller";
 import { ReceiptLinesController } from "@contexts/receipt-reading/interface/receipt-lines.controller";
@@ -54,6 +56,7 @@ import { Module } from "@nestjs/common";
     { provide: ReceiptHolders, useClass: PrismaReceiptHolders },
     { provide: ReceiptLinesRepository, useClass: PrismaReceiptLinesRepository },
     { provide: QueuedReceiptRepository, useClass: PrismaQueuedReceiptRepository },
+    { provide: BulkReadLock, useClass: RedisBulkReadLock },
     { provide: StoreDirectory, useClass: StoresServiceDirectory },
     { provide: ProductTypeCatalog, useClass: ProductTypesServiceCatalog },
   ],

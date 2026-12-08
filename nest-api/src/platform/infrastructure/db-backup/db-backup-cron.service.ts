@@ -2,6 +2,7 @@ import { exec } from "node:child_process";
 import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { isCronLeader } from "@cluster/clusterWorker";
 import type { DbBackupConfig } from "@config/db-backup.config";
 import { SshBackupService } from "@infrastructure/ssh-backup/ssh-backup.service";
 import type { ZeusCronOutcome } from "@infrastructure/zeus-report";
@@ -57,6 +58,8 @@ export class DbBackupCronService {
    */
   @Cron(BACKUP_SCHEDULE)
   async handleDbBackup(): Promise<void> {
+    // On several processes (PFA-312) one worker owns the scheduled jobs: one dump, one report.
+    if (!isCronLeader()) return;
     await withZeusReport(BACKUP_CRON_KEY, BACKUP_SCHEDULE, () => this.runBackup());
   }
 

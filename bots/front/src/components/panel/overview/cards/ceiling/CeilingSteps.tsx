@@ -45,7 +45,10 @@ const CeilingSteps = ({ steps }: CeilingStepsProps) => {
               <td className={CELL}>
                 {step.cpu}%<span className="text-dim"> / {step.cpuPeak}%</span>
               </td>
-              <td className={CELL}>{percent(step.appCpu)}</td>
+              <td className={CELL}>
+                {percent(step.appCpu)}
+                {step.appCores !== null && <span className="text-dim"> · {text.cores(step.appCores)}</span>}
+              </td>
               <td className={CELL}>{percent(step.runnerCpu)}</td>
               <td className={CELL}>{percent(step.memAvailable)}</td>
               <td className={CELL}>

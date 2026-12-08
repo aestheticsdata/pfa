@@ -16,6 +16,7 @@
     "types": ["node", "jest"],
     "paths": {
       "@config/*": ["./src/platform/config/*"],
+      "@cluster/*": ["./src/platform/cluster/*"],
       "@infrastructure/*": ["./src/platform/infrastructure/*"],
       "@redis/*": ["./src/platform/redis/*"],
       "@monitoring/*": ["./src/platform/monitoring/*"],

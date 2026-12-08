@@ -102,4 +102,31 @@ describe("ceilingView", () => {
       heap: 25,
     });
   });
+
+  it("says when the app, not the host, was the limit (PFA-312)", () => {
+    const [step] = report.steps;
+    const view = ceilingView({
+      ...report,
+      stopReason: CEILING_STOP.latency,
+      steps: [{ ...step, cpu: 0.27, appCpu: 0.136 }],
+    });
+    expect(view.steps[0].appCores).toBe(1.1);
+    expect(view.appBound).toEqual({ appCores: 1.1, hostCpu: 27 });
+  });
+
+  it("blames nothing on the app when the host was busy or stopped the test", () => {
+    const [step] = report.steps;
+    const busy = ceilingView({
+      ...report,
+      stopReason: CEILING_STOP.latency,
+      steps: [{ ...step, cpu: 0.8, appCpu: 0.5 }],
+    });
+    const host = ceilingView({
+      ...report,
+      stopReason: CEILING_STOP.cpu,
+      steps: [{ ...step, cpu: 0.27, appCpu: 0.136 }],
+    });
+    expect(busy.appBound).toBeNull();
+    expect(host.appBound).toBeNull();
+  });
 });
