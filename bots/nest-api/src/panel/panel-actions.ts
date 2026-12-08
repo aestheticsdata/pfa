@@ -10,4 +10,6 @@ export const CONTROL_ACTION = {
   botRestartSession: "bot.restart-session",
   actionToggle: "action.toggle",
   actionsEnableAll: "actions.enable-all",
+  ceilingStart: "ceiling.start",
+  ceilingStop: "ceiling.stop",
 } as const;

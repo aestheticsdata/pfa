@@ -1,12 +1,14 @@
 import { createServer } from "node:http";
-import { LOAD_PACE } from "@core/constants/bot";
+import { BOT_KIND, LOAD_PACE } from "@core/constants/bot";
 import { HTTP_METHOD } from "@core/constants/http";
 import { isAuthorized } from "@core/control/controlAuth";
+import { CeilingRefusedError } from "@core/engine/errors";
 import { logger } from "@core/log/logger";
 import { isValidQuietHours } from "@core/time/quietHours";
 
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
-import type { LoadPace } from "@core/interfaces/botTypes";
+import type { BotKind, LoadPace } from "@core/interfaces/botTypes";
+import type { CeilingSettings } from "@core/interfaces/ceilingTypes";
 import type { ControlServerOptions } from "@core/interfaces/controlTypes";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -26,7 +28,19 @@ interface Route {
   method: string;
   /** Path segments, decoded: `/bots/saturnus/restart-session` → `["bots", "saturnus", "restart-session"]`. */
   parts: string[];
+  query: URLSearchParams;
 }
+
+/**
+ * What a ceiling test drives itself while it runs (PFA-310): the panel cannot change it under the
+ * test's feet. Stopping the test first is one click.
+ */
+const LOCKED_BY_CEILING = new Set([
+  `${HTTP_METHOD.put} target`,
+  `${HTTP_METHOD.put} load`,
+  `${HTTP_METHOD.put} load-pace`,
+  `${HTTP_METHOD.put} ramp`,
+]);
 
 /**
  * The runner's control API — for the back-office (PFA-127) and for curl over SSH. Loopback only and
@@ -60,6 +74,7 @@ async function handle<TPersona>(req: IncomingMessage, options: ControlServerOpti
     req,
     method: req.method ?? HTTP_METHOD.get,
     parts: url.pathname.split("/").filter(Boolean).map(decodeURIComponent),
+    query: url.searchParams,
   };
   const answer = (await runnerRoutes(route, options)) ?? (await botRoutes(route, options));
   if (answer === undefined) {
@@ -71,11 +86,14 @@ async function handle<TPersona>(req: IncomingMessage, options: ControlServerOpti
 /** Runner-wide reads and settings. `undefined` = not one of these routes. */
 async function runnerRoutes<TPersona>(
   route: Route,
-  { runner, disk }: ControlServerOptions<TPersona>,
+  { runner, disk, ceiling }: ControlServerOptions<TPersona>,
 ): Promise<unknown> {
   const { req, method, parts } = route;
   const [resource, sub] = parts;
   const key = `${method} ${resource ?? ""}${parts.length > 1 ? "/*" : ""}`;
+  if (ceiling?.isRunning() && LOCKED_BY_CEILING.has(key)) {
+    throw new HttpError(409, "A ceiling test is running: stop it first");
+  }
 
   switch (key) {
     case `${HTTP_METHOD.get} status`:
@@ -122,6 +140,21 @@ async function runnerRoutes<TPersona>(
       const body = await readBody(req);
       return runner.setRamp({ step: readNumber(body, "step"), everySec: readNumber(body, "everySec") });
     }
+    // Wrapped: a bare `null` here would read as "not one of these routes".
+    case `${HTTP_METHOD.get} ceiling`:
+      return { report: ceiling?.snapshot() ?? null };
+    case `${HTTP_METHOD.post} ceiling`: {
+      if (!ceiling) throw new HttpError(404, "This runner offers no ceiling test");
+      const settings = readCeilingSettings(await readBody(req));
+      try {
+        return { report: await ceiling.start(settings) };
+      } catch (error) {
+        if (error instanceof CeilingRefusedError) throw new HttpError(error.status, error.message);
+        throw error;
+      }
+    }
+    case `${HTTP_METHOD.delete} ceiling`:
+      return { report: (await ceiling?.abort()) ?? null };
     case `${HTTP_METHOD.post} actions/*`:
       if (sub === "enable-all") {
         await runner.enableAllActions();
@@ -146,7 +179,7 @@ async function botRoutes<TPersona>(route: Route, { runner }: ControlServerOption
 
   if (resource === "bots") {
     if (method === HTTP_METHOD.get && !id) {
-      return runner.snapshotBots();
+      return runner.snapshotBots(readKind(route.query));
     }
     if (method === HTTP_METHOD.post && id === "bulk") {
       const body = await readBody(req);
@@ -229,6 +262,25 @@ function readPace(body: unknown): LoadPace {
     throw new HttpError(400, `"pace" must be one of ${Object.values(LOAD_PACE).join(", ")}`);
   }
   return value as LoadPace;
+}
+
+function readCeilingSettings(body: unknown): CeilingSettings {
+  return {
+    startBots: readNumber(body, "startBots"),
+    maxBots: readNumber(body, "maxBots"),
+    stepBots: readNumber(body, "stepBots"),
+    stepSec: readNumber(body, "stepSec"),
+  };
+}
+
+/** `?kind=daily`: the overview lists the few daily bots without fetching every load bot. */
+function readKind(query: URLSearchParams): BotKind | undefined {
+  const value = query.get("kind");
+  if (value === null) return undefined;
+  if (!Object.values<string>(BOT_KIND).includes(value)) {
+    throw new HttpError(400, `"kind" must be one of ${Object.values(BOT_KIND).join(", ")}`);
+  }
+  return value as BotKind;
 }
 
 function readIds(body: unknown): string[] {

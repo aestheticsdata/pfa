@@ -9,6 +9,7 @@ import type {
   AccountClosureInput,
   ActionToggle,
   BotsToggle,
+  CeilingInput,
   PushSubscriptionJson,
   QuietHoursInput,
   RampInput,
@@ -55,6 +56,15 @@ export async function setRamp(input: RampInput): Promise<ActionResult> {
     method: "PUT",
     body: { step: input.step, everySec: input.everySec },
   });
+}
+
+export async function startCeiling(input: CeilingInput): Promise<ActionResult> {
+  const { app: appId, ...settings } = input;
+  return change({ path: `${app(appId)}/ceiling`, method: "POST", body: settings });
+}
+
+export async function stopCeiling(appId: string): Promise<ActionResult> {
+  return change({ path: `${app(appId)}/ceiling`, method: "DELETE" });
 }
 
 export async function setQuietHours(input: QuietHoursInput): Promise<ActionResult> {

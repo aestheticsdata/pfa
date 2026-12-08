@@ -1,4 +1,5 @@
 import DailySwitch from "@components/panel/overview/controls/DailySwitch";
+import FindCeiling from "@components/panel/overview/controls/FindCeiling";
 import LoadPace from "@components/panel/overview/controls/LoadPace";
 import LoadSwitch from "@components/panel/overview/controls/LoadSwitch";
 import LoadTarget from "@components/panel/overview/controls/LoadTarget";
@@ -6,14 +7,14 @@ import QuietHours from "@components/panel/overview/controls/QuietHours";
 import RampUp from "@components/panel/overview/controls/RampUp";
 import Card from "@components/ui/Card";
 
-import type { ControlProps } from "@components/panel/overview/interfaces/overviewTypes";
+import type { ControlsCardProps } from "@components/panel/overview/interfaces/overviewTypes";
 
 /**
- * Daily switch, load switch, load target, ramp-up, load pace, quiet hours. One column on a phone and
+ * Daily switch, load switch, load target, ramp-up, load pace, find ceiling (PFA-310), quiet hours. One column on a phone and
  * on desktop; on a tablet the card goes full width in two columns (switches + target | ramp, pace +
  * quiet hours).
  */
-const ControlsCard = ({ app, status }: ControlProps) => (
+const ControlsCard = ({ app, status, ceiling }: ControlsCardProps) => (
   <Card
     className="tablet:grid tablet:grid-cols-2 desktop:block"
     testId="controls-card"
@@ -40,6 +41,11 @@ const ControlsCard = ({ app, status }: ControlProps) => (
       <LoadPace
         app={app}
         status={status}
+      />
+      <FindCeiling
+        app={app}
+        status={status}
+        ceiling={ceiling}
       />
       <QuietHours
         app={app}

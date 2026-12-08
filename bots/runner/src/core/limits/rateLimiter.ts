@@ -13,7 +13,7 @@ export class RateLimiter {
   private lastWaitAt = Number.NEGATIVE_INFINITY;
 
   constructor(
-    private readonly ratePerSecond: number,
+    private ratePerSecond: number,
     private readonly clock: Clock = Date.now,
   ) {
     if (!(ratePerSecond > 0)) {
@@ -21,6 +21,16 @@ export class RateLimiter {
     }
     this.tokens = ratePerSecond;
     this.last = clock();
+  }
+
+  /** A ceiling test raises the cap for its run, then puts it back (PFA-310). */
+  setRate(ratePerSecond: number): void {
+    if (!(ratePerSecond > 0)) {
+      throw new Error("RateLimiter needs a positive rate");
+    }
+    this.refill();
+    this.ratePerSecond = ratePerSecond;
+    this.tokens = Math.min(this.tokens, ratePerSecond);
   }
 
   /** Resolves when the caller may send one request. */

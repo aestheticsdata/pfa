@@ -121,6 +121,8 @@ export function statusView(status: RunnerStatus): StatusView {
       uploadBudgetMB: round(status.limits.uploadBudgetBytes / MB),
       windowDays: status.limits.uploadWindowDays,
     },
+    ceiling: status.ceilingLimits,
+    ceilingActive: status.ceilingActive,
     uploadBudget: uploadBudgetView(status.uploadBudget),
   };
 }

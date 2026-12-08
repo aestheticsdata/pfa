@@ -11,6 +11,7 @@ import type { RunnerConfig } from "@core/interfaces/configTypes";
 import type { UploadEntry } from "@core/interfaces/limitTypes";
 import type { DayActivity } from "@core/interfaces/metricsTypes";
 import type { PersistedRunnerState } from "@core/interfaces/runnerTypes";
+import type { JsonFile } from "@core/interfaces/storageTypes";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_STATE: PersistedRunnerState = { disabledBots: [], disabledActions: [] };
@@ -32,6 +33,7 @@ export async function createRunner<TPersona>(
     app,
     actions: await loadActions<TPersona>(app.actionsDir),
     limits: config.limits,
+    ceiling: config.ceiling,
     limiter: new RateLimiter(config.limits.maxRps),
     uploads: new UploadBudget({
       budgetBytes: config.limits.uploadBudgetBytes,
@@ -45,6 +47,11 @@ export async function createRunner<TPersona>(
     initialActivity: await readJson<DayActivity | undefined>(activityFile, undefined),
     saveActivity: (activity) => writeJson(activityFile, activity),
   });
+}
+
+/** Where the last ceiling test's report is kept (PFA-310): beside the app's state. */
+export function ceilingReportFile(config: RunnerConfig, appId: string): JsonFile {
+  return { path: join(config.stateDir, `${appId}-ceiling.json`) };
 }
 
 /** The old kill switch becomes the "Daily bots" switch: the load bots always had their own. */

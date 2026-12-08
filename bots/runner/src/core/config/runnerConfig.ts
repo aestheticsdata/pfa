@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { MAX_BOTS } from "@core/constants/bot";
+import { CEILING_CAPS, MAX_CEILING_BOTS } from "@core/constants/ceiling";
 
 import type { RunnerConfig } from "@core/interfaces/configTypes";
 
@@ -44,6 +45,15 @@ export function loadRunnerConfig(env: NodeJS.ProcessEnv): RunnerConfig {
       minFreeBytes: positiveInt(env.RUNNER_DISK_MIN_FREE_GB, DEFAULT_MIN_FREE_GB) * GB,
       checkEveryMs: DISK_CHECK_MS,
     },
+    ceiling: {
+      maxBots: boundedInt({ raw: env.RUNNER_CEILING_MAX_BOTS, fallback: MAX_CEILING_BOTS, max: MAX_CEILING_BOTS }),
+      maxRps: boundedInt({ raw: env.RUNNER_CEILING_MAX_RPS, ...CEILING_CAPS.maxRps }),
+      maxVisits: boundedInt({ raw: env.RUNNER_CEILING_MAX_VISITS, ...CEILING_CAPS.maxVisits }),
+    },
+    appProcesses: (env.RUNNER_APP_PROCESSES ?? "")
+      .split(",")
+      .map((needle) => needle.trim())
+      .filter(Boolean),
   };
 }
 

@@ -27,6 +27,7 @@ import type {
   BulkResult,
   LoadPace,
 } from "@core/interfaces/botTypes";
+import type { CeilingLimits, LoadWindow } from "@core/interfaces/ceilingTypes";
 import type { RequestRecord } from "@core/interfaces/httpTypes";
 import type {
   ActivityBucket,
@@ -123,6 +124,10 @@ export class Runner<TPersona = unknown> {
   /** Load bots the ramp has brought up, and their ramp order (the first `maxBots` of the app's). */
   private readonly spawned = new Set<string>();
   private readonly loadOrder: string[] = [];
+  /** Each load bot's place in the ramp order: past the current cap, it is not part of the pool shown. */
+  private readonly loadIndex = new Map<string, number>();
+  /** The caps of the ceiling test running now (PFA-310); `null` = the everyday ones. */
+  private ceiling: CeilingLimits | null = null;
   private lastStepAt = 0;
   private activeVisits = 0;
   private readonly activity = new TimeBuckets<ActivityBucket>({
@@ -146,18 +151,24 @@ export class Runner<TPersona = unknown> {
     if (app.bots.length > limits.maxBots) {
       throw new Error(`${app.bots.length} bots configured, above the hard cap of ${limits.maxBots}`);
     }
-    for (const profile of [...app.bots, ...(app.loadBots ?? []).slice(0, limits.maxBots)]) {
+    // A ceiling test may bring up more than the everyday cap: the pool is built for the larger one.
+    const pool = Math.max(limits.maxBots, deps.ceiling?.maxBots ?? 0);
+    for (const profile of [...app.bots, ...(app.loadBots ?? []).slice(0, pool)]) {
       assertSyntheticEmail(profile.email, app.syntheticDomain);
       if (this.bots.has(profile.id)) {
         throw new Error(`Two bots share the id "${profile.id}"`);
       }
       this.bots.set(profile.id, this.createRuntime(profile));
-      if (profile.kind === BOT_KIND.load) this.loadOrder.push(profile.id);
+      if (profile.kind === BOT_KIND.load) {
+        this.loadIndex.set(profile.id, this.loadOrder.length);
+        this.loadOrder.push(profile.id);
+      }
     }
     for (const action of deps.actions) {
       this.actionStats.set(action.name, { runs: 0, errors: 0 });
     }
     this.state = { ...deps.initialState };
+    this.recoverFromCeiling();
     // A file written before PFA-205 holds actions and errors only: the rest starts at zero. Its
     // 1-hour slices land in the first quarter of their hour.
     this.day.restore(
@@ -261,10 +272,78 @@ export class Runner<TPersona = unknown> {
    * time, down at once (the excess stops after its current action). Daily bots are never counted.
    */
   async setTarget(target: number): Promise<number> {
-    this.state.target = Math.max(0, Math.min(this.deps.limits.maxBots, Math.floor(target)));
+    this.state.target = Math.max(0, Math.min(this.botCap(), Math.floor(target)));
     await this.deps.saveState(this.state);
     this.rampNow();
     return this.state.target;
+  }
+
+  /**
+   * A ceiling test begins (PFA-310): the settings it replaces are kept in the state file — a restart
+   * mid-test puts them back — then the caps are raised for its run, the pace goes to burst and the
+   * ramp to "all at once": the test sets each step's target itself.
+   */
+  async enterCeiling(caps: CeilingLimits): Promise<void> {
+    const { target, loadPace, loadEnabled, ramp } = this.state;
+    this.state.ceilingRestore = { target, loadPace, loadEnabled, ramp };
+    this.ceiling = caps;
+    this.deps.limiter.setRate(caps.maxRps);
+    this.state.loadPace = LOAD_PACE.burst;
+    this.state.ramp = { step: caps.maxBots, everySec: 1 };
+    this.state.target = 0;
+    await this.setLoadEnabled(true);
+    logger.info("ceiling test on", { app: this.deps.app.id, ...caps });
+  }
+
+  /** One step of a ceiling test: this many load bots, brought up at once. */
+  async setCeilingTarget(target: number): Promise<number> {
+    this.lastStepAt = 0;
+    return this.setTarget(target);
+  }
+
+  /** The test is over: the everyday caps and settings come back, and the load bots stop. */
+  async leaveCeiling(): Promise<void> {
+    this.ceiling = null;
+    this.deps.limiter.setRate(this.deps.limits.maxRps);
+    this.applyCeilingRestore();
+    await this.setLoadEnabled(false);
+    logger.info("ceiling test off", { app: this.deps.app.id, target: this.state.target ?? 0 });
+  }
+
+  isCeilingActive(): boolean {
+    return this.ceiling !== null;
+  }
+
+  /**
+   * What the runner sent over the last `ms` (at most the 80 s the live window holds): the server's
+   * side of a ceiling step.
+   */
+  loadWindow(ms: number): LoadWindow {
+    const since = Date.now() - ms;
+    let requests = 0;
+    let actions = 0;
+    let errors = 0;
+    const latencies: number[] = [];
+    for (const { at, bucket } of this.activity.read()) {
+      if (at < since) continue;
+      requests += bucket.requests;
+      actions += bucket.actions;
+      errors += bucket.errors;
+      latencies.push(...bucket.latencies);
+    }
+    const span = Math.min(ms, RUNNER_SLICE_MS * RUNNER_SLICES) / 1000;
+    return {
+      requests,
+      rps: requests / span,
+      p50: percentile(latencies, 0.5),
+      p95: percentile(latencies, 0.95),
+      actions,
+      errors,
+      throttled: this.deps.limiter.throttledWithin(ms),
+      live: this.spawned.size,
+      activeVisits: this.activeVisits,
+      maxActiveVisits: this.maxActiveVisits(),
+    };
   }
 
   /**
@@ -428,25 +507,33 @@ export class Runner<TPersona = unknown> {
     }
   }
 
+  /**
+   * Counted from the states alone, not from full snapshots: the back-office reads this every 2 s and
+   * a ceiling test every sample, with up to 15,000 bots in the pool (PFA-310).
+   */
   status(): RunnerStatus {
     const now = Date.now();
-    const snapshots = this.snapshotBots();
     const counts: Record<string, number> = {};
-    for (const bot of snapshots) {
-      counts[bot.state] = (counts[bot.state] ?? 0) + 1;
+    const tally = { liveDaily: 0, totalDaily: 0, liveLoad: 0, totalLoad: 0 };
+    for (const bot of this.bots.values()) {
+      if (!this.inPool(bot)) continue;
+      const state = this.effectiveState(bot);
+      const live = state === BOT_STATE.active || state === BOT_STATE.sleeping;
+      counts[state] = (counts[state] ?? 0) + 1;
+      if (bot.profile.kind === BOT_KIND.daily) {
+        tally.totalDaily += 1;
+        if (live) tally.liveDaily += 1;
+      } else {
+        tally.totalLoad += 1;
+        if (live) tally.liveLoad += 1;
+      }
     }
-    const isLive = (bot: BotSnapshot) => bot.state === BOT_STATE.active || bot.state === BOT_STATE.sleeping;
-    const daily = snapshots.filter((bot) => bot.kind === BOT_KIND.daily);
-    const load = snapshots.filter((bot) => bot.kind === BOT_KIND.load);
     return {
       app: this.deps.app.id,
       running: this.isRunning(),
       dailyEnabled: this.dailyEnabled(),
       bots: counts,
-      liveDaily: daily.filter(isLive).length,
-      totalDaily: daily.length,
-      liveLoad: load.filter(isLive).length,
-      totalLoad: load.length,
+      ...tally,
       target: this.state.target ?? 0,
       spawned: this.spawned.size,
       ramp: this.ramp(),
@@ -454,13 +541,15 @@ export class Runner<TPersona = unknown> {
       loadPace: this.state.loadPace ?? LOAD_PACE.daily,
       nextStepInSec: this.nextStepInSec(now),
       activeVisits: this.activeVisits,
-      maxActiveVisits: MAX_ACTIVE_VISITS,
+      maxActiveVisits: this.maxActiveVisits(),
       actionsPerMin: countSince(this.recentActions, now - MINUTE_MS),
       errorsPerMin: countSince(this.recentErrors, now - MINUTE_MS),
       requestsPerMin: countSince(this.recentRequests, now - MINUTE_MS),
       rps: countSince(this.recentRequests, now - RPS_WINDOW_MS) / (RPS_WINDOW_MS / 1000),
       throttled: this.deps.limiter.throttledWithin(RPS_WINDOW_MS),
       limits: this.deps.limits,
+      ceilingLimits: this.deps.ceiling ?? null,
+      ceilingActive: this.ceiling !== null,
       uploadBudget: this.deps.uploads.snapshot(),
       quietHours: this.quietHours(),
     };
@@ -500,8 +589,11 @@ export class Runner<TPersona = unknown> {
     }));
   }
 
-  snapshotBots(): BotSnapshot[] {
-    return [...this.bots.values()].map((bot) => this.snapshotOf(bot));
+  /** The pool's bots, or one kind of them: the overview only needs the daily few, not 15,000 load bots. */
+  snapshotBots(kind?: BotKind): BotSnapshot[] {
+    return [...this.bots.values()]
+      .filter((bot) => this.inPool(bot) && (kind === undefined || bot.profile.kind === kind))
+      .map((bot) => this.snapshotOf(bot));
   }
 
   detail(botId: string): BotDetail | null {
@@ -675,7 +767,7 @@ export class Runner<TPersona = unknown> {
         bot.nextWakeAt = this.nextVisit(bot, now);
         continue;
       }
-      if (bot.nextWakeAt <= now && this.activeVisits < MAX_ACTIVE_VISITS) {
+      if (bot.nextWakeAt <= now && this.activeVisits < this.maxActiveVisits()) {
         bot.nextWakeAt = this.nextVisit(bot, now);
         void this.runWake(bot.profile.id);
       }
@@ -787,6 +879,58 @@ export class Runner<TPersona = unknown> {
 
   private ramp(): RampSettings {
     return this.state.ramp ?? DEFAULT_RAMP;
+  }
+
+  /** The most load bots the target may ask for: the everyday cap, or a ceiling test's. */
+  private botCap(): number {
+    return this.ceiling?.maxBots ?? this.deps.limits.maxBots;
+  }
+
+  private maxActiveVisits(): number {
+    return this.ceiling?.maxVisits ?? MAX_ACTIVE_VISITS;
+  }
+
+  /**
+   * A load bot past the current cap is not part of the pool: it is listed and counted only while a
+   * ceiling test can bring it up, or while it is still up.
+   */
+  private inPool(bot: BotRuntime<TPersona>): boolean {
+    if (bot.profile.kind !== BOT_KIND.load) return true;
+    return (this.loadIndex.get(bot.profile.id) ?? 0) < this.botCap() || this.spawned.has(bot.profile.id);
+  }
+
+  /** Puts back what a ceiling test replaced, and forgets it. */
+  private applyCeilingRestore(): void {
+    const restore = this.state.ceilingRestore;
+    if (!restore) return;
+    delete this.state.ceilingRestore;
+    this.state.target = restore.target;
+    this.state.loadPace = restore.loadPace;
+    this.state.loadEnabled = restore.loadEnabled;
+    this.state.ramp = restore.ramp;
+  }
+
+  /**
+   * At boot: a ceiling test that died with the last process leaves its restore point behind. Its
+   * settings come back, and the load bots stay off — the operator turns them on, not a crash. A
+   * target above the everyday cap is clamped, whatever wrote it.
+   */
+  private recoverFromCeiling(): void {
+    const crashed = this.state.ceilingRestore !== undefined;
+    if (crashed) {
+      this.applyCeilingRestore();
+      this.state.loadEnabled = false;
+      logger.warn("ceiling test interrupted by a restart: settings restored, load bots off", {
+        app: this.deps.app.id,
+      });
+    }
+    const clamped = Math.min(this.state.target ?? 0, this.deps.limits.maxBots);
+    if (crashed || clamped !== (this.state.target ?? 0)) {
+      this.state.target = clamped;
+      this.deps.saveState(this.state).catch((error: unknown) => {
+        logger.warn("state not saved", { app: this.deps.app.id, error: String(error) });
+      });
+    }
   }
 
   /** The load bots the operator wants up right now: the target, or none while the switch is off. */

@@ -18,6 +18,12 @@ const config = {
   // SYNTHETIC_ADMIN_TOKEN as in PFA's own ecosystem file.
   PFA_INTERNAL_API_URL: "http://127.0.0.1:6100/api",
   SYNTHETIC_ADMIN_TOKEN: "",
+
+  // "Find ceiling" (PFA-310): the app's processes, so the report shows their CPU apart from the
+  // runner's. The caps (RUNNER_CEILING_MAX_BOTS / _RPS / _VISITS) keep their defaults unless lowered.
+  RUNNER_APP_PROCESSES: "/var/www/pfa/,mysqld,redis-server",
+  // The runner's heap limit is one of the test's stop rules: room for a large test.
+  NODE_OPTIONS: "--max-old-space-size=8192",
 };
 
 module.exports = {

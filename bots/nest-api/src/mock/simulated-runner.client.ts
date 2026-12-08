@@ -1,12 +1,15 @@
-import { LOAD_PACE, MAX_LOAD_BOTS } from "#app/contracts/panel.js";
+import { ConflictException } from "@nestjs/common";
+import { CEILING_STATUS, LOAD_PACE, MAX_CEILING_BOTS, MAX_LOAD_BOTS } from "#app/contracts/panel.js";
 import { isQuiet, quietSnapshot } from "#app/infrastructure/quiet-hours.js";
 import { SeededRandom } from "#app/mock/seeded-random.js";
+import { simulateCeiling } from "#app/mock/simulated-ceiling.js";
 
 import type {
   ActionRun,
   BotSeed,
   SimulatedAction,
   SimulatedBot,
+  SimulatedCeilingRun,
   SimulationSeed,
   SimulationSlice,
 } from "#app/mock/interfaces/mockTypes.js";
@@ -17,6 +20,8 @@ import type {
   RunnerBotDetail,
   RunnerBotSpark,
   RunnerBulkResult,
+  RunnerCeilingReport,
+  RunnerCeilingSettings,
   RunnerQuietHours,
   RunnerQuietHoursInput,
   RunnerRamp,
@@ -45,6 +50,8 @@ const TIME_ZONE = "Europe/Paris";
 const BOOT_TARGET = 120;
 const BOOT_SPAWNED = 84;
 const MAX_ACTIVE_VISITS = 50;
+/** A ceiling test's caps, the runner's defaults (PFA-310). */
+const CEILING_LIMITS = { maxBots: MAX_CEILING_BOTS, maxRps: 1_000, maxVisits: 1_000 };
 /** Load bots that fail a lot, so the table has a few "degraded" rows. */
 const FLAKY = new Set([7, 23, 61]);
 /** Turned off by the operator, so the table has a few "paused" rows. */
@@ -120,6 +127,8 @@ export class SimulatedRunnerClient implements RunnerClient {
   /** A populated seed stands for a full week of history; a blank one starts today (PFA-227). */
   private readonly weekSpanDays: number;
   private ticks = 0;
+  /** The last ceiling test (PFA-310), simulated from the time alone. */
+  private ceilingRun: SimulatedCeilingRun | null = null;
   /** `floor(now / 1 h)` of the newest day slice. */
   private hour = Math.floor(Date.now() / HOUR_MS);
 
@@ -183,6 +192,8 @@ export class SimulatedRunnerClient implements RunnerClient {
       rps: requestsPerMin / 60,
       throttled: this.slices.slice(-10).some((slice) => slice.throttled),
       limits: LIMITS,
+      ceilingLimits: CEILING_LIMITS,
+      ceilingActive: this.ceilingRunning(),
       uploadBudget: {
         budgetBytes: LIMITS.uploadBudgetBytes,
         usedBytes: this.usedBytes,
@@ -255,8 +266,32 @@ export class SimulatedRunnerClient implements RunnerClient {
     });
   }
 
-  async bots(): Promise<RunnerBot[]> {
-    return this.fleet.map((bot) => this.toRunnerBot(bot));
+  async bots(kind?: string): Promise<RunnerBot[]> {
+    return this.fleet.filter((bot) => kind === undefined || bot.kind === kind).map((bot) => this.toRunnerBot(bot));
+  }
+
+  async ceiling(): Promise<RunnerCeilingReport | null> {
+    return this.ceilingRun && simulateCeiling({ run: this.ceilingRun, now: Date.now() });
+  }
+
+  async startCeiling(settings: RunnerCeilingSettings): Promise<RunnerCeilingReport> {
+    if (this.ceilingRunning()) {
+      throw new ConflictException("A ceiling test is already running", { errorCode: "RUNNER_CONFLICT" });
+    }
+    this.ceilingRun = { settings, startedAt: Date.now(), abortedAt: null };
+    return simulateCeiling({ run: this.ceilingRun, now: Date.now() });
+  }
+
+  async stopCeiling(): Promise<RunnerCeilingReport | null> {
+    if (this.ceilingRun && this.ceilingRunning()) this.ceilingRun.abortedAt = Date.now();
+    return this.ceiling();
+  }
+
+  private ceilingRunning(): boolean {
+    return (
+      this.ceilingRun !== null &&
+      simulateCeiling({ run: this.ceilingRun, now: Date.now() }).status === CEILING_STATUS.running
+    );
   }
 
   async bot(id: string): Promise<RunnerBotDetail | null> {

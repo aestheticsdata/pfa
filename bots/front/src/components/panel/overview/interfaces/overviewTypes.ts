@@ -1,6 +1,9 @@
 import type {
   ActivityPoint,
   BotView,
+  CeilingHostView,
+  CeilingStepView,
+  CeilingView,
   OverviewView,
   QuietHoursView,
   StatusView,
@@ -17,6 +20,23 @@ export interface OverviewProps {
 export interface ControlProps {
   app: string;
   status: StatusView;
+}
+
+/** The controls, with the last ceiling test: its step in progress shows under "Find ceiling". */
+export interface ControlsCardProps extends ControlProps {
+  ceiling: CeilingView | null;
+}
+
+export interface CeilingCardProps {
+  report: CeilingView;
+}
+
+export interface CeilingStepsProps {
+  steps: CeilingStepView[];
+}
+
+export interface CeilingHostProps {
+  host: CeilingHostView;
 }
 
 export interface QuietHoursProps {

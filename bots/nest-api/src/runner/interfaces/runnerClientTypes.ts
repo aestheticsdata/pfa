@@ -4,6 +4,8 @@ import type {
   RunnerBot,
   RunnerBotDetail,
   RunnerBulkResult,
+  RunnerCeilingReport,
+  RunnerCeilingSettings,
   RunnerQuietHours,
   RunnerQuietHoursInput,
   RunnerRamp,
@@ -20,7 +22,8 @@ export interface RunnerClient {
   history(): Promise<RunnerActivityPoint[]>;
   /** The last 24 h in 15-minute slices, counts per slice. */
   dayHistory(): Promise<RunnerActivityPoint[]>;
-  bots(): Promise<RunnerBot[]>;
+  /** Every bot, or one kind of them (`daily`: the overview's few, without the load bots). */
+  bots(kind?: string): Promise<RunnerBot[]>;
   bot(id: string): Promise<RunnerBotDetail | null>;
   actions(): Promise<RunnerAction[]>;
   /** The "Daily bots" switch. */
@@ -35,6 +38,10 @@ export interface RunnerClient {
   restartSession(id: string): Promise<boolean>;
   setAction(name: string, enabled: boolean): Promise<boolean>;
   enableAllActions(): Promise<void>;
+  /** The last ceiling test's report (PFA-310), `null` before the first. */
+  ceiling(): Promise<RunnerCeilingReport | null>;
+  startCeiling(settings: RunnerCeilingSettings): Promise<RunnerCeilingReport>;
+  stopCeiling(): Promise<RunnerCeilingReport | null>;
   /** Disables (or purges) the bot's account in its app, then blocks the bot. */
   closeAccount(id: string, purge: boolean): Promise<boolean>;
 }

@@ -3,6 +3,7 @@ import { AppsService } from "#app/apps/apps.service.js";
 import { AuditService } from "#app/audit/audit.service.js";
 import { BOT_KIND, BOTS_PAGE_SIZE, INCIDENT_STATUS, POPULATION } from "#app/contracts/panel.js";
 import { IncidentsService } from "#app/incidents/incidents.service.js";
+import { ceilingView } from "#app/panel/ceiling-view.js";
 import { CONTROL_ACTION } from "#app/panel/panel-actions.js";
 import {
   actionViews,
@@ -57,9 +58,14 @@ export class PanelService {
   async header(appId: string): Promise<PanelHeader> {
     const app = this.apps.get(appId);
     // An unreachable runner still gives a header (and the banner): the pages below say what failed.
-    const [apps, bots, actions, open] = await Promise.all([
+    // The count comes from the status: listing up to 15,000 bots every 2 s for one number would
+    // load the runner a ceiling test is measuring (PFA-310).
+    const [apps, botCount, actions, open] = await Promise.all([
       this.summaries(),
-      app.runner.bots().catch(() => []),
+      app.runner
+        .status()
+        .then((status) => status.totalDaily + status.totalLoad)
+        .catch(() => 0),
       app.runner.actions().catch(() => []),
       this.openIncidents(app),
     ]);
@@ -67,7 +73,7 @@ export class PanelService {
     return {
       app: summary,
       apps,
-      botCount: bots.length,
+      botCount,
       actionsOn: actions.filter((action) => action.enabled).length,
       actionsTotal: actions.length,
       refreshedAt: new Date().toISOString(),
@@ -77,13 +83,14 @@ export class PanelService {
 
   async overview(appId: string): Promise<OverviewView> {
     const app = this.apps.get(appId);
-    const [status, history, dayHistory, bots, actions, flagged] = await Promise.all([
+    const [status, history, dayHistory, bots, actions, flagged, ceiling] = await Promise.all([
       app.runner.status(),
       app.runner.history(),
       app.runner.dayHistory(),
-      app.runner.bots(),
+      app.runner.bots(BOT_KIND.daily),
       app.runner.actions(),
       this.flaggedAccounts(app.id),
+      app.runner.ceiling(),
     ]);
     return {
       status: statusView(status),
@@ -93,6 +100,7 @@ export class PanelService {
       dailyBots: bots
         .filter((bot) => bot.kind === BOT_KIND.daily)
         .map((bot) => botView({ bot, incident: flagged.has(bot.email) })),
+      ceiling: ceiling && ceilingView(ceiling),
     };
   }
 
@@ -285,6 +293,10 @@ export class PanelService {
         return { enabled: action.enabled };
       case CONTROL_ACTION.actionsEnableAll:
         return runner.enableAllActions();
+      case CONTROL_ACTION.ceilingStart:
+        return { status: (await runner.startCeiling(action.settings)).status };
+      case CONTROL_ACTION.ceilingStop:
+        return { status: (await runner.stopCeiling())?.status ?? null };
     }
   }
 

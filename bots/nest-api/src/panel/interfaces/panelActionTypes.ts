@@ -1,6 +1,11 @@
 import type { AuditActor } from "#app/audit/interfaces/auditTypes.js";
 import type { CONTROL_ACTION } from "#app/panel/panel-actions.js";
-import type { RunnerQuietHoursInput, RunnerRamp, RunnerToggle } from "#app/runner/interfaces/runnerApiTypes.js";
+import type {
+  RunnerCeilingSettings,
+  RunnerQuietHoursInput,
+  RunnerRamp,
+  RunnerToggle,
+} from "#app/runner/interfaces/runnerApiTypes.js";
 
 export type ControlAction =
   | { kind: typeof CONTROL_ACTION.dailySet; enabled: boolean }
@@ -12,7 +17,9 @@ export type ControlAction =
   | { kind: typeof CONTROL_ACTION.botsToggle; toggle: RunnerToggle }
   | { kind: typeof CONTROL_ACTION.botRestartSession; botId: string }
   | { kind: typeof CONTROL_ACTION.actionToggle; name: string; enabled: boolean }
-  | { kind: typeof CONTROL_ACTION.actionsEnableAll };
+  | { kind: typeof CONTROL_ACTION.actionsEnableAll }
+  | { kind: typeof CONTROL_ACTION.ceilingStart; settings: RunnerCeilingSettings }
+  | { kind: typeof CONTROL_ACTION.ceilingStop };
 
 /** One change, on one app, by someone. */
 export interface PanelChange {
