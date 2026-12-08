@@ -1,4 +1,6 @@
+import { CEILING_STATUS } from "@core/constants/ceiling";
 import { createControlServer } from "@core/control/controlServer";
+import { CeilingTest } from "@core/engine/ceilingTest";
 import { DiskGuard } from "@core/limits/diskGuard";
 import { fakeRunner } from "@core/testing/fakeRunner";
 import { afterEach, describe, expect, it } from "vitest";
@@ -192,5 +194,81 @@ describe("control API", () => {
     freeBytes = 100;
     expect(await (await put(true)).json()).toEqual({ enabled: true });
     await put(false);
+  });
+
+  it("filters the bot list by kind, and refuses an unknown one", async () => {
+    const base = await start({ emails: ["ceres@synthetic.test"], loadBots: 3 });
+    const daily = (await (await fetch(`${base}/bots?kind=daily`, { headers: auth })).json()) as { id: string }[];
+    expect(daily.map((bot) => bot.id)).toEqual(["bot-0"]);
+    expect((await fetch(`${base}/bots?kind=robot`, { headers: auth })).status).toBe(400);
+  });
+
+  it("runs a ceiling test, locks the load controls while it runs, and stops it", async () => {
+    const runner = await fakeRunner({
+      loadBots: 120,
+      maxBots: 50,
+      ceiling: { maxBots: 120, maxRps: 500, maxVisits: 200 },
+    });
+    const ceiling = new CeilingTest({
+      runner,
+      probe: {
+        sample: async () => ({
+          at: Date.now(),
+          cores: 4,
+          cpu: 0.2,
+          load1: 0.5,
+          memTotalBytes: 16 * 1024 ** 3,
+          memAvailableBytes: 8 * 1024 ** 3,
+          runnerCpu: 0.01,
+          appCpu: null,
+          rssBytes: 1,
+          heapUsedBytes: 1,
+          heapLimitBytes: 100,
+        }),
+      },
+      limits: { maxBots: 120, maxRps: 500, maxVisits: 200 },
+      initialReport: null,
+      saveReport: async () => {},
+    });
+    const created = createControlServer({ runner, token: TOKEN, ceiling });
+    server = created;
+    await new Promise<void>((resolve) => created.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${(created.address() as AddressInfo).port}`;
+
+    expect(await (await fetch(`${base}/ceiling`, { headers: auth })).json()).toEqual({ report: null });
+    const bad = await fetch(`${base}/ceiling`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ startBots: 10, maxBots: 500, stepBots: 50, stepSec: 30 }),
+    });
+    expect(bad.status).toBe(400);
+
+    const started = await fetch(`${base}/ceiling`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ startBots: 10, maxBots: 120, stepBots: 50, stepSec: 30 }),
+    });
+    expect(started.status).toBe(200);
+    expect(((await started.json()) as { report: { status: string } }).report.status).toBe(CEILING_STATUS.running);
+    const target = await fetch(`${base}/target`, { method: "PUT", headers: auth, body: JSON.stringify({ target: 5 }) });
+    expect(target.status).toBe(409);
+
+    const stopped = (await (await fetch(`${base}/ceiling`, { method: "DELETE", headers: auth })).json()) as {
+      report: { status: string };
+    };
+    expect(stopped.report.status).toBe(CEILING_STATUS.finished);
+    expect(
+      (await fetch(`${base}/target`, { method: "PUT", headers: auth, body: JSON.stringify({ target: 5 }) })).status,
+    ).toBe(200);
+  });
+
+  it("has no ceiling test to start when the runner offers none", async () => {
+    const base = await start();
+    const res = await fetch(`${base}/ceiling`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ startBots: 10, maxBots: 100, stepBots: 50, stepSec: 30 }),
+    });
+    expect(res.status).toBe(404);
   });
 });

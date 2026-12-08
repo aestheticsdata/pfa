@@ -1,5 +1,6 @@
 import type { BotAction } from "@core/interfaces/actionTypes";
 import type { AccountAdmin, AuthSession } from "@core/interfaces/appTypes";
+import type { CeilingLimits } from "@core/interfaces/ceilingTypes";
 import type { DayActivity } from "@core/interfaces/metricsTypes";
 import type { PersistedRunnerState } from "@core/interfaces/runnerTypes";
 import type { QuietHours } from "@core/interfaces/timeTypes";
@@ -9,6 +10,8 @@ export interface FakeRunnerOptions {
   /** Load bots to add after the daily ones: `load-0`, `load-1`… on the synthetic domain. */
   loadBots?: number;
   maxBots?: number;
+  /** A ceiling test's caps (PFA-310); absent = none. */
+  ceiling?: CeilingLimits;
   actions?: BotAction<unknown>[];
   authenticate?: (session: AuthSession<unknown>) => Promise<void>;
   /** Default 10 min, PFA's. */

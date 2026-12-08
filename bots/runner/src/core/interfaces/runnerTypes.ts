@@ -1,6 +1,7 @@
 import type { BotAction } from "@core/interfaces/actionTypes";
 import type { AppDefinition } from "@core/interfaces/appTypes";
 import type { BotSnapshot, LoadPace } from "@core/interfaces/botTypes";
+import type { CeilingLimits, CeilingRestore } from "@core/interfaces/ceilingTypes";
 import type { RunnerLimits, UploadBudgetSnapshot } from "@core/interfaces/limitTypes";
 import type { DayActivity } from "@core/interfaces/metricsTypes";
 import type { QuietHours, QuietHoursSnapshot } from "@core/interfaces/timeTypes";
@@ -31,6 +32,11 @@ export interface PersistedRunnerState {
   loadEnabled?: boolean;
   /** absent = `daily`. */
   loadPace?: LoadPace;
+  /**
+   * Set while a ceiling test runs (PFA-310): the settings it replaced. Found at boot, the test died
+   * with the process — they are put back and the load bots stay off.
+   */
+  ceilingRestore?: CeilingRestore;
 }
 
 export interface RunnerDeps<TPersona = unknown> {
@@ -40,6 +46,8 @@ export interface RunnerDeps<TPersona = unknown> {
   limiter: RateLimiter;
   uploads: UploadBudget;
   secrets: BotSecrets;
+  /** The caps of a ceiling test; absent = no ceiling test, and a load-bot pool of `limits.maxBots`. */
+  ceiling?: CeilingLimits;
   initialState: PersistedRunnerState;
   saveState: (state: PersistedRunnerState) => Promise<void>;
   /** The last 24 h as saved before the restart, and where to save it; absent = kept in memory only. */
@@ -96,6 +104,9 @@ export interface RunnerStatus {
   /** The RPS cap made a request wait in the last 10 s. */
   throttled: boolean;
   limits: RunnerLimits;
+  /** A ceiling test's caps (PFA-310), `null` when the runner has none; and whether one runs now. */
+  ceilingLimits: CeilingLimits | null;
+  ceilingActive: boolean;
   uploadBudget: UploadBudgetSnapshot;
   quietHours: QuietHoursSnapshot;
 }

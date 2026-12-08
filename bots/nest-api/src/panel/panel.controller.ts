@@ -1,10 +1,24 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { Actor } from "#app/auth/actor.decorator.js";
 import { CsrfGuard } from "#app/auth/guards/csrf.guard.js";
 import { SessionAuthGuard } from "#app/auth/guards/session-auth.guard.js";
 import {
   botsQuerySchema,
   bulkSchema,
+  ceilingSchema,
   closeAccountSchema,
   enabledSchema,
   loadPaceSchema,
@@ -30,6 +44,7 @@ import type {
   ActionRoute,
   BotRoute,
   BulkBody,
+  CeilingBody,
   CloseAccountBody,
   EnabledBody,
   LoadPaceBody,
@@ -183,6 +198,22 @@ export class PanelController {
   @HttpCode(HttpStatus.OK)
   enableAllActions(@Param("app") app: string, @Actor() actor: AuditActor): Promise<unknown> {
     return this.panel.control({ app, actor, action: { kind: CONTROL_ACTION.actionsEnableAll } });
+  }
+
+  /** "Find ceiling" (PFA-310): the load bots climb until the server saturates, then stop. */
+  @Post(":app/ceiling")
+  @HttpCode(HttpStatus.OK)
+  startCeiling(
+    @Param("app") app: string,
+    @Body({ schema: ceilingSchema }) settings: CeilingBody,
+    @Actor() actor: AuditActor,
+  ): Promise<unknown> {
+    return this.panel.control({ app, actor, action: { kind: CONTROL_ACTION.ceilingStart, settings } });
+  }
+
+  @Delete(":app/ceiling")
+  stopCeiling(@Param("app") app: string, @Actor() actor: AuditActor): Promise<unknown> {
+    return this.panel.control({ app, actor, action: { kind: CONTROL_ACTION.ceilingStop } });
   }
 
   @Post(":app/incidents/:incident/ack")

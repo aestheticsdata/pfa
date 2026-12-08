@@ -1,4 +1,10 @@
-import { BadGatewayException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import {
+  BadGatewayException,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 
 import type {
   RunnerAction,
@@ -6,6 +12,8 @@ import type {
   RunnerBot,
   RunnerBotDetail,
   RunnerBulkResult,
+  RunnerCeilingReport,
+  RunnerCeilingSettings,
   RunnerQuietHours,
   RunnerQuietHoursInput,
   RunnerRamp,
@@ -17,6 +25,11 @@ import type { RunnerClient, RunnerEndpoint } from "#app/runner/interfaces/runner
 const TIMEOUT_MS = 8_000;
 /** Closing an account waits on the app (a purge deletes a lot). */
 const ACCOUNT_TIMEOUT_MS = 30_000;
+
+/** The runner wraps its ceiling answers, so "no report yet" is not a 404. */
+interface CeilingAnswer {
+  report: RunnerCeilingReport | null;
+}
 
 /** The request one call makes. */
 interface Call {
@@ -45,8 +58,8 @@ export class HttpRunnerClient implements RunnerClient {
     return this.call({ method: "GET", path: "/history/day" });
   }
 
-  bots(): Promise<RunnerBot[]> {
-    return this.call({ method: "GET", path: "/bots" });
+  bots(kind?: string): Promise<RunnerBot[]> {
+    return this.call({ method: "GET", path: kind ? `/bots?kind=${encodeURIComponent(kind)}` : "/bots" });
   }
 
   async bot(id: string): Promise<RunnerBotDetail | null> {
@@ -99,6 +112,20 @@ export class HttpRunnerClient implements RunnerClient {
     await this.call({ method: "POST", path: "/actions/enable-all" });
   }
 
+  async ceiling(): Promise<RunnerCeilingReport | null> {
+    return (await this.call<CeilingAnswer>({ method: "GET", path: "/ceiling" })).report;
+  }
+
+  async startCeiling(settings: RunnerCeilingSettings): Promise<RunnerCeilingReport> {
+    const answer = await this.call<CeilingAnswer>({ method: "POST", path: "/ceiling", body: settings });
+    if (!answer.report) throw new BadGatewayException("The runner started no test", { errorCode: "RUNNER_ERROR" });
+    return answer.report;
+  }
+
+  async stopCeiling(): Promise<RunnerCeilingReport | null> {
+    return (await this.call<CeilingAnswer>({ method: "DELETE", path: "/ceiling" })).report;
+  }
+
   async closeAccount(id: string, purge: boolean): Promise<boolean> {
     const path = `/accounts/${encodeURIComponent(id)}${purge ? "" : "/disable"}`;
     const call = { method: purge ? "DELETE" : "POST", path, timeoutMs: ACCOUNT_TIMEOUT_MS };
@@ -129,6 +156,14 @@ export class HttpRunnerClient implements RunnerClient {
     const body = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (res.status === 404) {
       throw new NotFoundException(body.error ?? "Not found");
+    }
+    // The runner refused on purpose (a ceiling test running, a disk nearly full, settings out of
+    // bounds): its reason goes to the panel as is, with the same status.
+    if (res.status === 409) {
+      throw new ConflictException(body.error ?? "Refused by the runner", { errorCode: "RUNNER_CONFLICT" });
+    }
+    if (res.status === 400) {
+      throw new BadRequestException(body.error ?? "Refused by the runner", { errorCode: "RUNNER_BAD_REQUEST" });
     }
     if (!res.ok) {
       throw new BadGatewayException(body.error ?? `Runner answered ${res.status}`, { errorCode: "RUNNER_ERROR" });

@@ -28,6 +28,42 @@ export const LOAD_PACE = {
  */
 export const MAX_LOAD_BOTS = 2000;
 
+/**
+ * "Find ceiling" (PFA-310), the runner's own vocabulary (`bots/runner/src/core/constants/ceiling.ts`):
+ * the load bots climb a step at a time until the server saturates, then stop.
+ */
+export const MAX_CEILING_BOTS = 15_000;
+
+export const CEILING_STATUS = {
+  running: "running",
+  finished: "finished",
+} as const;
+
+/** Why a test ended. */
+export const CEILING_STOP = {
+  reachedMax: "reached-max",
+  aborted: "aborted",
+  cpu: "cpu",
+  load: "load",
+  memory: "memory",
+  memoryForecast: "memory-forecast",
+  runnerHeap: "runner-heap",
+  latency: "latency",
+  errors: "errors",
+  disk: "disk",
+  plateau: "plateau",
+  runnerBound: "runner-bound",
+  hostUnavailable: "host-unavailable",
+} as const;
+
+/** What the operator may ask for; the runner checks them again. */
+export const CEILING_BOUNDS = {
+  stepBotsMin: 50,
+  stepBotsMax: 5_000,
+  stepSecMin: 30,
+  stepSecMax: 600,
+} as const;
+
 /** The two populations: 4 permanent bots, and up to `MAX_LOAD_BOTS` load bots. */
 export const BOT_KIND = {
   daily: "daily",

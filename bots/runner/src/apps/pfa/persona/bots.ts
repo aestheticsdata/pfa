@@ -1,5 +1,6 @@
 import { CATEGORIES } from "@apps/pfa/persona/categories";
-import { BOT_KIND, MAX_BOTS } from "@core/constants/bot";
+import { BOT_KIND } from "@core/constants/bot";
+import { MAX_CEILING_BOTS } from "@core/constants/ceiling";
 import { Rng } from "@core/random/rng";
 
 import type { CatalogItem, ItemHabit, PfaPersona } from "@apps/pfa/interfaces/pfaTypes";
@@ -75,14 +76,15 @@ export const PFA_DAILY_BOTS: BotProfile<PfaPersona>[] = Object.entries(DAILY_PER
 }));
 
 /**
- * The load bots' accounts (PFA-128): always the same ones, up to the runner's hard cap (PFA-309).
- * Their data is purged after a load test (`synthetic:purge`); a bot signs up again on its next visit.
+ * The load bots' accounts (PFA-128): always the same ones, as many as a ceiling test may bring up
+ * (PFA-310) — the everyday cap (PFA-309) only ever uses the first ones. Their data is purged after
+ * a load test (`synthetic:purge`); a bot signs up again on its next visit.
  */
-export const PFA_LOAD_BOT_COUNT = MAX_BOTS;
+export const PFA_LOAD_BOT_COUNT = MAX_CEILING_BOTS;
 const ARCHETYPES = Object.values(DAILY_PERSONAS);
 
 /**
- * `legionary-001` … `legionary-2000`: three digits at least, so the first 500 keep the accounts they
+ * `legionary-001` … `legionary-15000`: three digits at least, so the first 500 keep the accounts they
  * already have.
  */
 export function loadBotId(index: number): string {

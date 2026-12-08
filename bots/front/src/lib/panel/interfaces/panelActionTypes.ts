@@ -17,6 +17,15 @@ export interface RampInput {
   everySec: number;
 }
 
+/** "Find ceiling" (PFA-310): from `startBots`, `stepBots` more every `stepSec`, up to `maxBots`. */
+export interface CeilingInput {
+  app: string;
+  startBots: number;
+  maxBots: number;
+  stepBots: number;
+  stepSec: number;
+}
+
 export interface QuietHoursInput {
   app: string;
   from: string;

@@ -34,3 +34,55 @@ steps:
       - node scripts/checkTypePlacement.mjs
       - pnpm exec tsc --noEmit -p tsconfig.json
       - pnpm test
+
+  # The bot runner and its back-office (PFA-310): three packages of their own under bots/, same
+  # fast checks. ks-b also serves production, so they never add to the load of PFA's two: they
+  # run only when bots/ changed, after those two whatever their outcome, and one at a time.
+  # The runner type-imports PFA's spending DTO (`@pfa-api/…`), so PFA's API dependencies are
+  # installed beside it for tsc to resolve class-validator.
+  - name: bots-runner
+    image: node:24.11.1-bookworm-slim
+    directory: bots/runner
+    depends_on: [api, front]
+    when:
+      - path: bots/**
+        status: [success, failure]
+    commands:
+      - npm install -g pnpm@12.2.1 >/dev/null
+      - (cd ../../nest-api && pnpm install --frozen-lockfile --ignore-scripts)
+      - pnpm install --frozen-lockfile
+      - pnpm exec biome ci .
+      - pnpm exec tsc --noEmit
+      - pnpm test
+
+  - name: bots-api
+    image: node:24.11.1-bookworm-slim
+    directory: bots/nest-api
+    depends_on: [bots-runner]
+    when:
+      - path: bots/**
+        status: [success, failure]
+    environment:
+      # `prisma generate` needs a URL to parse, never a database.
+      DATABASE_URL: mysql://ci:ci@localhost:3306/ci
+    commands:
+      - npm install -g pnpm@12.2.1 >/dev/null
+      - pnpm install --frozen-lockfile
+      - pnpm exec prisma generate
+      - pnpm exec biome ci .
+      - pnpm exec tsc --noEmit
+      - pnpm test
+
+  - name: bots-front
+    image: node:24.11.1-bookworm-slim
+    directory: bots/front
+    depends_on: [bots-api]
+    when:
+      - path: bots/**
+        status: [success, failure]
+    commands:
+      - npm install -g pnpm@12.2.1 >/dev/null
+      - pnpm install --frozen-lockfile
+      - pnpm exec biome ci .
+      - pnpm typecheck
+      - pnpm test

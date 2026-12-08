@@ -2,9 +2,14 @@ import { pfaApp } from "@apps/pfa/pfaApp";
 import { loadReceipts } from "@apps/pfa/receipts/receiptImages";
 import { loadRunnerConfig } from "@core/config/runnerConfig";
 import { createControlServer } from "@core/control/controlServer";
-import { createRunner } from "@core/engine/bootstrap";
+import { ceilingReportFile, createRunner } from "@core/engine/bootstrap";
+import { CeilingTest } from "@core/engine/ceilingTest";
 import { DiskGuard, enforceDiskGuard, freeBytesOf } from "@core/limits/diskGuard";
 import { logger } from "@core/log/logger";
+import { HostSampler, procSource } from "@core/metrics/hostSampler";
+import { readJson, writeJson } from "@core/storage/jsonStore";
+
+import type { CeilingReport } from "@core/interfaces/ceilingTypes";
 
 /**
  * The bot runner process: one app (PFA) for now. Boots with every bot stopped unless its switch
@@ -23,7 +28,16 @@ async function main(): Promise<void> {
     enforceDiskGuard(disk, runner).catch((error: unknown) => logger.warn("disk guard", { error: String(error) }));
   }, config.disk.checkEveryMs);
 
-  const server = createControlServer({ runner, token: config.controlToken, disk });
+  const reportFile = ceilingReportFile(config, runner.status().app);
+  const ceiling = new CeilingTest({
+    runner,
+    probe: new HostSampler({ source: procSource, appProcesses: config.appProcesses }),
+    limits: config.ceiling,
+    disk,
+    initialReport: await readJson<CeilingReport | null>(reportFile, null),
+    saveReport: (report) => writeJson(reportFile, report),
+  });
+  const server = createControlServer({ runner, token: config.controlToken, disk, ceiling });
   server.listen(config.controlPort, config.controlHost, () => {
     logger.info("control API listening", {
       host: config.controlHost,

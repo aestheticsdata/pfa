@@ -11,6 +11,10 @@ const PASSWORD_BYTES = 32;
  * but to the bot's own app at sign-in. Keyed by email.
  */
 export class BotSecrets {
+  /** The write queued behind the one in flight: every password created meanwhile rides on it. */
+  private queued: Promise<void> | null = null;
+  private inFlight: Promise<void> = Promise.resolve();
+
   private constructor(
     private readonly file: JsonFile,
     private readonly passwords: Record<string, string>,
@@ -33,7 +37,24 @@ export class BotSecrets {
     }
     const created = randomBytes(PASSWORD_BYTES).toString("base64url");
     this.passwords[email] = created;
-    await writeJson(this.file, this.passwords);
+    await this.persist();
     return created;
+  }
+
+  /**
+   * Saves the passwords before any of them is used, one write at a time: a ceiling test signs up
+   * thousands of bots within minutes (PFA-310), and one write of the whole file per bot would have
+   * the runner rewriting megabytes per second. A write queued behind the one in flight serializes
+   * the file when it starts, so it holds every password created while it waited.
+   */
+  private persist(): Promise<void> {
+    if (this.queued) return this.queued;
+    const next = this.inFlight.then(() => {
+      this.queued = null;
+      return writeJson(this.file, this.passwords);
+    });
+    this.queued = next;
+    this.inFlight = next.catch(() => undefined);
+    return next;
   }
 }

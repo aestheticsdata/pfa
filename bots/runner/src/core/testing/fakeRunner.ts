@@ -41,6 +41,7 @@ export async function fakeRunner(options: FakeRunnerOptions = {}): Promise<Runne
     limits: { maxBots: options.maxBots ?? 500, maxRps: 1000, uploadBudgetBytes: 1024, uploadWindowDays: 365 },
     limiter: new RateLimiter(1000),
     uploads: new UploadBudget({ budgetBytes: 1024, windowMs: 1000, entries: [] }),
+    ceiling: options.ceiling,
     secrets: await BotSecrets.load(options.secretsPath ?? "/tmp/bot-runner-test-secrets.json"),
     initialState: options.initialState ?? { disabledBots: [], disabledActions: [] },
     seed: options.seed ?? "test",

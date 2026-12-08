@@ -58,6 +58,9 @@ export interface RunnerStatus {
   rps: number;
   throttled: boolean;
   limits: RunnerLimits;
+  /** A ceiling test's caps, `null` when the runner has none; and whether one runs now (PFA-310). */
+  ceilingLimits: RunnerCeilingLimits | null;
+  ceilingActive: boolean;
   uploadBudget: RunnerUploadBudget;
   quietHours: RunnerQuietHours;
 }
@@ -146,4 +149,79 @@ export interface RunnerToggle {
 export interface RunnerQuietHoursInput {
   from: string;
   to: string;
+}
+
+/** A ceiling test's caps on the runner (PFA-310). */
+export interface RunnerCeilingLimits {
+  maxBots: number;
+  maxRps: number;
+  maxVisits: number;
+}
+
+export interface RunnerCeilingSettings {
+  startBots: number;
+  maxBots: number;
+  stepBots: number;
+  stepSec: number;
+}
+
+/** One reading of the machine; CPU figures are shares of every core, 0 to 1. */
+export interface RunnerHostSample {
+  at: number;
+  cores: number;
+  cpu: number;
+  load1: number;
+  memTotalBytes: number;
+  memAvailableBytes: number;
+  runnerCpu: number;
+  appCpu: number | null;
+  rssBytes: number;
+  heapUsedBytes: number;
+  heapLimitBytes: number;
+}
+
+export interface RunnerCeilingStep {
+  index: number;
+  bots: number;
+  startedAt: string;
+  endedAt: string;
+  live: number;
+  rps: number;
+  p50: number;
+  p95: number;
+  /** Shares, 0 to 1. */
+  errorRate: number;
+  cpu: number;
+  cpuPeak: number;
+  loadPerCore: number;
+  memAvailable: number;
+  runnerCpu: number;
+  appCpu: number | null;
+  rssBytes: number;
+  heapUsedBytes: number;
+  heapLimitBytes: number;
+  runnerBound: boolean;
+  breach: string | null;
+}
+
+export interface RunnerCeilingCurrent {
+  index: number;
+  bots: number;
+  endsAt: string;
+  host: RunnerHostSample | null;
+}
+
+export interface RunnerCeilingReport {
+  status: string;
+  settings: RunnerCeilingSettings;
+  startedAt: string;
+  endedAt: string | null;
+  stopReason: string | null;
+  stopDetail: string | null;
+  ceilingBots: number | null;
+  baselineP95: number | null;
+  cores: number;
+  memTotalBytes: number;
+  steps: RunnerCeilingStep[];
+  current: RunnerCeilingCurrent | null;
 }

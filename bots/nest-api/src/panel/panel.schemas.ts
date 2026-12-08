@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { BOT_VIEW_STATE, LOAD_PACE, MAX_LOAD_BOTS, POPULATION } from "#app/contracts/panel.js";
+import {
+  BOT_VIEW_STATE,
+  CEILING_BOUNDS,
+  LOAD_PACE,
+  MAX_CEILING_BOTS,
+  MAX_LOAD_BOTS,
+  POPULATION,
+} from "#app/contracts/panel.js";
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM, 24 h (00:00–23:59)");
 const id = z.string().min(1).max(64);
@@ -23,6 +30,15 @@ export const bulkSchema = z.object({
     .max(MAX_LOAD_BOTS + DAILY_BOT_ROOM),
   enabled: z.boolean(),
 });
+/** "Find ceiling" (PFA-310): the runner checks again against its own caps. */
+export const ceilingSchema = z
+  .object({
+    startBots: z.number().int().min(0).max(MAX_CEILING_BOTS),
+    maxBots: z.number().int().min(1).max(MAX_CEILING_BOTS),
+    stepBots: z.number().int().min(CEILING_BOUNDS.stepBotsMin).max(CEILING_BOUNDS.stepBotsMax),
+    stepSec: z.number().int().min(CEILING_BOUNDS.stepSecMin).max(CEILING_BOUNDS.stepSecMax),
+  })
+  .refine((settings) => settings.maxBots > settings.startBots, { message: "Max must be above the start" });
 export const closeAccountSchema = z.object({ purge: z.boolean() });
 
 export const botsQuerySchema = z.object({

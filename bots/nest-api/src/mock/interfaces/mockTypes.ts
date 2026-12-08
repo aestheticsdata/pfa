@@ -1,4 +1,8 @@
-import type { RunnerBotSpark, RunnerRecentRequest } from "#app/runner/interfaces/runnerApiTypes.js";
+import type {
+  RunnerBotSpark,
+  RunnerCeilingSettings,
+  RunnerRecentRequest,
+} from "#app/runner/interfaces/runnerApiTypes.js";
 
 /** One simulated bot's live state. */
 export interface SimulatedBot {
@@ -73,5 +77,19 @@ export interface ActionRun {
   totalWeight: number;
   slice: SimulationSlice;
   spark: RunnerBotSpark;
+  now: number;
+}
+
+/** A ceiling test in mock mode (PFA-310): its settings, and when it started and was stopped. */
+export interface SimulatedCeilingRun {
+  settings: RunnerCeilingSettings;
+  startedAt: number;
+  /** Stopped from the panel; `null` while it runs or ran to its own end. */
+  abortedAt: number | null;
+}
+
+/** A simulated run, read at a given moment. */
+export interface CeilingReading {
+  run: SimulatedCeilingRun;
   now: number;
 }

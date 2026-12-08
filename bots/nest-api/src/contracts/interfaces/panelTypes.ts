@@ -165,7 +165,85 @@ export interface StatusView {
   errorsPerMin: number;
   quietHours: QuietHoursView;
   limits: LimitsView;
+  /** A ceiling test's caps (PFA-310), `null` when the runner offers none; and whether one runs now. */
+  ceiling: CeilingLimitsView | null;
+  ceilingActive: boolean;
   uploadBudget: UploadBudgetView;
+}
+
+export interface CeilingLimitsView {
+  maxBots: number;
+  maxRps: number;
+  maxVisits: number;
+}
+
+export interface CeilingSettingsView {
+  startBots: number;
+  maxBots: number;
+  stepBots: number;
+  stepSec: number;
+}
+
+/** The machine as last read: percents of every core and of memory. */
+export interface CeilingHostView {
+  cpu: number;
+  loadPerCore: number;
+  memAvailable: number;
+  runnerCpu: number;
+  /** `null` when the runner does not measure the app's processes apart. */
+  appCpu: number | null;
+  /** Runner heap used, percent of its limit. */
+  heap: number;
+}
+
+/** One step of a ceiling test; percents, and MB for the runner's memory. */
+export interface CeilingStepView {
+  index: number;
+  bots: number;
+  live: number;
+  rps: number;
+  p50: number;
+  p95: number;
+  errorRate: number;
+  cpu: number;
+  cpuPeak: number;
+  loadPerCore: number;
+  memAvailable: number;
+  runnerCpu: number;
+  appCpu: number | null;
+  rssMB: number;
+  heapMB: number;
+  heapLimitMB: number;
+  /** The runner's own caps were the bottleneck in this step. */
+  runnerBound: boolean;
+  /** A `CEILING_STOP` value when this step ended the test. */
+  breach: string | null;
+}
+
+export interface CeilingCurrentView {
+  index: number;
+  bots: number;
+  endsAt: string;
+  host: CeilingHostView | null;
+}
+
+/** "Find ceiling" (PFA-310): the last test, running or finished. */
+export interface CeilingView {
+  /** `CEILING_STATUS`. */
+  status: string;
+  settings: CeilingSettingsView;
+  startedAt: string;
+  endedAt: string | null;
+  /** `CEILING_STOP`. */
+  stopReason: string | null;
+  stopDetail: string | null;
+  /** Bots of the last clean step: the measured ceiling. */
+  ceilingBots: number | null;
+  baselineP95: number | null;
+  cores: number;
+  memTotalGB: number;
+  steps: CeilingStepView[];
+  current: CeilingCurrentView | null;
 }
 
 export interface OverviewView {
@@ -176,6 +254,8 @@ export interface OverviewView {
   /** The registry's actions, in order: their colours match the Metrics action mix. */
   actionNames: string[];
   dailyBots: BotView[];
+  /** The last ceiling test (PFA-310); `null` before the first. */
+  ceiling: CeilingView | null;
 }
 
 export interface BotCounts {

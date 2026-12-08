@@ -1,3 +1,4 @@
+import CeilingCard from "@components/panel/overview/cards/ceiling/CeilingCard";
 import DailyBotsCard from "@components/panel/overview/cards/DailyBotsCard";
 import HardLimitsCard from "@components/panel/overview/cards/HardLimitsCard";
 import UploadBudgetCard from "@components/panel/overview/cards/UploadBudgetCard";
@@ -24,6 +25,7 @@ const OverviewView = ({ app, appName, configured, view }: OverviewProps) => {
         <ControlsCard
           app={app}
           status={view.status}
+          ceiling={view.ceiling}
         />
         <div className="flex min-w-0 flex-col gap-3.5">
           <StatusCard
@@ -34,6 +36,7 @@ const OverviewView = ({ app, appName, configured, view }: OverviewProps) => {
             actionNames={view.actionNames}
             dailyIds={view.dailyBots.map((bot) => bot.id)}
           />
+          {view.ceiling && <CeilingCard report={view.ceiling} />}
           <div className="grid grid-cols-1 items-start gap-3.5 tablet:grid-cols-2 roomy:grid-cols-3">
             <DailyBotsCard
               app={app}
