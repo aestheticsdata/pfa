@@ -1,5 +1,6 @@
 import { ReceiptLinesService } from "@contexts/receipt-reading/application/receipt-lines.service";
 import type { BulkReadStatus, PendingProposal } from "@contexts/receipt-reading/domain/interfaces/receiptReadingTypes";
+import { BulkReadLock } from "@contexts/receipt-reading/domain/ports/bulk-read-lock";
 import { QueuedReceiptRepository } from "@contexts/receipt-reading/domain/ports/queued-receipt.repository";
 import { PROPOSAL_STATUS } from "@contexts/receipt-reading/domain/proposal-status";
 import { Injectable, Logger } from "@nestjs/common";
@@ -12,12 +13,13 @@ import { Injectable, Logger } from "@nestjs/common";
 @Injectable()
 export class BulkReceiptReadService {
   private readonly logger = new Logger(BulkReceiptReadService.name);
-  /** Users whose queue is being read right now: one reader per user. */
+  /** Users whose queue this process is reading: one reader per user, here and — through `lock` — across processes. */
   private readonly reading = new Set<string>();
 
   constructor(
     private readonly queue: QueuedReceiptRepository,
     private readonly receiptLines: ReceiptLinesService,
+    private readonly lock: BulkReadLock,
   ) {}
 
   async status(ownerId: string): Promise<BulkReadStatus> {
@@ -58,11 +60,24 @@ export class BulkReceiptReadService {
   private read(ownerId: string): void {
     if (this.reading.has(ownerId)) return;
     this.reading.add(ownerId);
-    void this.drain(ownerId).finally(() => this.reading.delete(ownerId));
+    void this.readLocked(ownerId)
+      .catch((err: Error) => this.logger.warn(`Bulk receipt read stopped for ${ownerId}: ${err.message}`))
+      .finally(() => this.reading.delete(ownerId));
+  }
+
+  /** Another API process already reading this queue keeps it: this one leaves it alone (PFA-312). */
+  private async readLocked(ownerId: string): Promise<void> {
+    if (!(await this.lock.acquire(ownerId))) return;
+    try {
+      await this.drain(ownerId);
+    } finally {
+      await this.lock.release(ownerId);
+    }
   }
 
   private async drain(ownerId: string): Promise<void> {
     for (;;) {
+      await this.lock.renew(ownerId);
       const entry = await this.queue.oldestQueued(ownerId);
       if (!entry) return;
       try {

@@ -1,6 +1,6 @@
 import { CEILING_STOP } from "@contracts/panel";
 
-import type { CeilingSettingsView } from "@contracts/interfaces/panelTypes";
+import type { CeilingAppBoundView, CeilingSettingsView } from "@contracts/interfaces/panelTypes";
 
 export const OVERVIEW_TEXT = {
   empty: (app: string) =>
@@ -91,6 +91,9 @@ export const OVERVIEW_TEXT = {
     settings: (settings: CeilingSettingsView) =>
       `${settings.startBots} → ${settings.maxBots} · +${settings.stepBots} every ${settings.stepSec} s`,
     baseline: (ms: number) => `baseline p95 ${ms} ms`,
+    cores: (cores: number) => `${cores} c`,
+    appBound: (bound: CeilingAppBoundView) =>
+      `The app was the limit, not the machine: it used ${bound.appCores} cores while the host stayed at ${bound.hostCpu}% CPU.`,
     live: "Now",
     cpu: "CPU",
     app: "app",

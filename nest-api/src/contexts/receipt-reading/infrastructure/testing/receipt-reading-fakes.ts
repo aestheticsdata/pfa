@@ -10,6 +10,7 @@ import type {
   StoreIdentity,
   TypedLines,
 } from "@contexts/receipt-reading/domain/interfaces/receiptReadingTypes";
+import { BulkReadLock } from "@contexts/receipt-reading/domain/ports/bulk-read-lock";
 import { ProductTypeCatalog } from "@contexts/receipt-reading/domain/ports/product-type-catalog";
 import { QueuedReceiptRepository } from "@contexts/receipt-reading/domain/ports/queued-receipt.repository";
 import { ReceiptLinesRepository } from "@contexts/receipt-reading/domain/ports/receipt-lines.repository";
@@ -132,5 +133,22 @@ export class InMemoryQueuedReceiptRepository extends QueuedReceiptRepository {
 
   async nextReady(): Promise<PendingProposal | null> {
     return null;
+  }
+}
+
+/** The reader role shared by every "process" built on the same instance (PFA-312). */
+export class InMemoryBulkReadLock extends BulkReadLock {
+  readonly held = new Set<string>();
+
+  async acquire(ownerId: string): Promise<boolean> {
+    if (this.held.has(ownerId)) return false;
+    this.held.add(ownerId);
+    return true;
+  }
+
+  async renew(): Promise<void> {}
+
+  async release(ownerId: string): Promise<void> {
+    this.held.delete(ownerId);
   }
 }

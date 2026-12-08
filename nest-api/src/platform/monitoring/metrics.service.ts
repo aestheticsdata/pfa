@@ -1,3 +1,4 @@
+import { askClusterMetrics, isClusterWorker, setMetricsSource } from "@cluster/clusterWorker";
 import { PrismaService } from "@db/prisma.service";
 import type { HttpObservation, UserKind } from "@monitoring/interfaces/monitoringTypes";
 import { USER_KIND } from "@monitoring/user-kind";
@@ -26,6 +27,10 @@ import { readReleaseMarker } from "./release-marker";
  *
  * A dedicated registry rather than prom-client's global one: nothing else in the process can
  * leak series in, and tests can build as many instances as they like.
+ *
+ * On several processes (PFA-312) the scrape lands on one worker, which asks the cluster's primary
+ * for everyone's series merged: counters and histograms summed across workers, the gauges that
+ * read a shared source (sessions in Redis, the release) taken once rather than once per worker.
  */
 @Injectable()
 export class MetricsService {
@@ -90,6 +95,8 @@ export class MetricsService {
       help: "Signed-in sessions held in Redis, by user kind.",
       labelNames: ["user_kind"],
       registers: [this.registry],
+      // Every worker reads the same Redis: summing would count each session once per worker.
+      aggregator: "first",
       async collect() {
         // Redis down must not take the whole scrape with it: the series goes absent for this
         // scrape, and /api/health is the one that reports the outage.
@@ -104,6 +111,8 @@ export class MetricsService {
       },
     });
 
+    if (isClusterWorker()) setMetricsSource(() => this.registry.getMetricsAsJSON());
+
     const marker = readReleaseMarker();
     if (marker) {
       new Gauge({
@@ -111,6 +120,7 @@ export class MetricsService {
         help: "Deployed release, as labels on a constant 1.",
         labelNames: ["version", "commit"],
         registers: [this.registry],
+        aggregator: "first",
       }).set({ version: marker.version, commit: marker.commit }, 1);
     }
   }
@@ -124,8 +134,11 @@ export class MetricsService {
     this.spendingsCreatedTotal.inc({ user_kind: kind }, count);
   }
 
-  metricsText(): Promise<string> {
-    return this.registry.metrics();
+  /** This process's series, or — in a cluster — every worker's merged by the primary. */
+  async metricsText(): Promise<string> {
+    if (!isClusterWorker()) return this.registry.metrics();
+    // The primary did not answer in time: this worker's own series beat an empty scrape.
+    return (await askClusterMetrics()) ?? this.registry.metrics();
   }
 
   get contentType(): string {

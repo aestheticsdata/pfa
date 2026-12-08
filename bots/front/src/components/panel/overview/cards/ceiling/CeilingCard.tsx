@@ -43,6 +43,7 @@ const CeilingCard = ({ report }: CeilingCardProps) => {
                 {report.stopReason ? (text.reasons[report.stopReason] ?? report.stopReason) : text.none}
               </span>
               {report.stopDetail && <span className="font-mono text-xs text-dim">{report.stopDetail}</span>}
+              {report.appBound && <span className="text-xs text-text">{text.appBound(report.appBound)}</span>}
             </>
           )}
         </div>

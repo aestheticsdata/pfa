@@ -31,6 +31,11 @@ class EnvironmentVariables {
   @IsNumberString()
   PORT!: string;
 
+  /** PFA-312: the most processes the load may bring up; unset or 1 = one plain process. */
+  @IsOptional()
+  @Matches(/^[1-9][0-9]*$/, { message: "PFA_API_MAX_WORKERS must be a whole number, 1 or more" })
+  PFA_API_MAX_WORKERS?: string;
+
   @Matches(/^(mysql|mariadb):\/\/.+/, { message: "DATABASE_URL must be a mysql:// or mariadb:// URL" })
   DATABASE_URL!: string;
 

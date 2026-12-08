@@ -211,6 +211,8 @@ export interface CeilingStepView {
   memAvailable: number;
   runnerCpu: number;
   appCpu: number | null;
+  /** The app's CPU in cores (PFA-312): 1.0 is one process' worth, whatever the machine's size. */
+  appCores: number | null;
   rssMB: number;
   heapMB: number;
   heapLimitMB: number;
@@ -244,6 +246,14 @@ export interface CeilingView {
   memTotalGB: number;
   steps: CeilingStepView[];
   current: CeilingCurrentView | null;
+  /** Set when the test stopped on the app while the machine still had room (PFA-312). */
+  appBound: CeilingAppBoundView | null;
+}
+
+/** The app, not the host, was the limit: how many cores it used, how busy the host was. */
+export interface CeilingAppBoundView {
+  appCores: number;
+  hostCpu: number;
 }
 
 export interface OverviewView {

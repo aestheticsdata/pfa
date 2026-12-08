@@ -2,7 +2,10 @@ import { BulkReceiptReadService } from "@contexts/receipt-reading/application/bu
 import type { ReceiptLinesService } from "@contexts/receipt-reading/application/receipt-lines.service";
 import type { OwnedSpending } from "@contexts/receipt-reading/domain/interfaces/receiptReadingTypes";
 import { PROPOSAL_STATUS } from "@contexts/receipt-reading/domain/proposal-status";
-import { InMemoryQueuedReceiptRepository } from "@contexts/receipt-reading/infrastructure/testing/receipt-reading-fakes";
+import {
+  InMemoryBulkReadLock,
+  InMemoryQueuedReceiptRepository,
+} from "@contexts/receipt-reading/infrastructure/testing/receipt-reading-fakes";
 
 /** PFA-223 — saved receipts read in bulk, one at a time, kept as proposals. */
 describe("BulkReceiptReadService", () => {
@@ -14,8 +17,9 @@ describe("BulkReceiptReadService", () => {
     const propose = jest.fn((target: OwnedSpending) =>
       target.spendingId === "broken" ? Promise.reject(new Error("unreadable")) : Promise.resolve(proposal),
     );
-    const service = new BulkReceiptReadService(queue, { propose } as unknown as ReceiptLinesService);
-    return { service, queue, propose };
+    const lock = new InMemoryBulkReadLock();
+    const service = new BulkReceiptReadService(queue, { propose } as unknown as ReceiptLinesService, lock);
+    return { service, queue, propose, lock };
   };
 
   it("queues each candidate and reads them all, one at a time, in queue order", async () => {
@@ -42,5 +46,25 @@ describe("BulkReceiptReadService", () => {
     await service.skip("own", "user-1");
 
     expect(queue.rows.find((r) => r.spendingId === "own")?.status).toBe(PROPOSAL_STATUS.skipped);
+  });
+
+  it("leaves a queue alone while another API process reads it (PFA-312)", async () => {
+    const { service, queue, propose, lock } = makeService();
+    await lock.acquire("user-1");
+
+    await service.start("user-1");
+    for (let i = 0; i < 10; i++) await settle();
+
+    expect(propose).not.toHaveBeenCalled();
+    expect(queue.rows.every((r) => r.status === PROPOSAL_STATUS.queued)).toBe(true);
+  });
+
+  it("gives the reader role back once the queue is read", async () => {
+    const { service, queue, lock } = makeService();
+    await service.start("user-1");
+    for (let i = 0; i < 10 && queue.rows.some((r) => r.status === PROPOSAL_STATUS.queued); i++) await settle();
+    await settle();
+
+    expect(lock.held.size).toBe(0);
   });
 });

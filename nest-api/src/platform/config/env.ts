@@ -1,4 +1,5 @@
 import * as path from "node:path";
+import { parseMaxWorkers } from "@cluster/scalingRules";
 
 /**
  * NODE_ENV values the code branches on. Anything else behaves like development.
@@ -37,6 +38,14 @@ export const env = {
   },
   get isTest(): boolean {
     return nodeEnv() === NODE_ENV.test;
+  },
+  /**
+   * The most processes the API may run (PFA-312). 1, the default, is one plain process; above 1
+   * the load decides how many, between 1 and this. Read by `main.ts` before Nest exists, which is
+   * why it is never taken from `.env`: pm2's ecosystem file sets it in production.
+   */
+  get apiMaxWorkers(): number {
+    return parseMaxWorkers(process.env.PFA_API_MAX_WORKERS);
   },
   get port(): number {
     return Number(process.env.PORT);

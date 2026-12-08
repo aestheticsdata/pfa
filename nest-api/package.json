@@ -94,6 +94,7 @@
     },
     "moduleNameMapper": {
       "^@config/(.*)$": "<rootDir>/platform/config/$1",
+      "^@cluster/(.*)$": "<rootDir>/platform/cluster/$1",
       "^@infrastructure/(.*)$": "<rootDir>/platform/infrastructure/$1",
       "^@redis/redis\\.(.*)$": "<rootDir>/platform/redis/redis.$1",
       "^@redis/interfaces/(.*)$": "<rootDir>/platform/redis/interfaces/$1",
