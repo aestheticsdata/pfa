@@ -50,10 +50,10 @@ someone reading.
 
 ## Load bots (PFA-128)
 
-Up to 500 more, `legionary-001` … `legionary-500@synthetic.test`, each borrowing the habits of one
-of the daily bots. **Always the same accounts**: created on their first visit, kept from one run to
-the next, so their data grows over months like real users' (`synthetic:purge` is for exceptional
-clean-ups only). The two populations are independent: nothing below ever touches the daily bots.
+Up to 2,000 more (`MAX_BOTS`, PFA-309), `legionary-001` … `legionary-2000@synthetic.test`, each
+borrowing the habits of one of the daily bots. Always the same accounts: created on their first
+visit. Their data is not kept: `synthetic:purge` after a load test, and each bot signs up again on
+its next visit. The cap comes from the runner's memory, about 2.2 MB per bot that has visited. The two populations are independent: nothing below ever touches the daily bots.
 
 - **Target** (0–500, any number): the runner brings load bots up on its own — `step` more every
   `everySec` seconds (the ramp), first visit within minutes, spread out — and stops the excess at
@@ -151,5 +151,12 @@ PFA's internal route (`PFA_INTERNAL_API_URL` + `SYNTHETIC_ADMIN_TOKEN`, loopback
 
 ## Clean up
 
-Bot data is meant to stay (months of history). To wipe it anyway: `pnpm synthetic:purge` in
-`nest-api/` (see `nest-api/docs/synthetic-users.md`).
+After a load test, wipe the bots' data: `pnpm synthetic:purge` in `nest-api/` (see
+`nest-api/docs/synthetic-users.md`). The bots sign up again on their next visit.
+
+## Disk guard (PFA-309)
+
+Every 30 s the runner reads the free space on `RUNNER_DISK_PATH` (default `/`). Below
+`RUNNER_DISK_MIN_FREE_GB` (default 10) it switches the load bots off and logs a `disk-low` alert;
+while the disk stays low, switching them back on answers 409. `GET /disk` reports the last reading.
+The daily bots are not touched.

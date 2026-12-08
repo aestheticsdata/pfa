@@ -31,3 +31,19 @@ export interface UploadBudgetSnapshot {
 
 /** A clock in milliseconds, injectable so limits can be tested over a simulated year. */
 export type Clock = () => number;
+
+/** Reads the free space, in bytes, left to an unprivileged process on the watched disk. */
+export type FreeBytesReader = () => Promise<number>;
+
+export interface DiskGuardOptions {
+  /** Below this, the load bots stop and cannot be switched back on. */
+  minFreeBytes: number;
+  readFreeBytes: FreeBytesReader;
+}
+
+export interface DiskGuardSnapshot {
+  /** `null` until the first reading. */
+  freeBytes: number | null;
+  minFreeBytes: number;
+  low: boolean;
+}

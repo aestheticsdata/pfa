@@ -1,7 +1,7 @@
 import { PFA_DAILY_BOTS, PFA_LOAD_BOTS, PFA_SYNTHETIC_DOMAIN } from "@apps/pfa/persona/bots";
 import { CATEGORIES } from "@apps/pfa/persona/categories";
 import { clampAmount, plausibleDate, SPENDING_BOUNDS } from "@apps/pfa/persona/guardrails";
-import { BOT_KIND } from "@core/constants/bot";
+import { BOT_KIND, MAX_BOTS } from "@core/constants/bot";
 import { isSyntheticEmail } from "@core/guards/syntheticEmail";
 import { Rng } from "@core/random/rng";
 import { describe, expect, it } from "vitest";
@@ -52,12 +52,14 @@ describe("monthly bills", () => {
     expect(billPaid(memory, electricity, "2026-11-01")).toBe(false);
   });
 
-  it("has 500 load bots, legionary-001 to legionary-500, on the synthetic domain and the same pool", () => {
+  it("has the hard cap of load bots, legionary-001 to legionary-2000, on the synthetic domain and the same pool", () => {
     const pool = Object.values(CATEGORIES).map((category) => category.name);
-    expect(PFA_LOAD_BOTS).toHaveLength(500);
+    expect(PFA_LOAD_BOTS).toHaveLength(MAX_BOTS);
     expect(PFA_LOAD_BOTS[0]?.id).toBe("legionary-001");
+    // The first 500 keep the names, so the accounts, they already have (PFA-309).
     expect(PFA_LOAD_BOTS[499]?.id).toBe("legionary-500");
-    expect(new Set(PFA_LOAD_BOTS.map((bot) => bot.email)).size).toBe(500);
+    expect(PFA_LOAD_BOTS[MAX_BOTS - 1]?.id).toBe("legionary-2000");
+    expect(new Set(PFA_LOAD_BOTS.map((bot) => bot.email)).size).toBe(MAX_BOTS);
     for (const bot of PFA_LOAD_BOTS) {
       expect(bot.kind).toBe(BOT_KIND.load);
       expect(isSyntheticEmail(bot.email, PFA_SYNTHETIC_DOMAIN)).toBe(true);

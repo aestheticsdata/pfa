@@ -1,3 +1,4 @@
+import { MAX_LOAD_BOTS } from "#app/contracts/panel.js";
 import { SimulatedRunnerClient } from "#app/mock/simulated-runner.client.js";
 
 describe("SimulatedRunnerClient", () => {
@@ -16,10 +17,10 @@ describe("SimulatedRunnerClient", () => {
     expect(empty).toMatchObject({ totalDaily: 0, totalLoad: 0, running: false });
   });
 
-  it("caps the target at 500, queues the bots above it, and blocks a closed account", async () => {
+  it("caps the target at the hard limit, queues the bots above it, and blocks a closed account", async () => {
     const runner = new SimulatedRunnerClient({ seed: 1, populated: true });
-    expect(await runner.setTarget(900)).toBe(500);
-    expect((await runner.status()).totalLoad).toBe(500);
+    expect(await runner.setTarget(MAX_LOAD_BOTS + 400)).toBe(MAX_LOAD_BOTS);
+    expect((await runner.status()).totalLoad).toBe(MAX_LOAD_BOTS);
     expect(await runner.closeAccount("ceres")).toBe(true);
     expect((await runner.bot("ceres"))?.state).toBe("blocked");
   });

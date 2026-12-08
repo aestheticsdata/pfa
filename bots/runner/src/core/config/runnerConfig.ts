@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { MAX_BOTS } from "@core/constants/bot";
 
 import type { RunnerConfig } from "@core/interfaces/configTypes";
 
@@ -11,6 +12,11 @@ interface CapSetting {
   max: number;
 }
 const MB = 1024 * 1024;
+const GB = 1024 * MB;
+
+/** Below this much free disk, the load bots stop (PFA-309). */
+const DEFAULT_MIN_FREE_GB = 10;
+const DISK_CHECK_MS = 30_000;
 
 /**
  * Everything security-relevant comes from the environment and is validated once at boot: a runner
@@ -28,10 +34,15 @@ export function loadRunnerConfig(env: NodeJS.ProcessEnv): RunnerConfig {
     controlToken,
     stateDir: resolve(env.RUNNER_STATE_DIR ?? ".runner-state"),
     limits: {
-      maxBots: boundedInt({ raw: env.RUNNER_MAX_BOTS, fallback: 500, max: 500 }),
+      maxBots: boundedInt({ raw: env.RUNNER_MAX_BOTS, fallback: MAX_BOTS, max: MAX_BOTS }),
       maxRps: boundedInt({ raw: env.RUNNER_MAX_RPS, fallback: 40, max: 200 }),
       uploadBudgetBytes: boundedInt({ raw: env.RUNNER_UPLOAD_BUDGET_MB, fallback: 400, max: 400 }) * MB,
       uploadWindowDays: 365,
+    },
+    disk: {
+      path: env.RUNNER_DISK_PATH || "/",
+      minFreeBytes: positiveInt(env.RUNNER_DISK_MIN_FREE_GB, DEFAULT_MIN_FREE_GB) * GB,
+      checkEveryMs: DISK_CHECK_MS,
     },
   };
 }

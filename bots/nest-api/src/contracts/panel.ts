@@ -22,7 +22,13 @@ export const LOAD_PACE = {
   burst: "burst",
 } as const;
 
-/** The two populations: 4 permanent bots, and up to 500 load bots. */
+/**
+ * The load-bot ceiling, the runner's own (`MAX_BOTS` in bots/runner, PFA-309): the panel never asks
+ * for more. The runner clamps to its configured cap anyway.
+ */
+export const MAX_LOAD_BOTS = 2000;
+
+/** The two populations: 4 permanent bots, and up to `MAX_LOAD_BOTS` load bots. */
 export const BOT_KIND = {
   daily: "daily",
   load: "load",

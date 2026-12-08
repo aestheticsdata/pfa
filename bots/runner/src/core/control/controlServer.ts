@@ -69,7 +69,10 @@ async function handle<TPersona>(req: IncomingMessage, options: ControlServerOpti
 }
 
 /** Runner-wide reads and settings. `undefined` = not one of these routes. */
-async function runnerRoutes<TPersona>(route: Route, { runner }: ControlServerOptions<TPersona>): Promise<unknown> {
+async function runnerRoutes<TPersona>(
+  route: Route,
+  { runner, disk }: ControlServerOptions<TPersona>,
+): Promise<unknown> {
   const { req, method, parts } = route;
   const [resource, sub] = parts;
   const key = `${method} ${resource ?? ""}${parts.length > 1 ? "/*" : ""}`;
@@ -86,6 +89,8 @@ async function runnerRoutes<TPersona>(route: Route, { runner }: ControlServerOpt
       return undefined;
     case `${HTTP_METHOD.get} limits`:
       return runner.status().limits;
+    case `${HTTP_METHOD.get} disk`:
+      return disk?.snapshot() ?? null;
     case `${HTTP_METHOD.get} upload-budget`:
       return runner.status().uploadBudget;
     case `${HTTP_METHOD.get} actions`:
@@ -103,8 +108,14 @@ async function runnerRoutes<TPersona>(route: Route, { runner }: ControlServerOpt
       return { enabled: await runner.setDailyEnabled(readBoolean(await readBody(req), "enabled")) };
     case `${HTTP_METHOD.put} target`:
       return { target: await runner.setTarget(readNumber(await readBody(req), "target")) };
-    case `${HTTP_METHOD.put} load`:
-      return { enabled: await runner.setLoadEnabled(readBoolean(await readBody(req), "enabled")) };
+    case `${HTTP_METHOD.put} load`: {
+      const enabled = readBoolean(await readBody(req), "enabled");
+      // PFA-309: the disk is read again, so a disk freed since the last round is not refused.
+      if (enabled && disk && (await disk.check())) {
+        throw new HttpError(409, "The disk is nearly full: the load bots stay off until it has room");
+      }
+      return { enabled: await runner.setLoadEnabled(enabled) };
+    }
     case `${HTTP_METHOD.put} load-pace`:
       return { pace: await runner.setLoadPace(readPace(await readBody(req))) };
     case `${HTTP_METHOD.put} ramp`: {
