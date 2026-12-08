@@ -37,3 +37,9 @@ export class DuplicateSpending extends InvalidInputError {
     super("Duplicate spending");
   }
 }
+
+export class BlankSpendingLabel extends InvalidInputError {
+  constructor() {
+    super("Label is required");
+  }
+}
