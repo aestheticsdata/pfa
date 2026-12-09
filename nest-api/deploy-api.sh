@@ -459,10 +459,12 @@ clean_local_build() {
 }
 
 deploy() {
-  trap clean_local_build EXIT
+  trap 'release_turn; clean_local_build' EXIT
   cd "$SCRIPT_DIR"
   check_quality_gate
   check_pnpm_baseline
+  # One deploy of this half at a time on ks-b, never an older commit over a newer (LAN-168).
+  take_turn
 
   ######################################
   # Git metadata for release naming
@@ -792,6 +794,10 @@ rollback() {
     exit 1
   fi
 }
+
+# take_turn / release_turn: one deploy at a time on ks-b (LAN-168).
+# shellcheck source=../deploy-turn.sh
+source "$SCRIPT_DIR/../deploy-turn.sh"
 
 ######################################
 # Script entry point
