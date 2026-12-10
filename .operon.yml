@@ -174,7 +174,6 @@ workflows:
           pm2: bots-nest-api
           zeus_ecosystem: /var/www/zeus/ecosystem.config.js
           zeus_env: /var/www/zeus/nest-api/.env
-        dry_run: true
       - target: nest-api
         app: bots-runner
         path: [.operon.yml, bots/runner/**]
@@ -191,7 +190,6 @@ workflows:
           migrate: false
           zeus_ecosystem: /var/www/zeus/ecosystem.config.js
           zeus_env: /var/www/zeus/nest-api/.env
-        dry_run: true
       - target: next-front
         app: bots-front
         path: [.operon.yml, bots/front/**, bots/nest-api/src/contracts/**]
@@ -209,7 +207,6 @@ workflows:
             pnpm build
           zeus_ecosystem: /var/www/zeus/ecosystem.config.js
           zeus_env: /var/www/zeus/nest-api/.env
-        dry_run: true
 
   # Phase 2 only (uncomment in the PR that removes `.woodpecker/`). The API as a container image on
   # ks-b's Docker, tagged with the commit; production still runs under pm2. A CI step, not a deploy
