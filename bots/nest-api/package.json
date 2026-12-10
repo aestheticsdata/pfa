@@ -22,6 +22,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "db:migrate": "prisma migrate deploy",
+    "migrate:deploy": "prisma migrate deploy",
     "lint": "biome check ."
   },
   "dependencies": {

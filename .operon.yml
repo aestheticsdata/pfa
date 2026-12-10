@@ -136,6 +136,81 @@ workflows:
           zeus_ecosystem: /var/www/zeus/ecosystem.config.js
           zeus_env: /var/www/zeus/nest-api/.env
 
+  # The bot stack under /var/www/bots, three apps in Zeus named after their pm2 processes
+  # (bots-nest-api, bots-runner, bots-front). Chained in the order bots/README.md gives: the API
+  # first (database, the runner's token pair, the front's contracts), then the runner, the front last.
+  # All report with Zeus's own files, as the scripts did.
+  #
+  # Differences from the scripts, on purpose or for want of a field:
+  # - The ecosystem files (ecosystem.config.cjs, runner.ecosystem.config.cjs) and apps.json are no
+  #   longer copied from the laptop on every deploy: Operon reads them where they are on ks-b. A
+  #   change to one is now copied by hand.
+  # - The API builds with `pnpm install --frozen-lockfile` (deploy-api.sh ran a plain install) and
+  #   the production DATABASE_URL for `prisma generate` (the script passed the laptop's dev URL);
+  #   it migrates with `pnpm migrate:deploy`, the same `prisma migrate deploy` as `db:migrate`.
+  # - The runner has no build (tsx runs its sources): `build:` checks what pm2 starts is there.
+  #   Its devDependencies stay installed (deploy-runner.sh installed with --prod).
+  # - The front imports the API's contracts from ../nest-api/src/contracts (tsconfig `@contracts`,
+  #   turbopack root `..`); Operon archives bots/front alone, so `build:` writes the contracts beside
+  #   the release from Operon's clone of the repository (the target's own, under /var/www/bots/.operon).
+  # - Health checks are new: the scripts had none. The runner has no PORT in its ecosystem file
+  #   (RUNNER_CONTROL_PORT), so its check is a URL; the front's is /signin, the page with no session gate.
+  # - The changelogs are deploy-logs/deploys-<app>-<role>.txt for the whole repository's commits,
+  #   not deploys-{api,runner,front}.txt for the part's folder: the vhost's three /deploys-*.txt
+  #   locations go stale, and the first report of each lists the last ten commits.
+  deploy-bots:
+    when:
+      - event: merge
+        branch: master
+    deploy:
+      - target: nest-api
+        app: bots-nest-api
+        path: [.operon.yml, bots/nest-api/**]
+        health: { path: /api/health }
+        layout:
+          root: /var/www/bots
+          source: bots/nest-api
+          ecosystem: ecosystem.config.cjs
+          pm2: bots-nest-api
+          zeus_ecosystem: /var/www/zeus/ecosystem.config.js
+          zeus_env: /var/www/zeus/nest-api/.env
+        dry_run: true
+      - target: nest-api
+        app: bots-runner
+        path: [.operon.yml, bots/runner/**]
+        health: { url: http://127.0.0.1:7300/health }
+        layout:
+          root: /var/www/bots
+          source: bots/runner
+          live: runner
+          rollback_file: runner-rollback/rollback-api.sh
+          ecosystem: runner.ecosystem.config.cjs
+          pm2: bots-runner
+          build: test -f src/main.ts && test -x node_modules/.bin/tsx
+          # No database of its own: no migrate phase, no database URL for the build.
+          migrate: false
+          zeus_ecosystem: /var/www/zeus/ecosystem.config.js
+          zeus_env: /var/www/zeus/nest-api/.env
+        dry_run: true
+      - target: next-front
+        app: bots-front
+        path: [.operon.yml, bots/front/**, bots/nest-api/src/contracts/**]
+        health: { path: /signin }
+        layout:
+          root: /var/www/bots
+          source: bots/front
+          pm2: bots-front
+          # The build runs in <releases>/<release>: the contracts land in <releases>/nest-api, where
+          # `../nest-api/src/contracts` finds them, replaced on every build and never pruned.
+          build: >-
+            rm -rf ../nest-api &&
+            git -C /var/www/bots/.operon/bots-front archive "$OPERON_COMMIT" bots/nest-api/src/contracts
+            | tar -x -C .. --strip-components=1 &&
+            pnpm build
+          zeus_ecosystem: /var/www/zeus/ecosystem.config.js
+          zeus_env: /var/www/zeus/nest-api/.env
+        dry_run: true
+
   # Phase 2 only (uncomment in the PR that removes `.woodpecker/`). The API as a container image on
   # ks-b's Docker, tagged with the commit; production still runs under pm2. A CI step, not a deploy
   # target: it reaches ks-b over SSH with the repository secret `ks_b_deploy_key` (production
