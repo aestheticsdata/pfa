@@ -115,6 +115,8 @@ workflows:
         path: [nest-api/**, .operon.yml]
         health: { path: /api/health }
         layout:
+          # deploy-api.sh never migrated pfa (ZEU-93: migrations are applied by hand), so neither does Operon.
+          migrate: false
           build: >-
             pnpm build:deploy &&
             node -e 'require("fs").writeFileSync("release.json", JSON.stringify({
