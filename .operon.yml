@@ -117,7 +117,10 @@ workflows:
         layout:
           # deploy-api.sh never migrated pfa (ZEU-93: migrations are applied by hand), so neither does Operon.
           migrate: false
+          # prisma.config.ts resolves env("DATABASE_URL") even for `prisma generate`, which connects to
+          # nothing; with migrate: false Operon passes no production URL, so the build gets a placeholder.
           build: >-
+            DATABASE_URL="${DATABASE_URL:-postgresql://prisma-generate@localhost:5432/unused}"
             pnpm build:deploy &&
             node -e 'require("fs").writeFileSync("release.json", JSON.stringify({
             version: require("./package.json").version, commit: process.env.OPERON_COMMIT_SHORT,
