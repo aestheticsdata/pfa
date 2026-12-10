@@ -1,0 +1,153 @@
+# pfa — draft `.operon.yml` for the cutover (OPE-98 → OPE-37).
+# Port of pfa's .woodpecker/checks.yaml and .woodpecker/deploy.yaml (read 2026-12-10).
+# Copy to the root of aestheticsdata/pfa. Runbook: docs/cutover/runbook.md.
+#
+# pfa's default branch is `master`, not main.
+#
+# Phase 1 (shadow): `dry_run: true` on both deploy targets, and the `api-image` workflow left out
+# of the file (it is not a dry run: it builds a real image). Phase 2: delete the `dry_run` lines,
+# move .woodpecker/scripts/{sshSetup,buildApiImage}.sh to scripts/ci/, add `api-image` below, and
+# delete `.woodpecker/` — all in the same PR.
+#
+# Differences from Woodpecker, on purpose:
+# - Checks run on pull requests only. Woodpecker also ran them on pushes to other branches; a push
+#   to a branch with an open PR is a pull_request event of its own, and Operon's `when.branch` has
+#   no `exclude`.
+# - The bots' checks are their own workflow, started when bots/** changed. Woodpecker ran them
+#   after the two main checks whatever their outcome; Operon runs one step at a time on ks-b
+#   (OPERON_CI_MAX_PARALLEL_STEPS=1), so the load is the same.
+
+workflows:
+  ci:
+    when:
+      - event: pull_request
+    cancel_previous: true
+    steps:
+      - name: api
+        image: node:24.11.1-bookworm-slim
+        directory: nest-api
+        depends_on: []
+        environment:
+          # `prisma generate` needs a URL to parse, never a database.
+          DATABASE_URL: mysql://ci:ci@localhost:3306/ci
+        commands:
+          - npm install -g pnpm@12.2.1 >/dev/null
+          - pnpm install --frozen-lockfile
+          - pnpm exec prisma generate
+          - pnpm exec biome ci .
+          - pnpm exec tsc --noEmit -p tsconfig.json
+          - NODE_OPTIONS=--experimental-vm-modules pnpm exec jest
+
+      - name: front
+        image: node:22.20.0-bookworm-slim
+        directory: front
+        depends_on: []
+        commands:
+          - npm install -g pnpm@12.2.1 >/dev/null
+          - pnpm install --frozen-lockfile
+          - pnpm exec biome ci ./src
+          - node scripts/checkTypePlacement.mjs
+          - pnpm exec tsc --noEmit -p tsconfig.json
+          - pnpm test
+
+  # The bot runner and its back-office: three packages under bots/, one after the other (no
+  # `depends_on`: in order). The runner type-imports PFA's spending DTO, so PFA's API dependencies
+  # are installed beside it for tsc.
+  bots:
+    when:
+      - event: pull_request
+        path: bots/**
+    cancel_previous: true
+    steps:
+      - name: bots-runner
+        image: node:24.11.1-bookworm-slim
+        directory: bots/runner
+        commands:
+          - npm install -g pnpm@12.2.1 >/dev/null
+          - (cd ../../nest-api && pnpm install --frozen-lockfile --ignore-scripts)
+          - pnpm install --frozen-lockfile
+          - pnpm exec biome ci .
+          - pnpm exec tsc --noEmit
+          - pnpm test
+
+      - name: bots-api
+        image: node:24.11.1-bookworm-slim
+        directory: bots/nest-api
+        environment:
+          DATABASE_URL: mysql://ci:ci@localhost:3306/ci
+        commands:
+          - npm install -g pnpm@12.2.1 >/dev/null
+          - pnpm install --frozen-lockfile
+          - pnpm exec prisma generate
+          - pnpm exec biome ci .
+          - pnpm exec tsc --noEmit
+          - pnpm test
+
+      - name: bots-front
+        image: node:24.11.1-bookworm-slim
+        directory: bots/front
+        commands:
+          - npm install -g pnpm@12.2.1 >/dev/null
+          - pnpm install --frozen-lockfile
+          - pnpm exec biome ci .
+          - pnpm typecheck
+          - pnpm test
+
+  # API first, then the front (chained). pfa's deploy scripts report to Zeus with Zeus's own
+  # settings (/var/www/zeus/…), not pfa's: `zeus_ecosystem` / `zeus_env` say so. The API builds with
+  # `build:deploy` (prisma generate + nest build --no-type-check: the PR already type-checked it).
+  # The front keeps 3 releases, as deploy-front.sh did.
+  #
+  # Both builds stamp the release from what Operon's build phase exports (OPE-109: OPERON_COMMIT,
+  # OPERON_COMMIT_SHORT, OPERON_RELEASE, OPERON_BRANCH), as the old scripts did from `git rev-parse`:
+  # - the API writes the release marker deploy-api.sh wrote (IKN-2): `release.json` next to
+  #   package.json — the file pfa's /api/health `version` field and /api/metrics read; the old
+  #   tickets call it `version.json`. Same fields: version, short commit, branch, deployedAt.
+  # - the front inlines the short commit as NEXT_PUBLIC_APP_RELEASE (PFA-212: errors reported to
+  #   Iknos name the deploy).
+  deploy:
+    when:
+      - event: merge
+        branch: master
+    deploy:
+      - target: nest-api
+        app: pfa
+        path: [nest-api/**, .operon.yml]
+        health: { path: /api/health }
+        layout:
+          build: >-
+            pnpm build:deploy &&
+            node -e 'require("fs").writeFileSync("release.json", JSON.stringify({
+            version: require("./package.json").version, commit: process.env.OPERON_COMMIT_SHORT,
+            branch: process.env.OPERON_BRANCH, deployedAt: new Date().toISOString() }) + "\n")'
+          zeus_ecosystem: /var/www/zeus/ecosystem.config.js
+          zeus_env: /var/www/zeus/nest-api/.env
+        dry_run: true
+      - target: next-front
+        app: pfa
+        path: [front/**, .operon.yml]
+        layout:
+          build: NEXT_PUBLIC_APP_RELEASE="$OPERON_COMMIT_SHORT" pnpm build
+          keep: 3
+          zeus_ecosystem: /var/www/zeus/ecosystem.config.js
+          zeus_env: /var/www/zeus/nest-api/.env
+        dry_run: true
+
+  # Phase 2 only (uncomment in the PR that removes `.woodpecker/`). The API as a container image on
+  # ks-b's Docker, tagged with the commit; production still runs under pm2. A CI step, not a deploy
+  # target: it reaches ks-b over SSH with the repository secret `ks_b_deploy_key` (production
+  # environment: merges read it, pull requests never do).
+  #
+  # api-image:
+  #   when:
+  #     - event: merge
+  #       branch: master
+  #       path: [nest-api/**, .operon.yml]
+  #   steps:
+  #     - name: api-image
+  #       image: node:24.11.1-bookworm
+  #       environment:
+  #         KS_B_DEPLOY_KEY: { from_secret: ks_b_deploy_key }
+  #       commands:
+  #         - bash scripts/ci/sshSetup.sh
+  #         - bash scripts/ci/buildApiImage.sh
