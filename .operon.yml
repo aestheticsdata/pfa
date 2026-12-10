@@ -127,7 +127,6 @@ workflows:
             branch: process.env.OPERON_BRANCH, deployedAt: new Date().toISOString() }) + "\n")'
           zeus_ecosystem: /var/www/zeus/ecosystem.config.js
           zeus_env: /var/www/zeus/nest-api/.env
-        dry_run: true
       - target: next-front
         app: pfa
         path: [front/**, .operon.yml]
@@ -136,7 +135,6 @@ workflows:
           keep: 3
           zeus_ecosystem: /var/www/zeus/ecosystem.config.js
           zeus_env: /var/www/zeus/nest-api/.env
-        dry_run: true
 
   # Phase 2 only (uncomment in the PR that removes `.woodpecker/`). The API as a container image on
   # ks-b's Docker, tagged with the commit; production still runs under pm2. A CI step, not a deploy
