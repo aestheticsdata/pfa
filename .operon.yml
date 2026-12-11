@@ -4,10 +4,8 @@
 #
 # pfa's default branch is `master`, not main.
 #
-# Phase 1 (shadow): `dry_run: true` on both deploy targets, and the `api-image` workflow left out
-# of the file (it is not a dry run: it builds a real image). Phase 2: delete the `dry_run` lines,
-# move .woodpecker/scripts/{sshSetup,buildApiImage}.sh to scripts/ci/, add `api-image` below, and
-# delete `.woodpecker/` — all in the same PR.
+# Phase 2 is live: no dry runs, `.woodpecker/` is gone, and `api-image` builds the API's image on
+# every merge that touches nest-api/ (OPE-112).
 #
 # Differences from Woodpecker, on purpose:
 # - Checks run on pull requests only. Woodpecker also ran them on pushes to other branches; a push
@@ -208,21 +206,21 @@ workflows:
           zeus_ecosystem: /var/www/zeus/ecosystem.config.js
           zeus_env: /var/www/zeus/nest-api/.env
 
-  # Phase 2 only (uncomment in the PR that removes `.woodpecker/`). The API as a container image on
-  # ks-b's Docker, tagged with the commit; production still runs under pm2. A CI step, not a deploy
-  # target: it reaches ks-b over SSH with the repository secret `ks_b_deploy_key` (production
-  # environment: merges read it, pull requests never do).
-  #
-  # api-image:
-  #   when:
-  #     - event: merge
-  #       branch: master
-  #       path: [nest-api/**, .operon.yml]
-  #   steps:
-  #     - name: api-image
-  #       image: node:24.11.1-bookworm
-  #       environment:
-  #         KS_B_DEPLOY_KEY: { from_secret: ks_b_deploy_key }
-  #       commands:
-  #         - bash scripts/ci/sshSetup.sh
-  #         - bash scripts/ci/buildApiImage.sh
+  # The API as a container image on ks-b's Docker, tagged with the commit (OPE-112); production
+  # still runs under pm2. A CI step, not a deploy target: it reaches ks-b over SSH with the
+  # repository secret `ks_b_deploy_key` (production environment: merges read it, pull requests never
+  # do). The key is Operon's own (`operon-pfa-api-image` in debian@ks-b's authorized_keys), not
+  # Woodpecker's, and is accepted from ks-b and clio: CI runs may land on either runner.
+  api-image:
+    when:
+      - event: merge
+        branch: master
+        path: [nest-api/**, .operon.yml]
+    steps:
+      - name: api-image
+        image: node:24.11.1-bookworm
+        environment:
+          KS_B_DEPLOY_KEY: { from_secret: ks_b_deploy_key }
+        commands:
+          - bash scripts/ci/sshSetup.sh
+          - bash scripts/ci/buildApiImage.sh
