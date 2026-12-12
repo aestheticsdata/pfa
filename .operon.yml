@@ -132,7 +132,7 @@ workflows:
         path: [front/**, .operon.yml]
         layout:
           build: NEXT_PUBLIC_APP_RELEASE="$OPERON_COMMIT_SHORT" pnpm build
-          keep: 3
+          keep: 2
           zeus_ecosystem: /var/www/zeus/ecosystem.config.js
           zeus_env: /var/www/zeus/nest-api/.env
 

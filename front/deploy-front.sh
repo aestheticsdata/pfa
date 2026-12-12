@@ -18,7 +18,7 @@ ROLLBACK_SCRIPT_REMOTE="$WEB_ROOT_BASE/rollback-front.sh"
 # copy of a release (`cp -a` into $CURRENT_DIR), and rollback restores $BACKUP_DIR —
 # so pruning it can never touch what is served or what a rollback would bring back.
 # Nothing bounded it before PFA-268, by which time it held ~200 releases and 15 GB.
-KEEP_RELEASES="${KEEP_RELEASES:-3}"
+KEEP_RELEASES="${KEEP_RELEASES:-2}"
 PM2_ECOSYSTEM_FILE="ecosystem.config.cjs"
 
 ######################################
