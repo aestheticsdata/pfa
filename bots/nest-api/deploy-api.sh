@@ -27,7 +27,7 @@ NEST_RELEASES_DIR="$API_ROOT/nest-api-releases"
 # pruning it can never touch what is served. Nothing bounded it before TRE-149,
 # where Trekker's had reached 86 entries. This one is emptied by its own switch
 # and holds nothing between deploys; the bound is for the day that changes.
-KEEP_RELEASES="${KEEP_RELEASES:-5}"
+KEEP_RELEASES="${KEEP_RELEASES:-2}"
 
 # Local project dir (= nest-api/, where this script now lives)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

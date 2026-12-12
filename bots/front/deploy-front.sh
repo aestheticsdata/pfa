@@ -22,7 +22,7 @@ ROLLBACK_SCRIPT_REMOTE="$WEB_ROOT_BASE/rollback-front.sh"
 # is history only — what is live is a copy of a release, not a link into it — so
 # pruning it can never touch what is served. Nothing bounded it before TRE-149,
 # where Trekker's had reached 86 entries; this one 43.
-KEEP_RELEASES="${KEEP_RELEASES:-5}"
+KEEP_RELEASES="${KEEP_RELEASES:-2}"
 PM2_ECOSYSTEM_FILE="ecosystem.config.cjs"
 # The pm2 process that file starts (`name` in ecosystem.config.cjs), listening on 127.0.0.1:3014.
 PM2_APP_NAME="bots-front"
