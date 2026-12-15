@@ -4,12 +4,12 @@
 #
 # KS_B_DEPLOY_KEY is the Operon secret `ks_b_deploy_key` (OPE-112). On ks-b, its public half is in
 # ~debian/.ssh/authorized_keys as `operon-pfa-api-image`, with `from=` limited to the runners' own
-# addresses (ks-b and clio) and no forwarding, so the key is useless anywhere else.
+# addresses (ks-b, clio and thalia) and no forwarding, so the key is useless anywhere else.
 set -Eeuo pipefail
 
 : "${KS_B_DEPLOY_KEY:?the ks_b_deploy_key secret is not available to this step}"
 
-# ks-b's public address: from a container on ks-b that is ks-b itself; from clio, across the network.
+# ks-b's public address: from a container on ks-b that is ks-b itself; from clio or thalia, across the network.
 KS_B_HOST="51.75.118.52"
 # Pinned rather than learnt on first contact: a step must never trust whatever answers.
 KS_B_HOST_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA1XGwgVY4A2H2I3TBnxVFqdFHLsG5OudiuS/XktSoUB"

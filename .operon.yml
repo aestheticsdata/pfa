@@ -210,7 +210,7 @@ workflows:
   # still runs under pm2. A CI step, not a deploy target: it reaches ks-b over SSH with the
   # repository secret `ks_b_deploy_key` (production environment: merges read it, pull requests never
   # do). The key is Operon's own (`operon-pfa-api-image` in debian@ks-b's authorized_keys), not
-  # Woodpecker's, and is accepted from ks-b and clio: CI runs may land on either runner.
+  # Woodpecker's, and is accepted from ks-b, clio and thalia: CI runs may land on any of the runners.
   api-image:
     when:
       - event: merge
