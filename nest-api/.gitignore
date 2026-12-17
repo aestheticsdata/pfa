@@ -7,3 +7,6 @@ dump.rdb
 
 /generated/prisma
 invoicesUpload/
+
+# The OpenAPI document `pnpm openapi:export` writes (PFA-314); production serves it at /api/docs-json.
+/openapi.json

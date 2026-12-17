@@ -45,6 +45,11 @@ checked before plain prefix locations, so `location /api` never sees these paths
 
 `GET /api/health` stays public: it is the uptime probe, and carries no user data.
 
+## /api/docs-json is public (PFA-314)
+
+`GET /api/docs-json` is the API's OpenAPI document, read by Itinera. It goes through the plain
+`location /api/` proxy: no nginx rule and no session needed. `/api/docs` (no Swagger UI) is a 404.
+
 ## Release marker (release.json)
 
 `deploy-api.sh` writes `release.json` (version, commit, branch, deployedAt) next to

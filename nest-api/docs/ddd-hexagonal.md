@@ -269,7 +269,7 @@ src/
 │   └── identity/                      # accounts, sign-in flow, throttle, sessions, guards
 │
 └── platform/                          # config, infrastructure (logging, HTTP error mapping, event bus,
-                                       # backups), monitoring, prisma, redis
+                                       # backups), monitoring, openapi (§10.4), prisma, redis
 ```
 
 File names stay kebab-case, like the rest of nest-api (Nest convention). Exported types still go in
@@ -581,7 +581,33 @@ aggregate boundary is probably wrong.
   switch to a **transactional outbox** — events written in the same transaction as the aggregate, relayed
   afterwards. Same port, new adapter.
 
-### 10.4 Testing strategy
+### 10.4 The OpenAPI document (PFA-314)
+
+The API describes itself: `GET /api/docs-json` serves its OpenAPI document, JSON only — no Swagger
+UI (`/api/docs` and `/api/docs-yaml` answer 404). Itinera reads it like any other app's.
+
+- **Generated, not written.** `@nestjs/swagger` and its CLI plugin (`nest-cli.json`,
+  `dtoFileNameSuffix: [".dto.ts"]`) read the controllers and the class-validator DTOs at `nest build`;
+  nothing is annotated by hand. Tags are one per controller. The plugin only runs under `nest build`,
+  so a document built under Jest has paths and security but thinner schemas.
+- **Security derived from the guards.** `platform/openapi/route-guards.ts` walks the controllers Nest
+  registered and reads each method's `@UseGuards(...)` (class and method); `apply-security.ts` turns
+  them into the operation's `security`: `SessionAuthGuard` → the `pfa.sid` cookie (scheme `session`),
+  plus the `x-csrf-token` header (scheme `csrf`) on an unsafe verb under `CsrfGuard`; `CsrfGuard`
+  alone (logout) → the token with a session, nothing without; no such guard → public (sign-in
+  `POST /api/users`, sign-up `POST /api/users/add`, `GET /api/health`). Never written per route, so
+  the document and the guards cannot disagree; an operation whose guards are unknown stops the build.
+- **Left out:** `/api/metrics` (a scrape target) and `/api/internal/synthetic/accounts` (loopback
+  only, its guard answers 404), with `@ApiExcludeController()`.
+- **Public by construction.** `SwaggerModule.setup` mounts the route on Express, outside every Nest
+  guard; `express-session` lets it through without creating a session. It is registered after
+  `setGlobalPrefix` in `server.ts`, so every path carries `/api`, as in production behind nginx's
+  `location /api/`. The document is built on the first request, not at boot.
+- **As a file:** `pnpm openapi:export` builds and writes `nest-api/openapi.json` (git-ignored) from a
+  `preview` app — no MySQL, no Redis; `export-env.ts` fills placeholders for the variables the
+  environment validation requires.
+
+### 10.5 Testing strategy
 
 | Layer | Test | Speed | What it proves |
 | --- | --- | --- | --- |

@@ -2,6 +2,7 @@ import { SyntheticAccountsService } from "@contexts/identity/application/synthet
 import type { PurgeCounts } from "@contexts/identity/domain/interfaces/identityTypes";
 import { SyntheticAdminGuard } from "@contexts/identity/interface/guards/synthetic-admin.guard";
 import { Controller, Delete, HttpCode, HttpStatus, Param, Post, UseGuards } from "@nestjs/common";
+import { ApiExcludeController } from "@nestjs/swagger";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 
 /**
@@ -9,6 +10,8 @@ import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
  * `SyntheticAdminGuard`. Each call leaves one ECS line, so "who switched this bot off, when" is a
  * single search.
  */
+// Not in the OpenAPI document (PFA-314): loopback only, and the guard's 404 means it never admits to existing.
+@ApiExcludeController()
 @Controller("internal/synthetic/accounts")
 @UseGuards(SyntheticAdminGuard)
 export class SyntheticAccountsController {
