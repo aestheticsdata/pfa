@@ -26,11 +26,25 @@ location /api {
 - **`X-Forwarded-Proto`**: required for the `Secure` cookie to be accepted over HTTPS
 - **`Host`**: ensures the cookie is set for the correct domain
 
+## Nginx vhost (PFA-315)
+
+The vhost is in the repo: [`deploy/nginx/pfa.conf`](deploy/nginx/pfa.conf) is the source of
+`/etc/nginx/conf.d/pfa.conf` on ks-b; never edit the server's copy. Install it from the laptop:
+
+```bash
+deploy/installVhost.sh
+```
+
+It keeps the replaced vhost as `/etc/nginx/pfa.conf.previous`, runs `nginx -t` before the reload,
+and puts the previous vhost back if the test fails, if `/api/health` does not answer 200 or if
+`/api/metrics` is readable afterwards. A merge does not install it: Operon deploys the API and the
+front, not nginx.
+
 ## Nginx – /api/metrics stays private (IKN-2)
 
 `GET /api/metrics` (Prometheus text) is meant for the Iknos collector, which scrapes
-`127.0.0.1:6100` directly on the server — it must not be readable from the internet. Add this
-alongside the `location /api` block:
+`127.0.0.1:6100` directly on the server — it must not be readable from the internet. The vhost
+(`deploy/nginx/pfa.conf`, PFA-315) carries this block before the `location /api/` one:
 
 ```nginx
 location ~* ^/api/metrics {
