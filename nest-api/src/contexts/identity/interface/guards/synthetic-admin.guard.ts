@@ -1,10 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { env } from "@config/env";
+import { isDirectLoopbackCaller } from "@infrastructure/http/loopback-caller";
 import { CanActivate, ExecutionContext, Injectable, NotFoundException } from "@nestjs/common";
 import type { Request } from "express";
 
 const MIN_TOKEN_LENGTH = 32;
-const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 const digest = (value: string): Buffer => createHash("sha256").update(value).digest();
 
@@ -35,10 +35,7 @@ export function isAllowed(req: Request, token: string | undefined): boolean {
   if (!token || token.length < MIN_TOKEN_LENGTH) {
     return false;
   }
-  if (!LOOPBACK.has(req.socket?.remoteAddress ?? "")) {
-    return false;
-  }
-  if (req.headers["x-forwarded-for"] !== undefined || req.headers["x-real-ip"] !== undefined) {
+  if (!isDirectLoopbackCaller(req)) {
     return false;
   }
   const header = req.headers.authorization ?? "";

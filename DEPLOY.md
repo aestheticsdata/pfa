@@ -57,6 +57,11 @@ variant (`/api/METRICS`), and an nginx exact match would let every one of those 
 the `location /api` proxy. The case-insensitive regex covers them all, and regex locations are
 checked before plain prefix locations, so `location /api` never sees these paths.
 
+The API refuses it too (PFA-316): `LoopbackOnlyGuard` answers 404 unless the request reached
+`127.0.0.1:6100` over a loopback socket **and** carries none of `X-Forwarded-For`, `X-Real-IP`,
+`Forwarded` — which nginx sets on every `/api/` request it forwards. So a vhost that loses the
+rule above no longer publishes the numbers, and the collector's direct scrape is untouched.
+
 `GET /api/health` stays public: it is the uptime probe, and carries no user data.
 
 ## /api/docs-json is public (PFA-314)
