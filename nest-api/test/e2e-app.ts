@@ -1,3 +1,4 @@
+import { SESSION_COOKIE } from "@contexts/identity/interface/session-cookie";
 import { HttpMetricsMiddleware } from "@monitoring/http-metrics.middleware";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
@@ -5,7 +6,7 @@ import { RedisService } from "@redis/redis.service";
 import { RedisStore } from "connect-redis";
 import session from "express-session";
 import { AppModule } from "../src/app.module";
-import { ROUTING_OPTIONS } from "../src/app-options";
+import { GLOBAL_PREFIX, ROUTING_OPTIONS } from "../src/app-options";
 
 const SESSION_TTL_SECONDS = 10 * 60;
 
@@ -33,7 +34,7 @@ export async function createE2eApp(): Promise<INestApplication> {
 
   app.use(
     session({
-      name: "pfa.sid",
+      name: SESSION_COOKIE,
       store: redisStore,
       secret: process.env.SESSION_SECRET ?? "e2e-test-secret",
       resave: false,
@@ -50,7 +51,7 @@ export async function createE2eApp(): Promise<INestApplication> {
   );
 
   app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
-  app.setGlobalPrefix("api");
+  app.setGlobalPrefix(GLOBAL_PREFIX);
   await app.init();
 
   return app;

@@ -1,5 +1,6 @@
 import { AppConfig } from "@config/app.config";
 import { env } from "@config/env";
+import { SESSION_COOKIE } from "@contexts/identity/interface/session-cookie";
 import { HttpMetricsMiddleware } from "@monitoring/http-metrics.middleware";
 import { ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -10,7 +11,8 @@ import type { Application } from "express";
 import session from "express-session";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module";
-import { ROUTING_OPTIONS } from "./app-options";
+import { GLOBAL_PREFIX, ROUTING_OPTIONS } from "./app-options";
+import { setupOpenApi } from "./platform/openapi/setup-openapi";
 
 const SESSION_TTL_SECONDS = 10 * 60; // 10 minutes
 
@@ -43,7 +45,7 @@ export async function bootstrap(): Promise<void> {
   // lets the access line carry `user.id`.
   app.use(
     session({
-      name: "pfa.sid",
+      name: SESSION_COOKIE,
       store: redisStore,
       secret: env.sessionSecret,
       resave: false,
@@ -68,7 +70,9 @@ export async function bootstrap(): Promise<void> {
   const configService = app.get(ConfigService);
   const appConfig = configService.getOrThrow<AppConfig>("app");
 
-  app.setGlobalPrefix("api");
+  app.setGlobalPrefix(GLOBAL_PREFIX);
+  // The OpenAPI document, JSON only, public (PFA-314): after the prefix, so its paths carry `/api`.
+  setupOpenApi(app);
 
   // The hand-rolled `console.log` access line that used to live here is gone (IKN-1). pino-http
   // replaces it with one ECS object per request, carrying the method, path, query, status code,

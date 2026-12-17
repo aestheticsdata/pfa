@@ -3,5 +3,17 @@
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "entryFile": "src/main",
-  "compilerOptions": { "deleteOutDir": true }
+  "compilerOptions": {
+    "deleteOutDir": true,
+    "plugins": [
+      {
+        "name": "@nestjs/swagger",
+        "options": {
+          "dtoFileNameSuffix": [".dto.ts"],
+          "introspectComments": true,
+          "controllerKeyOfComment": "summary"
+        }
+      }
+    ]
+  }
 }

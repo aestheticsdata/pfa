@@ -10,6 +10,7 @@ import { UpdateUserDto } from "@contexts/identity/interface/dto/update-user.dto"
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
 import { SignupGuard } from "@contexts/identity/interface/guards/signup.guard";
+import { SESSION_COOKIE } from "@contexts/identity/interface/session-cookie";
 import { isSyntheticIpAllowed } from "@contexts/identity/interface/synthetic-ip";
 import {
   Body,
@@ -182,7 +183,7 @@ export class UsersController {
       req.session.destroy((err) => {
         if (err) reject(err instanceof Error ? err : new Error(String(err)));
         else {
-          res.clearCookie("pfa.sid");
+          res.clearCookie(SESSION_COOKIE);
           resolve({ ok: true });
         }
       });

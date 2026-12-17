@@ -15,3 +15,6 @@ export const ROUTING_OPTIONS = {
   routeResolutionStrategy: "specificity",
   routeConflictPolicy: { duplicate: "error", shadow: "off" },
 } as const satisfies NestApplicationOptions;
+
+/** Every route lives under `/api`, the prefix nginx forwards to the API — the OpenAPI export applies it too. */
+export const GLOBAL_PREFIX = "api";

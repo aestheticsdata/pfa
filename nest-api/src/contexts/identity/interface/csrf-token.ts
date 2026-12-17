@@ -3,7 +3,8 @@ import type { Request } from "express";
 
 const CSRF_TOKEN_SIZE_BYTES = 32;
 const SAFE_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const CSRF_HEADER_CANDIDATES = ["x-csrf-token", "x-xsrf-token"] as const;
+/** The headers `CsrfGuard` reads, in order: the first is the one the front sends and the OpenAPI document names. */
+export const CSRF_HEADER_CANDIDATES = ["x-csrf-token", "x-xsrf-token"] as const;
 
 interface SessionState {
   userId?: string;
