@@ -34,7 +34,8 @@ class FakeModule {}
 
 /**
  * PFA-314 over HTTP: the document is served as JSON without a session, under `/api`, with the
- * security its guards apply — and no Swagger UI. Stand-in controllers, so no MySQL or Redis.
+ * security its guards apply — and no Swagger UI: `/api/docs` redirects to Itinera (PFA-317).
+ * Stand-in controllers, so no MySQL or Redis.
  */
 describe("the OpenAPI document over HTTP", () => {
   let app: INestApplication;
@@ -61,8 +62,8 @@ describe("the OpenAPI document over HTTP", () => {
     await call().get("/api/things").expect(401);
   });
 
-  it("has no Swagger UI and no YAML", async () => {
-    await call().get("/api/docs").expect(404);
+  it("has no Swagger UI and no YAML: /api/docs redirects to PFA's page in Itinera", async () => {
+    await call().get("/api/docs").expect(302).expect("location", "https://itinera.1991computer.com/reference/pfa");
     await call().get("/api/docs-yaml").expect(404);
   });
 
