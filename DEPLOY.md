@@ -67,7 +67,9 @@ rule above no longer publishes the numbers, and the collector's direct scrape is
 ## /api/docs-json is public (PFA-314)
 
 `GET /api/docs-json` is the API's OpenAPI document, read by Itinera. It goes through the plain
-`location /api/` proxy: no nginx rule and no session needed. `/api/docs` (no Swagger UI) is a 404.
+`location /api/` proxy: no nginx rule and no session needed. There is no Swagger UI: `/api/docs`
+redirects (302) to PFA's reference page in Itinera, `https://itinera.1991computer.com/reference/pfa`
+(PFA-317).
 
 ## Release marker (release.json)
 
