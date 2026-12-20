@@ -5,6 +5,7 @@ const login = {
   },
   header: {
     aboutTab: "À propos",
+    accessibilityTab: "Accessibilité",
   },
   actions: {
     signIn: "Se connecter",
