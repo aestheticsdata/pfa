@@ -4,20 +4,24 @@ import { SpendingGroupRepository } from "@contexts/spending/domain/ports/spendin
 import { GroupNotFound } from "@contexts/spending/domain/spending-errors";
 import { Injectable } from "@nestjs/common";
 import { DomainEventPublisher } from "@shared-kernel/domain-event-publisher";
+import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 @Injectable()
 export class DeleteSpendingGroup {
   constructor(
     private readonly groups: SpendingGroupRepository,
     private readonly events: DomainEventPublisher,
+    private readonly uow: UnitOfWork,
   ) {}
 
   async execute(target: OwnedTarget): Promise<{ success: boolean }> {
-    const group = await this.groups.byId(target.id, target.ownerId);
-    if (!group) throw new GroupNotFound();
-
-    group.discard();
-    await this.groups.remove(group);
+    const group = await this.uow.run(async () => {
+      const found = await this.groups.byId(target.id, target.ownerId);
+      if (!found) throw new GroupNotFound();
+      found.discard();
+      await this.groups.remove(found);
+      return found;
+    });
     await this.events.publish(group.pullEvents());
     return { success: true };
   }

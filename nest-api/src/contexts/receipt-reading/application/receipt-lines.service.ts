@@ -11,6 +11,7 @@ import { StoreDirectory } from "@contexts/receipt-reading/domain/ports/store-dir
 import { NoReceipt, SpendingNotFound } from "@contexts/receipt-reading/domain/receipt-errors";
 import { parseReceiptPages, pickProposal } from "@contexts/receipt-reading/domain/receipt-text-parser";
 import { Injectable } from "@nestjs/common";
+import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 /**
  * The line items and store of a spending's receipt (PFA-214, PFA-218, PFA-219): proposed by the
@@ -24,6 +25,7 @@ export class ReceiptLinesService {
     private readonly reader: ReceiptTextReader,
     private readonly stores: StoreDirectory,
     private readonly productTypes: ProductTypeCatalog,
+    private readonly uow: UnitOfWork,
   ) {}
 
   private async ownedSpending(target: OwnedSpending): Promise<ReceiptOwner> {
@@ -37,7 +39,15 @@ export class ReceiptLinesService {
     return { lines: await this.lines.lines(target.spendingId), store };
   }
 
-  async save(target: OwnedSpending, receipt: SavedReceipt): Promise<SavedReceipt> {
+  /**
+   * One transaction: the product types and the store it creates, the lines and the spending's store
+   * all commit together or not at all. The spending is locked from the ownership check on.
+   */
+  save(target: OwnedSpending, receipt: SavedReceipt): Promise<SavedReceipt> {
+    return this.uow.run(() => this.saved(target, receipt));
+  }
+
+  private async saved(target: OwnedSpending, receipt: SavedReceipt): Promise<SavedReceipt> {
     await this.ownedSpending(target);
     const typeIds = await this.productTypes.idsFor(receipt.lines, target.ownerId);
     const storeId =

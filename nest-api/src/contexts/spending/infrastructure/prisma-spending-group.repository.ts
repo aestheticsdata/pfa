@@ -7,7 +7,8 @@ import {
   toDay,
   toMoney,
 } from "@contexts/spending/infrastructure/spending-persistence";
-import { PrismaService } from "@db/prisma.service";
+import { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
+import { Prisma } from "@generated/prisma/client";
 import { Injectable } from "@nestjs/common";
 
 const LINE_SELECT = {
@@ -26,12 +27,22 @@ const LINE_SELECT = {
  */
 @Injectable()
 export class PrismaSpendingGroupRepository extends SpendingGroupRepository {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(private readonly uow: PrismaUnitOfWork) {
     super();
   }
 
+  private get db() {
+    return this.uow.db;
+  }
+
+  /**
+   * Inside a unit of work the group row and its lines stay locked until the commit: two edits of
+   * the same group take turns, and the second one starts from what the first one saved.
+   */
   async byId(id: string, ownerId: string): Promise<SpendingGroup | null> {
-    const row = await this.prisma.spendingGroups.findFirst({
+    await this.uow.lock(Prisma.sql`SELECT ID FROM SpendingGroups WHERE ID = ${id} AND userID = ${ownerId} FOR UPDATE`);
+    await this.uow.lock(Prisma.sql`SELECT ID FROM Spendings WHERE groupID = ${id} AND userID = ${ownerId} FOR UPDATE`);
+    const row = await this.db.spendingGroups.findFirst({
       where: { ID: id, userID: ownerId },
       include: { spendings: { select: LINE_SELECT } },
     });
@@ -52,8 +63,14 @@ export class PrismaSpendingGroupRepository extends SpendingGroupRepository {
     });
   }
 
+  /** Locked like `byId`: two merges of the same spending cannot both take it. */
   async candidates(ids: string[], ownerId: string): Promise<GroupCandidate[]> {
-    const rows = await this.prisma.spendings.findMany({
+    if (ids.length > 0) {
+      await this.uow.lock(
+        Prisma.sql`SELECT ID FROM Spendings WHERE ID IN (${Prisma.join(ids)}) AND userID = ${ownerId} FOR UPDATE`,
+      );
+    }
+    const rows = await this.db.spendings.findMany({
       where: { userID: ownerId, ID: { in: ids } },
       select: { ...LINE_SELECT, date: true, groupID: true },
     });
@@ -74,74 +91,70 @@ export class PrismaSpendingGroupRepository extends SpendingGroupRepository {
     const removed = group.removedLineIds();
     const absorbed = group.absorbedGroupIds();
 
-    await this.prisma.$transaction([
-      group.isNew
-        ? this.prisma.spendingGroups.create({
-            data: { ID: group.id, userID: ownerId, date: group.date.toDate(), label: group.label },
-          })
-        : this.prisma.spendingGroups.update({ where: { ID: group.id }, data: { label: group.label } }),
-      ...(removed.length > 0
-        ? [this.prisma.spendings.deleteMany({ where: { userID: ownerId, ID: { in: removed } } })]
-        : []),
-      ...lines
-        .filter((line) => !line.isNew)
-        .map((line) =>
-          this.prisma.spendings.update({
-            where: { ID: line.id },
-            data: {
-              groupID: group.id,
-              label: group.storedLabelOf(line),
-              detail: line.detail,
-              amount: line.amount.toDecimalString(),
-              categoryID: line.categoryId,
-              invoicefile: line.receipt,
-            },
-          }),
-        ),
-      ...(added.length > 0
-        ? [
-            this.prisma.spendings.createMany({
-              data: added.map((line) => ({
-                ID: line.id,
-                userID: ownerId,
-                date: group.date.toDate(),
-                itemType: SPENDING_ITEM_TYPE,
-                label: group.storedLabelOf(line),
-                detail: line.detail,
-                amount: line.amount.toDecimalString(),
-                categoryID: line.categoryId,
-                currency: currencyColumn(line.amount),
-                invoicefile: line.receipt,
-                groupID: group.id,
-              })),
-            }),
-          ]
-        : []),
+    await this.uow.run(async () => {
+      if (group.isNew) {
+        await this.db.spendingGroups.create({
+          data: { ID: group.id, userID: ownerId, date: group.date.toDate(), label: group.label },
+        });
+      } else {
+        await this.db.spendingGroups.update({ where: { ID: group.id }, data: { label: group.label } });
+      }
+      if (removed.length > 0) {
+        await this.db.spendings.deleteMany({ where: { userID: ownerId, ID: { in: removed } } });
+      }
+      for (const line of lines.filter((kept) => !kept.isNew)) {
+        await this.db.spendings.update({
+          where: { ID: line.id },
+          data: {
+            groupID: group.id,
+            label: group.storedLabelOf(line),
+            detail: line.detail,
+            amount: line.amount.toDecimalString(),
+            categoryID: line.categoryId,
+            invoicefile: line.receipt,
+          },
+        });
+      }
+      if (added.length > 0) {
+        await this.db.spendings.createMany({
+          data: added.map((line) => ({
+            ID: line.id,
+            userID: ownerId,
+            date: group.date.toDate(),
+            itemType: SPENDING_ITEM_TYPE,
+            label: group.storedLabelOf(line),
+            detail: line.detail,
+            amount: line.amount.toDecimalString(),
+            categoryID: line.categoryId,
+            currency: currencyColumn(line.amount),
+            invoicefile: line.receipt,
+            groupID: group.id,
+          })),
+        });
+      }
       // Groups a merge took every line from.
-      ...(absorbed.length > 0
-        ? [
-            this.prisma.spendingGroups.deleteMany({
-              where: { userID: ownerId, ID: { in: absorbed }, spendings: { none: {} } },
-            }),
-          ]
-        : []),
-    ]);
+      if (absorbed.length > 0) {
+        await this.db.spendingGroups.deleteMany({
+          where: { userID: ownerId, ID: { in: absorbed }, spendings: { none: {} } },
+        });
+      }
+    });
   }
 
   async remove(group: SpendingGroup): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.spendings.deleteMany({ where: { userID: group.ownerId, groupID: group.id } }),
-      this.prisma.spendingGroups.delete({ where: { ID: group.id } }),
-    ]);
+    await this.uow.run(async () => {
+      await this.db.spendings.deleteMany({ where: { userID: group.ownerId, groupID: group.id } });
+      await this.db.spendingGroups.delete({ where: { ID: group.id } });
+    });
   }
 
   async dissolve(group: SpendingGroup): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.spendings.updateMany({
+    await this.uow.run(async () => {
+      await this.db.spendings.updateMany({
         where: { userID: group.ownerId, groupID: group.id },
         data: { groupID: null, detail: null },
-      }),
-      this.prisma.spendingGroups.delete({ where: { ID: group.id } }),
-    ]);
+      });
+      await this.db.spendingGroups.delete({ where: { ID: group.id } });
+    });
   }
 }

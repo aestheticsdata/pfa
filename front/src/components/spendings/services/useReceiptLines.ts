@@ -1,6 +1,7 @@
 import { receiptLinesQuery, receiptOcrQuery } from "@components/spendings/services/queries";
 import useRequestHelper from "@helpers/useRequestHelper";
 import useTranslations from "@i18n/useTranslations";
+import { isTransactionAborted } from "@lib/apiErrorCode";
 import { invalidateFamilies } from "@lib/query/invalidate";
 import { QUERY_KEYS } from "@lib/query/keys";
 import { parseResponse } from "@src/schemas/parseResponse";
@@ -55,7 +56,10 @@ const useReceiptLines = (spendingID: string, queries: ReceiptLinesQueries) => {
         QUERY_KEYS.SPENDINGS_SEARCH,
       ]);
     },
-    onError: () => toast.error(t.saveFailed),
+    // A rolled-back transaction has its own app-wide toast (PFA-341).
+    onError: (error) => {
+      if (!isTransactionAborted(error)) toast.error(t.saveFailed);
+    },
   });
 
   return { saved, proposal, save };

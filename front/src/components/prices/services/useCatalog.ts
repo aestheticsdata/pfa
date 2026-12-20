@@ -3,6 +3,7 @@ import catalogConflict from "@components/prices/helpers/catalogConflict";
 import { catalogQuery } from "@components/prices/services/queries";
 import useRequestHelper from "@helpers/useRequestHelper";
 import useTranslations from "@i18n/useTranslations";
+import { isTransactionAborted } from "@lib/apiErrorCode";
 import { invalidateFamilies } from "@lib/query/invalidate";
 import { QUERY_KEYS } from "@lib/query/keys";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,7 +34,8 @@ const useCatalog = (kind: CatalogKind) => {
   const refresh = () => invalidateFamilies(queryClient, [CATALOG_QUERY_KEY[kind], ...AFFECTED_KEYS]);
   // A collision is the row's to show, as a merge offer; anything else is a toast.
   const report = (error: unknown) => {
-    if (!catalogConflict(error)) toast.error(t.failed);
+    // A rolled-back transaction has its own app-wide toast (PFA-341).
+    if (!catalogConflict(error) && !isTransactionAborted(error)) toast.error(t.failed);
   };
 
   const rename = useMutation({

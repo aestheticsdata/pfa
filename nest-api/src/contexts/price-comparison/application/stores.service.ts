@@ -16,11 +16,15 @@ import { storeKeys } from "@contexts/price-comparison/domain/store-keys";
 import { recogniseStore } from "@contexts/price-comparison/domain/store-name";
 import type { StoreIdentity } from "@contexts/receipt-reading/domain/interfaces/receiptReadingTypes";
 import { Injectable } from "@nestjs/common";
+import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 /** The user's stores (PFA-218): one row per shop — name and address (PFA-219). */
 @Injectable()
 export class StoresService {
-  constructor(private readonly stores: StoreRepository) {}
+  constructor(
+    private readonly stores: StoreRepository,
+    private readonly uow: UnitOfWork,
+  ) {}
 
   list(ownerId: string): Promise<StoreRef[]> {
     return this.stores.list(ownerId);
@@ -46,26 +50,34 @@ export class StoresService {
   }
 
   /** A new name or address; refused when another store already bears both — merge it instead. */
-  async rename(store: OwnedEntry, identity: StoreIdentity): Promise<StoreRef> {
-    await this.assertOwned(store);
-    const keys = storeKeys(identity);
-    if (!keys.nameKey) throw new EmptyStoreName();
-    const twin = await this.stores.twin(keys, store);
-    if (twin) throw new StoreExists(twin);
-    return this.stores.rename(store.id, keys);
+  rename(store: OwnedEntry, identity: StoreIdentity): Promise<StoreRef> {
+    return this.uow.run(async () => {
+      await this.assertOwned(store);
+      const keys = storeKeys(identity);
+      if (!keys.nameKey) throw new EmptyStoreName();
+      const twin = await this.stores.twin(keys, store);
+      if (twin) throw new StoreExists(twin);
+      return this.stores.rename(store.id, keys);
+    });
   }
 
   async merge(sourceId: string, targetId: string, ownerId: string): Promise<void> {
     if (sourceId === targetId) throw new StoreSelfMerge();
-    await Promise.all([this.assertOwned({ id: sourceId, ownerId }), this.assertOwned({ id: targetId, ownerId })]);
-    await this.stores.merge({ sourceId, targetId, ownerId });
+    await this.uow.run(async () => {
+      // One after the other, on one connection: the two row locks are taken in a known order.
+      await this.assertOwned({ id: sourceId, ownerId });
+      await this.assertOwned({ id: targetId, ownerId });
+      await this.stores.merge({ sourceId, targetId, ownerId });
+    });
   }
 
-  /** Only a store no spending was bought at. */
+  /** Only a store no spending was bought at: checked and deleted in one transaction, the row locked. */
   async remove(store: OwnedEntry): Promise<void> {
-    await this.assertOwned(store);
-    if (await this.stores.purchases(store.id)) throw new StoreInUse();
-    await this.stores.remove(store.id);
+    await this.uow.run(async () => {
+      await this.assertOwned(store);
+      if (await this.stores.purchases(store.id)) throw new StoreInUse();
+      await this.stores.remove(store.id);
+    });
   }
 
   private async assertOwned(store: OwnedEntry): Promise<void> {

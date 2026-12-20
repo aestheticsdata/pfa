@@ -25,6 +25,7 @@ const common: typeof frCommon = {
     toastDescription: "Available soon.",
   },
   mutationFailed: "The action failed. Try again.",
+  transactionAborted: "Operation not completed, nothing was changed. Try again.",
   datePicker: {
     prevWeek: "Previous week",
     nextWeek: "Next week",

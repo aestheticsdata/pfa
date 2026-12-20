@@ -3,6 +3,7 @@ import { buildSharedReceiptFormData } from "@components/spendings/services/invoi
 import useSpendings from "@components/spendings/services/useSpendings";
 import useRequestHelper from "@helpers/useRequestHelper";
 import useTranslations from "@i18n/useTranslations";
+import { isTransactionAborted } from "@lib/apiErrorCode";
 import { parseResponse } from "@src/schemas/parseResponse";
 import { CreateSpendingGroupResponseSchema, MergeResponseSchema } from "@src/schemas/spendings";
 import { useMutation } from "@tanstack/react-query";
@@ -99,8 +100,9 @@ const useSpendingGroups = () => {
   const shareReceipt = useMutation<unknown, ApiError, ShareReceiptInput>({
     mutationFn: shareReceiptRequest,
     onSuccess: () => refreshAfterMutation(toasts.receiptShared),
-    onError: () => {
-      toast.error(toasts.receiptUploadFailed);
+    onError: (error) => {
+      // A rolled-back transaction has its own app-wide toast (PFA-341).
+      if (!isTransactionAborted(error)) toast.error(toasts.receiptUploadFailed);
     },
   });
 

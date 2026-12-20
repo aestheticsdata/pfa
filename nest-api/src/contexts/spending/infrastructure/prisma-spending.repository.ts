@@ -6,17 +6,24 @@ import {
   toDay,
   toMoney,
 } from "@contexts/spending/infrastructure/spending-persistence";
-import { PrismaService } from "@db/prisma.service";
+import { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
+import { Prisma } from "@generated/prisma/client";
 import { Injectable } from "@nestjs/common";
 
 @Injectable()
 export class PrismaSpendingRepository extends SpendingRepository {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(private readonly uow: PrismaUnitOfWork) {
     super();
   }
 
+  private get db() {
+    return this.uow.db;
+  }
+
+  /** Inside a unit of work, the row stays locked until the commit: it is loaded to be changed. */
   async byId(id: string, ownerId: string): Promise<Spending | null> {
-    const row = await this.prisma.spendings.findFirst({
+    await this.uow.lock(Prisma.sql`SELECT ID FROM Spendings WHERE ID = ${id} AND userID = ${ownerId} FOR UPDATE`);
+    const row = await this.db.spendings.findFirst({
       where: { ID: id, userID: ownerId },
       select: {
         date: true,
@@ -43,7 +50,7 @@ export class PrismaSpendingRepository extends SpendingRepository {
 
   async add(spending: Spending): Promise<void> {
     const state = spending.snapshot();
-    await this.prisma.spendings.create({
+    await this.db.spendings.create({
       data: {
         ID: state.id,
         userID: state.ownerId,
@@ -59,7 +66,7 @@ export class PrismaSpendingRepository extends SpendingRepository {
 
   async save(spending: Spending): Promise<void> {
     const state = spending.snapshot();
-    await this.prisma.spendings.updateMany({
+    await this.db.spendings.updateMany({
       where: { ID: state.id, userID: state.ownerId },
       data: { label: state.label, amount: state.amount.toDecimalString(), categoryID: state.categoryId },
     });
@@ -67,12 +74,14 @@ export class PrismaSpendingRepository extends SpendingRepository {
 
   async remove(spending: Spending): Promise<void> {
     const { id, ownerId, groupId } = spending.snapshot();
-    await this.prisma.$transaction([
-      this.prisma.spendings.deleteMany({ where: { ID: id, userID: ownerId } }),
-      // A group never outlives its last line.
-      ...(groupId
-        ? [this.prisma.spendingGroups.deleteMany({ where: { ID: groupId, userID: ownerId, spendings: { none: {} } } })]
-        : []),
-    ]);
+    await this.uow.run(async () => {
+      await this.db.spendings.deleteMany({ where: { ID: id, userID: ownerId } });
+      // A group never outlives its last line. The group row is locked first, so two requests
+      // deleting its last two lines take turns, and the second sees the first one's delete.
+      if (groupId) {
+        await this.uow.lock(Prisma.sql`SELECT ID FROM SpendingGroups WHERE ID = ${groupId} FOR UPDATE`);
+        await this.db.spendingGroups.deleteMany({ where: { ID: groupId, userID: ownerId, spendings: { none: {} } } });
+      }
+    });
   }
 }

@@ -569,6 +569,12 @@ Rule: **one use case = one transaction = one aggregate**. The repository's `save
 and repositories pick up the current transaction client transparently. Needing it often is a smell: the
 aggregate boundary is probably wrong.
 
+**As built (PFA-341):** the `UnitOfWork` port exists and every multi-step write goes through it, with
+`SELECT … FOR UPDATE` where a read decides the write, one retry on deadlock and a 409
+`TRANSACTION_ABORTED` when that fails. Use cases that resolve a category on the way (a second aggregate,
+in budget planning) are the main reason it is needed. The full explanation and the audit are in
+[transactions.md](transactions.md).
+
 ### 10.3 Domain events (PFA-278)
 
 - Aggregates **record** events; use cases **publish** them **after** the save commits.

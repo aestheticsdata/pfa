@@ -11,6 +11,7 @@ import type {
 import { CategoryRepository } from "@contexts/budget-planning/domain/ports/category.repository";
 import { RecurringRepository } from "@contexts/budget-planning/domain/ports/recurring.repository";
 import { RECURRING_ITEM_TYPE } from "@contexts/budget-planning/domain/recurring-charges";
+import { InlineUnitOfWork } from "@shared-kernel/testing/inline-unit-of-work";
 
 /** Categories: "c-own" is the user's, "c-global" everyone's; a typed one is created once. */
 class FakeCategories extends CategoryRepository {
@@ -24,6 +25,7 @@ class FakeCategories extends CategoryRepository {
   async ownedBy(): Promise<boolean> {
     return true;
   }
+  async serializeCreations(): Promise<void> {}
   async findByName(name: string): Promise<string | null> {
     return this.created.find((id) => id === `new:${name}`) ?? null;
   }
@@ -66,7 +68,15 @@ describe("RecurringsService", () => {
   const makeService = (previous: RecurringCharge[] = []) => {
     const categories = new FakeCategories();
     const recurrings = new FakeRecurrings(previous);
-    return { service: new RecurringsService(recurrings, new CategoriesService(categories)), categories, recurrings };
+    return {
+      service: new RecurringsService(
+        recurrings,
+        new CategoriesService(categories, new InlineUnitOfWork()),
+        new InlineUnitOfWork(),
+      ),
+      categories,
+      recurrings,
+    };
   };
 
   it("sums what was drawn, and draws nothing for a bad month without asking", async () => {

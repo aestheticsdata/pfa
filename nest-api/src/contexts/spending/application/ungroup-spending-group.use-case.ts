@@ -2,6 +2,7 @@ import type { OwnedTarget } from "@contexts/spending/application/interfaces/spen
 import { SpendingGroupRepository } from "@contexts/spending/domain/ports/spending-group.repository";
 import { GroupNotFound } from "@contexts/spending/domain/spending-errors";
 import { Injectable } from "@nestjs/common";
+import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 /**
  * The lines become separate spendings again. Their stored labels already read "<group> — <detail>",
@@ -9,14 +10,19 @@ import { Injectable } from "@nestjs/common";
  */
 @Injectable()
 export class UngroupSpendingGroup {
-  constructor(private readonly groups: SpendingGroupRepository) {}
+  constructor(
+    private readonly groups: SpendingGroupRepository,
+    private readonly uow: UnitOfWork,
+  ) {}
 
-  async execute(target: OwnedTarget): Promise<{ spendingIDs: string[] }> {
-    const group = await this.groups.byId(target.id, target.ownerId);
-    if (!group) throw new GroupNotFound();
+  execute(target: OwnedTarget): Promise<{ spendingIDs: string[] }> {
+    return this.uow.run(async () => {
+      const group = await this.groups.byId(target.id, target.ownerId);
+      if (!group) throw new GroupNotFound();
 
-    const spendingIDs = group.ungroup();
-    await this.groups.dissolve(group);
-    return { spendingIDs };
+      const spendingIDs = group.ungroup();
+      await this.groups.dissolve(group);
+      return { spendingIDs };
+    });
   }
 }
