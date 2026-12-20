@@ -13,15 +13,19 @@ describe("UploadBudget", () => {
     // Deliberately greedy: 500 bots trying ~4 uploads a week each (twice the planned pace), biggest pictures.
     const tries = 500 * 4;
     let accepted = 0;
+    // The peak, checked once: an `expect` per upload (200 000 of them) made this test seconds long.
+    let peak = 0;
     for (let day = 0; day < 2 * 365; day++) {
       for (let i = 0; i < tries / 7; i++) {
         now = day * DAY_MS + rng.int(0, DAY_MS - 1);
         if (budget.reserve(7 * 1024)) {
           accepted += 1;
         }
-        expect(budget.usedBytes()).toBeLessThanOrEqual(400 * MB);
+        peak = Math.max(peak, budget.usedBytes());
       }
     }
+    expect(peak).toBeLessThanOrEqual(400 * MB);
+    expect(peak).toBeGreaterThan(399 * MB);
     expect(accepted).toBeGreaterThan(0);
   });
 

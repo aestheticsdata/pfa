@@ -161,8 +161,12 @@ export class SimulatedRunnerClient implements RunnerClient {
   async status(): Promise<RunnerStatus> {
     const daily = this.fleet.filter((bot) => bot.kind === "daily");
     const load = this.fleet.filter((bot) => bot.kind === "load");
+    const ranks = this.loadRanks();
     const counts: Record<string, number> = {};
-    for (const bot of this.fleet) counts[this.stateOf(bot)] = (counts[this.stateOf(bot)] ?? 0) + 1;
+    for (const bot of this.fleet) {
+      const state = this.stateOf(bot, ranks);
+      counts[state] = (counts[state] ?? 0) + 1;
+    }
     const last = this.slices.slice(-60);
     const actionsPerMin = last.reduce((sum, slice) => sum + slice.actions, 0);
     const requestsPerMin = last.reduce((sum, slice) => sum + slice.requests, 0);
@@ -171,16 +175,19 @@ export class SimulatedRunnerClient implements RunnerClient {
       running: this.dailyEnabled || this.loadEnabled,
       dailyEnabled: this.dailyEnabled,
       bots: counts,
-      liveDaily: daily.filter((bot) => this.isLive(bot)).length,
+      liveDaily: daily.filter((bot) => this.isLive(bot, ranks)).length,
       totalDaily: daily.length,
-      liveLoad: load.filter((bot) => this.isLive(bot)).length,
+      liveLoad: load.filter((bot) => this.isLive(bot, ranks)).length,
       totalLoad: load.length,
       target: this.target,
       spawned: Math.min(this.spawned, this.target),
       ramp: this.ramp,
       loadEnabled: this.loadEnabled,
       loadPace: this.loadPace,
-      activeVisits: Math.min(MAX_ACTIVE_VISITS, this.fleet.filter((bot) => this.stateOf(bot) === "active").length),
+      activeVisits: Math.min(
+        MAX_ACTIVE_VISITS,
+        this.fleet.filter((bot) => this.stateOf(bot, ranks) === "active").length,
+      ),
       maxActiveVisits: MAX_ACTIVE_VISITS,
       nextStepInSec:
         this.loadEnabled && this.spawned < this.target
@@ -232,7 +239,8 @@ export class SimulatedRunnerClient implements RunnerClient {
 
   /** The last 24 h in 15-minute slices: each simulated hour spread over its quarters, by action weight. */
   async dayHistory(): Promise<RunnerActivityPoint[]> {
-    const live = this.fleet.filter((bot) => this.isLive(bot)).length;
+    const ranks = this.loadRanks();
+    const live = this.fleet.filter((bot) => this.isLive(bot, ranks)).length;
     const target = this.fleet.filter((bot) => bot.kind === "daily").length + (this.loadEnabled ? this.target : 0);
     return Array.from({ length: DAY_SLICES * QUARTERS }, (_, q) => {
       const hour = Math.floor(q / QUARTERS);
@@ -267,7 +275,10 @@ export class SimulatedRunnerClient implements RunnerClient {
   }
 
   async bots(kind?: string): Promise<RunnerBot[]> {
-    return this.fleet.filter((bot) => kind === undefined || bot.kind === kind).map((bot) => this.toRunnerBot(bot));
+    const ranks = this.loadRanks();
+    return this.fleet
+      .filter((bot) => kind === undefined || bot.kind === kind)
+      .map((bot) => this.toRunnerBot(bot, ranks));
   }
 
   async ceiling(): Promise<RunnerCeilingReport | null> {
@@ -296,7 +307,9 @@ export class SimulatedRunnerClient implements RunnerClient {
 
   async bot(id: string): Promise<RunnerBotDetail | null> {
     const bot = this.fleet.find((candidate) => candidate.id === id);
-    return bot ? { ...this.toRunnerBot(bot), byAction: bot.byAction, recentRequests: bot.recentRequests } : null;
+    return bot
+      ? { ...this.toRunnerBot(bot, this.loadRanks()), byAction: bot.byAction, recentRequests: bot.recentRequests }
+      : null;
   }
 
   async actions(): Promise<RunnerAction[]> {
@@ -400,21 +413,28 @@ export class SimulatedRunnerClient implements RunnerClient {
   }
 
   /** A bot's runner state: the same words the real runner uses, plus "queued" for load bots not up yet. */
-  private stateOf(bot: SimulatedBot): string {
+  private stateOf(bot: SimulatedBot, ranks: Map<string, number>): string {
     if (bot.blocked) return "blocked";
     if (!this.kindOn(bot)) return "stopped";
     if (!bot.enabled) return "paused";
-    if (bot.kind === "load" && this.loadRank(bot) > this.spawned) return "queued";
+    if (bot.kind === "load" && (ranks.get(bot.id) ?? 0) > this.spawned) return "queued";
     return bot.currentAction ? "active" : "sleeping";
   }
 
-  /** A load bot's place in the ramp: bots turned off or blocked take none (as in the real runner). */
-  private loadRank(bot: SimulatedBot): number {
-    const before = this.fleet.filter(
-      (other) =>
-        other.kind === "load" && other.enabled && !other.blocked && this.loadIndex(other) < this.loadIndex(bot),
-    );
-    return before.length + 1;
+  /**
+   * Each load bot's place in the ramp, by id: bots turned off or blocked take none (as in the real
+   * runner). One pass over the fleet, read once per call: ranking bot by bot made every status
+   * O(n²), seconds at the 2000-bot cap.
+   */
+  private loadRanks(): Map<string, number> {
+    const load = this.fleet.filter((bot) => bot.kind === "load").sort((a, b) => this.loadIndex(a) - this.loadIndex(b));
+    const ranks = new Map<string, number>();
+    let ahead = 0;
+    for (const bot of load) {
+      ranks.set(bot.id, ahead + 1);
+      if (bot.enabled && !bot.blocked) ahead += 1;
+    }
+    return ranks;
   }
 
   private kindOn(bot: SimulatedBot): boolean {
@@ -436,8 +456,8 @@ export class SimulatedRunnerClient implements RunnerClient {
     }
   }
 
-  private isLive(bot: SimulatedBot): boolean {
-    const state = this.stateOf(bot);
+  private isLive(bot: SimulatedBot, ranks: Map<string, number>): boolean {
+    const state = this.stateOf(bot, ranks);
     return state === "active" || state === "sleeping";
   }
 
@@ -445,20 +465,20 @@ export class SimulatedRunnerClient implements RunnerClient {
     return Number(bot.id.slice("legionary-".length));
   }
 
-  private toRunnerBot(bot: SimulatedBot): RunnerBot {
+  private toRunnerBot(bot: SimulatedBot, ranks: Map<string, number>): RunnerBot {
     const attempts = bot.totalActions + bot.errors;
     return {
       id: bot.id,
       email: bot.email,
       kind: bot.kind,
-      state: this.stateOf(bot),
+      state: this.stateOf(bot, ranks),
       // A kind switched off shows all its bots off.
       enabled: this.kindOn(bot) && bot.enabled,
-      currentAction: this.isLive(bot) ? bot.currentAction : null,
+      currentAction: this.isLive(bot, ranks) ? bot.currentAction : null,
       totalActions: bot.totalActions,
       errors: bot.errors,
       uploads: bot.uploads,
-      actionsPerMin: this.isLive(bot) ? bot.actionsPerMin : 0,
+      actionsPerMin: this.isLive(bot, ranks) ? bot.actionsPerMin : 0,
       errorRate: attempts === 0 ? 0 : bot.errors / attempts,
       spark: bot.spark,
       daySpark: bot.day,
@@ -559,8 +579,9 @@ export class SimulatedRunnerClient implements RunnerClient {
     const hour = Math.floor(now / HOUR_MS);
     const newHours = Math.min(DAY_SLICES, hour - this.hour);
     this.hour = hour;
+    const ranks = this.loadRanks();
     for (const bot of this.fleet) {
-      const live = this.isLive(bot);
+      const live = this.isLive(bot, ranks);
       if (newSpark) bot.spark = [...bot.spark.slice(1), { actions: 0, errors: 0 }];
       for (let i = 0; i < newHours; i++) bot.day = [...bot.day.slice(1), { actions: 0, errors: 0 }];
       const spark = bot.spark[bot.spark.length - 1] ?? { actions: 0, errors: 0 };
