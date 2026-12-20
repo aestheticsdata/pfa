@@ -94,3 +94,9 @@ export interface DemoCleanupReport {
   deleted: number;
   failed: { id: string; reason: string }[];
 }
+
+/** A sign-in into a demo account: when, and by link or by password. */
+export interface DemoSignInAt {
+  now: Date;
+  method: DemoSignIn;
+}

@@ -6,3 +6,10 @@ export interface DemoShareMessage {
   /** The account's lifetime, already written out ("7 j"). */
   duration: string;
 }
+
+/** A noun of the activity log, with what agreement needs (PFA-339). */
+export interface NounWords {
+  one: string;
+  many: string;
+  feminine: boolean;
+}

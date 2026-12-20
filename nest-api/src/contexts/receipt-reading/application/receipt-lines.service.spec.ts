@@ -7,6 +7,7 @@ import {
   InMemoryReceiptLinesRepository,
 } from "@contexts/receipt-reading/infrastructure/testing/receipt-reading-fakes";
 import { InlineUnitOfWork } from "@shared-kernel/testing/inline-unit-of-work";
+import { RecordingActivityLog } from "@shared-kernel/testing/recording-activity-log";
 
 /** PFA-214/218 — a spending's receipt lines and store: owned, replaced as a set, proposed by OCR. */
 describe("ReceiptLinesService", () => {
@@ -30,6 +31,7 @@ describe("ReceiptLinesService", () => {
       stores,
       new FakeProductTypeCatalog("Pain"),
       new InlineUnitOfWork(),
+      new RecordingActivityLog(),
     );
     return { service, lines, reader, stores };
   };

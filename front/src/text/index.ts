@@ -4,6 +4,7 @@
 // zone modules directly — they go through `useTranslations("<zone>")`.
 
 import enAdmin from "@text/en/admin";
+import enAdminActivity from "@text/en/adminActivity";
 import enApp from "@text/en/app";
 import enCategories from "@text/en/categories";
 import enChartSummary from "@text/en/chartSummary";
@@ -19,6 +20,7 @@ import enSpendingSearch from "@text/en/spendingSearch";
 import enSpendings from "@text/en/spendings";
 import enStatistics from "@text/en/statistics";
 import frAdmin from "@text/fr/admin";
+import frAdminActivity from "@text/fr/adminActivity";
 import frApp from "@text/fr/app";
 import frCategories from "@text/fr/categories";
 import frChartSummary from "@text/fr/chartSummary";
@@ -39,6 +41,7 @@ import type { Dictionary } from "@text/interfaces/textTypes";
 
 export const fr = {
   admin: frAdmin,
+  adminActivity: frAdminActivity,
   app: frApp,
   categories: frCategories,
   chartSummary: frChartSummary,
@@ -59,6 +62,7 @@ export const dictionaries: Record<LangKeys, Dictionary> = {
   fr,
   en: {
     admin: enAdmin,
+    adminActivity: enAdminActivity,
     app: enApp,
     categories: enCategories,
     chartSummary: enChartSummary,

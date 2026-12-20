@@ -2,6 +2,8 @@
 
 import { ROLE } from "@auth/config/roles";
 import { useAuth } from "@auth/context/AuthContext";
+import AdminNavBadge from "@components/admin/notifications/AdminNavBadge";
+import NotificationsButton from "@components/admin/notifications/NotificationsButton";
 import MonthSelector from "@components/dashboard/MonthSelector";
 import DatePickerWrapper from "@components/datePickerWrapper/DatePickerWrapper";
 import useDatePickerWrapperStore from "@components/datePickerWrapper/store";
@@ -225,6 +227,7 @@ const NavBar = () => {
               )}
             >
               {text.links[route.labelKey]}
+              {route.path === ROUTES.admin.path && <AdminNavBadge />}
             </Link>
           ))}
         </nav>
@@ -258,6 +261,8 @@ const NavBar = () => {
               </div>
             )
           )}
+          {/* The admin's notices (PFA-339): the bell is on every size, the drawer has no room for it. */}
+          {user.role === ROLE.admin && <NotificationsButton />}
           {/* Below lg the same actions live at the bottom of the drawer (COS-163). */}
           <div className="hidden lg:block">
             <UserMenu />
@@ -344,6 +349,7 @@ const NavBar = () => {
               >
                 {Icon && <Icon className="size-4" />}
                 {text.links[route.labelKey]}
+                {route.path === ROUTES.admin.path && <AdminNavBadge />}
               </Link>
             );
           })}

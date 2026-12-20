@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
 import { Account } from "@contexts/identity/domain/account";
-import { DEMO_EMAIL_DOMAIN, DemoAccount, MAX_LIVE_DEMO_ACCOUNTS } from "@contexts/identity/domain/demo-account";
+import {
+  DEMO_EMAIL_DOMAIN,
+  DEMO_SIGN_IN,
+  DemoAccount,
+  MAX_LIVE_DEMO_ACCOUNTS,
+} from "@contexts/identity/domain/demo-account";
 import { quotaView } from "@contexts/identity/domain/demo-quota";
 import {
   DemoAccountExpired,
@@ -14,7 +20,7 @@ import type {
   DemoAccountView,
   DemoCleanupReport,
   DemoSelfStatus,
-  DemoSelfView,
+  DemoSignInAt,
   GeneratedDemoAccount,
 } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type { SignInResponse } from "@contexts/identity/domain/interfaces/identityTypes";
@@ -51,6 +57,7 @@ export class DemoAccountsService {
     private readonly quotas: DemoQuotaLedger,
     private readonly sessions: SessionRegistry,
     private readonly files: AccountFiles,
+    private readonly activity: DemoActivityService,
   ) {}
 
   /** The only answer that ever carries the plain password and token: neither is kept in clear. */
@@ -160,10 +167,15 @@ export class DemoAccountsService {
   async signInWithLink(token: string): Promise<SignInResponse> {
     const now = new Date();
     const demo = await this.demos.byTokenHash(this.secrets.hashToken(token));
-    if (!demo?.userId || !demo.isUsable(now)) throw new InvalidDemoLink();
+    if (!demo) throw new InvalidDemoLink();
+    if (!demo.userId || !demo.isUsable(now)) {
+      // The link of a known account, past its lifetime: logged on that account (PFA-339).
+      await this.activity.signInRefused(demo, DEMO_SIGN_IN.link);
+      throw new InvalidDemoLink();
+    }
     const account = await this.accounts.byId(demo.userId);
     if (!account?.snapshot().isDemo) throw new InvalidDemoLink();
-    await this.signedIn(demo, now);
+    await this.signedIn(demo, { now, method: DEMO_SIGN_IN.link });
     return { user: account.profile() };
   }
 
@@ -176,8 +188,20 @@ export class DemoAccountsService {
     const demo = await this.demos.byUserId(userId);
     if (!demo) return;
     const now = new Date();
-    if (!demo.isUsable(now)) throw new DemoAccountExpired();
-    await this.signedIn(demo, now);
+    if (!demo.isUsable(now)) {
+      await this.activity.signInRefused(demo, DEMO_SIGN_IN.password);
+      throw new DemoAccountExpired();
+    }
+    await this.signedIn(demo, { now, method: DEMO_SIGN_IN.password });
+  }
+
+  /**
+   * A wrong password for a demo account's login: logged on that account (PFA-339), without who
+   * tried. Any other login passes untouched.
+   */
+  async passwordRefused(userId: string): Promise<void> {
+    const demo = await this.demos.byUserId(userId);
+    if (demo) await this.activity.signInRefused(demo, DEMO_SIGN_IN.password);
   }
 
   /** What the demo account knows of itself: its lifetime, never who it was made for. */
@@ -192,9 +216,12 @@ export class DemoAccountsService {
    * Every sign-in of a demo account: its sample data is topped up to today, so a recruiter who
    * opens the link days later never lands on an empty day; the first one starts the lifetime.
    */
-  private async signedIn(demo: DemoAccount, now: Date): Promise<void> {
+  private async signedIn(demo: DemoAccount, { now, method }: DemoSignInAt): Promise<void> {
     await this.demos.topUpSampleData(demo.id, now);
-    if (demo.recordSignIn(now)) await this.demos.markFirstUse(demo.id, now);
+    const first = demo.recordSignIn(now);
+    if (first) await this.demos.markFirstUse(demo.id, now);
+    // After the top-up: its rows are sample data, never part of the visitor's activity.
+    await this.activity.signedIn(demo, method, first);
   }
 
   private async find(id: string): Promise<DemoAccount> {

@@ -248,3 +248,38 @@ model DemoQuotaUsage {
 
   @@unique([userID, action, item, itemID])
 }
+
+// One action of a demo account's visitor (PFA-339), for the admin to review: what was done and
+// when, never who did it (no address, no browser). Sample data never lands here. No foreign key:
+// prod IDs keep a legacy collation.
+model DemoActivities {
+  ID            String   @id @db.Char(36)
+  demoAccountID String   @db.Char(36)
+  at            DateTime @db.DateTime(3)
+  // created, updated, deleted, imageUploaded, signedIn… (ACTIVITY_ACTION).
+  action        String   @db.VarChar(20)
+  // spending, recurring, account… (ACTIVITY_SUBJECT).
+  subject       String   @db.VarChar(20)
+  label         String?  @db.VarChar(100)
+  // The record as it was, and as it became: plain values, a category by its name.
+  before        Json?
+  after         Json?
+
+  @@index([demoAccountID, at])
+}
+
+// What the admin is told of a demo account (PFA-339): its first use, then one notice per burst of
+// actions, closed after 15 minutes without a new one. `summary` counts the burst's actions.
+model DemoNotifications {
+  ID            String    @id @db.Char(36)
+  demoAccountID String    @db.Char(36)
+  // firstUse or activity (DEMO_NOTICE).
+  kind          String    @db.VarChar(10)
+  startedAt     DateTime  @db.DateTime(3)
+  lastAt        DateTime  @db.DateTime(3)
+  summary       Json
+  readAt        DateTime? @db.DateTime(3)
+
+  @@index([demoAccountID, lastAt])
+  @@index([readAt])
+}

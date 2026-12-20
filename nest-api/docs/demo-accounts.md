@@ -47,7 +47,7 @@ accounts are never seeded.
 
 Sample rows are written by the repository adapter straight to the tables, never through the
 spending use cases: they are no user action, so the quotas (PFA-338) and the activity log
-(PFA-339), kept by those use cases, never see them.
+(PFA-339, below), kept by those use cases, never see them.
 
 The first sign-in, by link or password, sets `firstUsedAt`, which starts the lifetime; later ones change
 nothing. An unused link never expires. The link keeps working on repeat visits until the account is
@@ -114,7 +114,7 @@ route to change its email or password, and the front hides "change password".
 Both go through `DemoAccountsService.remove`, reached by the demo row's id only. In one unit of work
 (`PrismaDemoAccountRepository.erase`, PFA-341: row locked, retried once on a lock conflict), scoped by the user's id: receipt proposals, spendings (their
 receipt lines go with them), groups, recurrings, dashboards, exceptionals, stores, product types,
-categories, then the user under `isDemo = true AND role = 'user'`. The user is checked against that
+categories, the quota ledger, the activity log and notices (by the demo row's id, PFA-339), then the user under `isDemo = true AND role = 'user'`. The user is checked against that
 same filter before any write, and the service checks it first too: the admin and any normal account
 are refused (404) and nothing is deleted, whatever id is passed or whatever a row points at. The
 `DemoAccounts` row stays for the list as `deleted`: `userID` null, `deletedAt` set, the link
@@ -124,3 +124,37 @@ reached is logged, the rows being gone already).
 
 A table added later that holds rows per user must be added to `deleteOwnedRows` in
 `prisma-demo-account.repository.ts`.
+
+## Activity log and notices (PFA-339)
+
+Every write use case reports what it did to the shared-kernel port `ActivityLog`
+(`src/shared-kernel/activity-log.ts`): action (`ACTIVITY_ACTION`), subject (`ACTIVITY_SUBJECT`), label,
+and the record's values `before` and `after` (plain values; a `categoryId` is stored as the category's
+name). `DemoActivityService` implements it: for an account that is not a demo account it does nothing,
+for a demo account it writes a `DemoActivities` row. The adapter writes through the open transaction
+(PFA-341), so an entry commits or rolls back with the change it describes. A logging failure is logged
+and swallowed, never turned into a 500 for an action already saved.
+
+- Sample rows (creation and top-up) never reach the port: the repository adapter writes them.
+- Sign-ins: `firstSignIn` / `signedIn` with the method (`link`, `password`); `signInRefused` for a known
+  demo account's link after its lifetime and for a wrong password on a demo login. An unknown token names
+  no account and is not logged.
+- Nothing about the visitor is kept: no address, no browser. The tables have no such column.
+- Quota refusals (`quotaRefused`, with the quota, item, used and max): logged by `DemoQuotaInterceptor`
+  through `DemoQuotasService.refused`, for its own refusals and for one the route hit (a new category).
+  It runs once the request has unwound, so the entry is not rolled back with the refused transaction.
+
+Notices (`DemoNotifications`): the first sign-in is a notice of its own; every other action except a
+plain sign-in joins the account's open burst (last action less than 15 minutes ago) or opens a new one.
+A burst counts its actions in `summary` (`{ "created.spending": 2 }`) and becomes unread again when an
+action joins it. A notice with a quota hit, a refused sign-in or an image is a warning.
+
+Routes, admin only (`SessionAuthGuard` + `AdminGuard`):
+
+- `GET /api/admin/demo-accounts/:id/activity`: the account, its log oldest first, the images it sent.
+- `GET /api/admin/demo-accounts/:id/images/:file`: `{ data }`, a data URL; only a file that account's log
+  names (`DemoImageAccess` port in receipt-reading), 404 once it was replaced, removed or deleted.
+- `GET /api/admin/notifications` (newest 50), `GET /api/admin/notifications/unread` (`{ count, warning }`,
+  polled by the front's badge every minute), `POST /api/admin/notifications/read` (CSRF; `{ ids }` or all).
+
+Migration `15_demo_activity`: the two tables, no foreign key.

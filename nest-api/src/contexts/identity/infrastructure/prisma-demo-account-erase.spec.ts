@@ -16,7 +16,14 @@ const OWNED_TABLES = [
   "productTypes",
   "categories",
   "demoQuotaUsage",
+  "demoActivities",
+  "demoNotifications",
 ];
+
+/** The activity log and notices (PFA-339) are kept by the demo row's id, every other table by the user's. */
+const DEMO_ROW_TABLES = ["demoActivities", "demoNotifications"];
+const ownedBy = (table: string) =>
+  DEMO_ROW_TABLES.includes(table) ? { demoAccountID: "demo-1" } : { userID: "user-1" };
 
 const AT = new Date("2026-12-20T10:00:00Z");
 
@@ -59,7 +66,7 @@ describe("PrismaDemoAccountRepository.erase", () => {
     const { tx, repository } = fakePrisma({ userID: "user-1" }, { exists: true, demo: true });
     expect(await repository.erase("demo-1", AT)).toBe("user-1");
     for (const table of OWNED_TABLES) {
-      expect(tx[table].deleteMany).toHaveBeenCalledWith({ where: { userID: "user-1" } });
+      expect(tx[table].deleteMany).toHaveBeenCalledWith({ where: ownedBy(table) });
     }
     expect(tx.users.deleteMany).toHaveBeenCalledWith({ where: { ID: "user-1", isDemo: true, role: "user" } });
     const { data } = tx.demoAccounts.update.mock.calls[0][0];
@@ -87,5 +94,14 @@ describe("PrismaDemoAccountRepository.erase", () => {
     const { tx, repository } = fakePrisma(null, { exists: true, demo: true });
     expect(await repository.erase("nope", AT)).toBeNull();
     expect(deletions(tx)).toEqual([]);
+  });
+
+  it("leaves none of the deleted account's rows, its activity log and notices included (PFA-339)", async () => {
+    const { tx, repository } = fakePrisma({ userID: "user-1" }, { exists: true, demo: true });
+    await repository.erase("demo-1", AT);
+    const untouched = OWNED_TABLES.filter((table) => tx[table].deleteMany.mock.calls.length !== 1);
+    expect(untouched).toEqual([]);
+    expect(tx.demoActivities.deleteMany).toHaveBeenCalledWith({ where: { demoAccountID: "demo-1" } });
+    expect(tx.demoNotifications.deleteMany).toHaveBeenCalledWith({ where: { demoAccountID: "demo-1" } });
   });
 });

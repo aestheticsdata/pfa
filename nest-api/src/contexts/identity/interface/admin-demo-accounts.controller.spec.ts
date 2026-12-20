@@ -1,4 +1,5 @@
 import type { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
+import type { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
 import { AdminDemoAccountsController } from "@contexts/identity/interface/admin-demo-accounts.controller";
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
@@ -29,7 +30,7 @@ describe("AdminDemoAccountsController", () => {
       }),
     } as unknown as DemoAccountsService;
 
-    const result = await new AdminDemoAccountsController(demos, logger).generate({});
+    const result = await new AdminDemoAccountsController(demos, {} as DemoActivityService, logger).generate({});
 
     expect(result.path).toBe("/demo/tok3n-value");
     expect(result.password).toBe("Secret-Passw-ord12-34567");

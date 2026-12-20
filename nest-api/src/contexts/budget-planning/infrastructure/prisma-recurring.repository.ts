@@ -12,6 +12,20 @@ import { RecurringRepository } from "@contexts/budget-planning/domain/ports/recu
 import { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
 import { Injectable } from "@nestjs/common";
 
+// Listed, never spread: a new column stays out of the response until asked for (PFA-257).
+const RECURRING_ITEM_SELECT = {
+  ID: true,
+  dateFrom: true,
+  dateTo: true,
+  itemType: true,
+  label: true,
+  amount: true,
+  currency: true,
+  invoicefile: true,
+  categoryID: true,
+  category: JOINED_CATEGORY_SELECT,
+} as const;
+
 @Injectable()
 export class PrismaRecurringRepository extends RecurringRepository {
   constructor(private readonly uow: PrismaUnitOfWork) {
@@ -26,19 +40,7 @@ export class PrismaRecurringRepository extends RecurringRepository {
     const results = await this.db.recurrings.findMany({
       where: { userID: ownerId, dateFrom: start },
       orderBy: { amount: "desc" },
-      // Listed, never spread: a new column stays out of the response until asked for (PFA-257).
-      select: {
-        ID: true,
-        dateFrom: true,
-        dateTo: true,
-        itemType: true,
-        label: true,
-        amount: true,
-        currency: true,
-        invoicefile: true,
-        categoryID: true,
-        category: JOINED_CATEGORY_SELECT,
-      },
+      select: RECURRING_ITEM_SELECT,
     });
     // Flattened to name/colour exactly like the spendings (PFA-38).
     return results.map(({ category, amount, ...recurring }) => ({
@@ -47,6 +49,16 @@ export class PrismaRecurringRepository extends RecurringRepository {
       amount: amount.toString(),
       ...accessibleCategory(category, ownerId),
     }));
+  }
+
+  async one(recurring: OwnedRecord): Promise<RecurringItem | null> {
+    const row = await this.db.recurrings.findFirst({
+      where: { ID: recurring.id, userID: recurring.ownerId },
+      select: RECURRING_ITEM_SELECT,
+    });
+    if (!row) return null;
+    const { category, amount, ...rest } = row;
+    return { ...rest, amount: amount.toString(), ...accessibleCategory(category, recurring.ownerId) };
   }
 
   async chargesOf(start: Date, ownerId: string): Promise<RecurringCharge[]> {

@@ -11,6 +11,20 @@ import { ExceptionalRepository } from "@contexts/budget-planning/domain/ports/ex
 import { PrismaService } from "@db/prisma.service";
 import { Injectable } from "@nestjs/common";
 
+// Listed, never the whole row: a new column stays out of the response until asked for (PFA-257).
+const EXCEPTIONAL_ITEM_SELECT = {
+  ID: true,
+  date: true,
+  itemType: true,
+  label: true,
+  description: true,
+  amount: true,
+  currency: true,
+  categoryName: true,
+  categoryColor: true,
+  invoicefile: true,
+} as const;
+
 @Injectable()
 export class PrismaExceptionalRepository extends ExceptionalRepository {
   constructor(private readonly prisma: PrismaService) {
@@ -21,22 +35,18 @@ export class PrismaExceptionalRepository extends ExceptionalRepository {
     const rows = await this.prisma.exceptionals.findMany({
       where: { userID: ownerId, ...(year ? { date: year } : {}) },
       orderBy: { date: "desc" },
-      // Listed, never the whole row: a new column stays out of the response until asked for (PFA-257).
-      select: {
-        ID: true,
-        date: true,
-        itemType: true,
-        label: true,
-        description: true,
-        amount: true,
-        currency: true,
-        categoryName: true,
-        categoryColor: true,
-        invoicefile: true,
-      },
+      select: EXCEPTIONAL_ITEM_SELECT,
     });
     // The Decimal as the text it serialises to: the response is unchanged.
     return rows.map((row) => ({ ...row, amount: row.amount.toString() }));
+  }
+
+  async one(exceptional: OwnedRecord): Promise<ExceptionalItem | null> {
+    const row = await this.prisma.exceptionals.findFirst({
+      where: { ID: exceptional.id, userID: exceptional.ownerId },
+      select: EXCEPTIONAL_ITEM_SELECT,
+    });
+    return row ? { ...row, amount: row.amount.toString() } : null;
   }
 
   async dates(ownerId: string): Promise<Date[]> {

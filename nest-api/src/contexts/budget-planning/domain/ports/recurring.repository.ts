@@ -14,6 +14,8 @@ export abstract class RecurringRepository {
   abstract chargesOf(start: Date, ownerId: string): Promise<RecurringCharge[]>;
   abstract total(range: DayRange, ownerId: string): Promise<number>;
   abstract add(charges: (RecurringCharge & MonthSpan)[], ownerId: string): Promise<void>;
+  /** One of the user's rows, as the screen lists it; null when it is not theirs. */
+  abstract one(recurring: OwnedRecord): Promise<RecurringItem | null>;
   /** False when the row is not the user's. */
   abstract edit(recurring: OwnedRecord, edit: RecurringEdit): Promise<boolean>;
   abstract remove(recurring: OwnedRecord): Promise<boolean>;

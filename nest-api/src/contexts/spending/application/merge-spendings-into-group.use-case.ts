@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { groupValues } from "@contexts/spending/application/activity-values";
 import type { MergeSpendingsCommand } from "@contexts/spending/application/interfaces/spendingCommandTypes";
 import type { GroupCandidate } from "@contexts/spending/domain/interfaces/spendingTypes";
 
@@ -6,21 +7,31 @@ import { SpendingGroupRepository } from "@contexts/spending/domain/ports/spendin
 import { DuplicateSpending, SpendingNotFound } from "@contexts/spending/domain/spending-errors";
 import { SpendingGroup } from "@contexts/spending/domain/spending-group";
 import { Injectable } from "@nestjs/common";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, ActivityLog } from "@shared-kernel/activity-log";
 import { DomainEventPublisher } from "@shared-kernel/domain-event-publisher";
 import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 @Injectable()
 export class MergeSpendingsIntoGroup {
+  // biome-ignore lint/complexity/useMaxParams: Nest injects each port as its own constructor parameter.
   constructor(
     private readonly groups: SpendingGroupRepository,
     private readonly events: DomainEventPublisher,
     private readonly uow: UnitOfWork,
+    private readonly activity: ActivityLog,
   ) {}
 
   /** One transaction: the spendings are locked from the read to the commit, so no other merge takes them. */
   async execute(command: MergeSpendingsCommand): Promise<{ ID: string; invoicefile: string | null }> {
     const group = await this.uow.run(() => this.merged(command));
     await this.events.publish(group.pullEvents());
+    await this.activity.record({
+      ownerId: command.ownerId,
+      action: ACTIVITY_ACTION.merged,
+      subject: ACTIVITY_SUBJECT.spendingGroup,
+      label: group.label,
+      after: groupValues(group),
+    });
     return { ID: group.id, invoicefile: group.receipt };
   }
 

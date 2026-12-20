@@ -38,6 +38,7 @@ describe("SignInFlowService", () => {
     ({
       signIn: jest.fn(() => (fails ? Promise.reject(new InvalidCredentials()) : Promise.resolve(profile))),
       register: jest.fn().mockResolvedValue(profile),
+      demoAccountIdOf: jest.fn().mockResolvedValue(null),
     }) as unknown as AccountsService;
   const attempt = (exempt = false): SignInAttempt => ({ email: "ada@example.com", ip: "1.1.1.1", exempt });
 

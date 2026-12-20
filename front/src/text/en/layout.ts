@@ -13,6 +13,8 @@ const layout: typeof frLayout = {
     statistics: "Statistics",
     prices: "Prices",
     admin: "Administration",
+    adminNotifications: "Notifications",
+    adminActivity: "Demo account activity",
     login: "Log in",
     signup: "Sign up",
     forgotPassword: "Forgot password",

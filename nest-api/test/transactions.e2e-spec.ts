@@ -5,6 +5,7 @@ import { NoCategoryQuota } from "@contexts/budget-planning/infrastructure/testin
 import { PrismaService } from "@db/prisma.service";
 import { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
 import { Prisma } from "@generated/prisma/client";
+import { RecordingActivityLog } from "@shared-kernel/testing/recording-activity-log";
 import { TransactionAborted } from "@shared-kernel/transaction-aborted";
 import type { PinoLogger } from "nestjs-pino";
 
@@ -185,7 +186,12 @@ describeWithDatabase("transactions against a real database (PFA-341)", () => {
   });
 
   it("creates a category typed in two tabs at once only once", async () => {
-    const categories = new CategoriesService(new PrismaCategoryRepository(uow), uow, new NoCategoryQuota());
+    const categories = new CategoriesService(
+      new PrismaCategoryRepository(uow),
+      uow,
+      new NoCategoryQuota(),
+      new RecordingActivityLog(),
+    );
     const typed = { name: "tx-twice", color: "#000" };
 
     const [first, second] = await Promise.all([

@@ -9,6 +9,7 @@ import {
 import { ROLE } from "@contexts/identity/domain/role";
 import { BcryptPasswordHasher } from "@contexts/identity/infrastructure/identity-adapters";
 import { InMemoryAccountRepository } from "@contexts/identity/infrastructure/testing/in-memory-accounts";
+import { RecordingActivityLog } from "@shared-kernel/testing/recording-activity-log";
 import * as bcrypt from "bcryptjs";
 
 /**
@@ -35,7 +36,10 @@ describe("AccountsService", () => {
 
   const makeService = (accounts: Account[] = []) => {
     const repository = new InMemoryAccountRepository(accounts);
-    return { service: new AccountsService(repository, new BcryptPasswordHasher()), repository };
+    return {
+      service: new AccountsService(repository, new BcryptPasswordHasher(), new RecordingActivityLog()),
+      repository,
+    };
   };
 
   describe("signIn", () => {

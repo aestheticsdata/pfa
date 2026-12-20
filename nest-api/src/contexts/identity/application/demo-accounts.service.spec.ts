@@ -1,17 +1,21 @@
 import { AccountsService } from "@contexts/identity/application/accounts.service";
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
+import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
 import { SignInFlowService } from "@contexts/identity/application/sign-in-flow.service";
 import { Account } from "@contexts/identity/domain/account";
 import {
   DEMO_EMAIL_DOMAIN,
+  DEMO_SIGN_IN,
   DEMO_STATUS,
   DemoAccount,
   MAX_LIVE_DEMO_ACCOUNTS,
 } from "@contexts/identity/domain/demo-account";
+import { DEMO_NOTICE } from "@contexts/identity/domain/demo-activity";
 import { QUOTA_ACTION, QUOTA_ITEM, withMax } from "@contexts/identity/domain/demo-quota";
 import {
   DemoAccountExpired,
   DemoLimitReached,
+  InvalidCredentials,
   InvalidDemoLink,
   UnknownDemoAccount,
 } from "@contexts/identity/domain/identity-errors";
@@ -28,7 +32,11 @@ import {
   InMemoryDemoAccountRepository,
   SequentialDemoSecrets,
 } from "@contexts/identity/infrastructure/testing/in-memory-demo-accounts";
+import { InMemoryDemoActivityRepository } from "@contexts/identity/infrastructure/testing/in-memory-demo-activity";
 import { InMemoryDemoQuotaLedger } from "@contexts/identity/infrastructure/testing/in-memory-demo-quota-ledger";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT } from "@shared-kernel/activity-log";
+import type { ActivityEntry } from "@shared-kernel/interfaces/sharedKernelTypes";
+import type { PinoLogger } from "nestjs-pino";
 
 class OpenThrottle extends SignInThrottle {
   async retryAfter(): Promise<number | null> {
@@ -67,6 +75,8 @@ class FastBcrypt extends BcryptPasswordHasher {
   }
 }
 
+const silentLogger = () => ({ error: jest.fn() }) as unknown as PinoLogger;
+
 const NOW = new Date("2026-12-20T10:00:00Z");
 const HOUR = 60 * 60 * 1000;
 
@@ -91,6 +101,8 @@ const setup = () => {
   const quotas = new InMemoryDemoQuotaLedger(() => true);
   const sessions = new RecordingSessions();
   const files = new RecordingFiles();
+  const log = new InMemoryDemoActivityRepository();
+  const activity = new DemoActivityService(demos, log, silentLogger());
   const service = new DemoAccountsService(
     accounts,
     demos,
@@ -99,14 +111,15 @@ const setup = () => {
     quotas,
     sessions,
     files,
+    activity,
   );
   const signInFlow = new SignInFlowService(
-    new AccountsService(accounts, passwords),
+    new AccountsService(accounts, passwords, activity),
     new OpenThrottle(),
     new NoSessions(),
     service,
   );
-  return { accounts, demos, service, signInFlow, quotas, sessions, files };
+  return { accounts, demos, service, signInFlow, quotas, sessions, files, log, activity };
 };
 
 const attempt = (email: string): SignInAttempt => ({ email, ip: "203.0.113.1", exempt: false });
@@ -544,4 +557,158 @@ describe("DemoAccountsService", () => {
       expect(await accounts.byId(admin.snapshot().id)).not.toBeNull();
     });
   });
+
+  describe("activity log and notices (PFA-339)", () => {
+    const MINUTE = 60 * 1000;
+    const spendingOf = (ownerId: string, label: string): ActivityEntry => ({
+      ownerId,
+      action: ACTIVITY_ACTION.created,
+      subject: ACTIVITY_SUBJECT.spending,
+      label,
+      after: { date: "2026-12-20", label, amount: "23.40", categoryId: null },
+    });
+
+    it("logs the first sign-in and later ones with their method, and only the first is a notice", async () => {
+      const { service, signInFlow, log, activity } = setup();
+      const { token, login, password } = await service.generate({});
+
+      await service.signInWithLink(token);
+      jest.setSystemTime(new Date(NOW.getTime() + HOUR));
+      await signInFlow.signIn({ ...attempt(login), password });
+
+      expect(log.records.map((record) => [record.action, record.after])).toEqual([
+        [ACTIVITY_ACTION.firstSignIn, { method: DEMO_SIGN_IN.link }],
+        [ACTIVITY_ACTION.signedIn, { method: DEMO_SIGN_IN.password }],
+      ]);
+      expect(log.notes.map((notice) => notice.kind)).toEqual([DEMO_NOTICE.firstUse]);
+      expect(await activity.unread()).toEqual({ count: 1, warning: false });
+    });
+
+    it("logs a sign-in's top-up as nothing: sample data is never activity", async () => {
+      const { service, log, demos } = setup();
+      const { token } = await service.generate({});
+      await service.signInWithLink(token);
+
+      expect(demos.topUps).toHaveLength(1);
+      expect(log.records.every((record) => record.subject === ACTIVITY_SUBJECT.account)).toBe(true);
+    });
+
+    it("counts a wrong password and an expired link on the account, without who tried", async () => {
+      const { service, signInFlow, log, activity } = setup();
+      const { token, login } = await service.generate({ lifetimeHours: 1 });
+      await expect(signInFlow.signIn({ ...attempt(login), password: "wrong" })).rejects.toBeInstanceOf(
+        InvalidCredentials,
+      );
+      await service.signInWithLink(token);
+      jest.setSystemTime(new Date(NOW.getTime() + 2 * HOUR));
+      await expect(service.signInWithLink(token)).rejects.toBeInstanceOf(InvalidDemoLink);
+
+      const refused = log.records.filter((record) => record.action === ACTIVITY_ACTION.signInRefused);
+      expect(refused.map((record) => record.after)).toEqual([
+        { method: DEMO_SIGN_IN.password },
+        { method: DEMO_SIGN_IN.link },
+      ]);
+      expect((await activity.unread()).warning).toBe(true);
+    });
+
+    it("never logs an unknown token, which names no account", async () => {
+      const { service, log } = setup();
+      await service.generate({});
+      await expect(service.signInWithLink("token-999")).rejects.toBeInstanceOf(InvalidDemoLink);
+      expect(log.records).toEqual([]);
+    });
+
+    it("keeps a demo account's writes with their values, and nothing about the visitor", async () => {
+      const { service, log, activity, demos } = setup();
+      const { account } = await service.generate({});
+      const userId = await userIdOf(demos, account.id);
+
+      await activity.record(spendingOf(userId, "Lunch"));
+
+      expect(log.records).toHaveLength(1);
+      expect(Object.keys(log.records[0]).sort()).toEqual(
+        ["action", "after", "at", "before", "demoAccountId", "id", "label", "subject"].sort(),
+      );
+      expect(log.records[0]).toMatchObject({ demoAccountId: account.id, label: "Lunch", before: null });
+      expect(JSON.stringify(log.records)).not.toMatch(/ip|agent|browser|203\.0\.113/i);
+    });
+
+    it("keeps nothing for a normal account or the admin", async () => {
+      const { service, log, activity } = setup();
+      await service.generate({});
+
+      await activity.record(spendingOf(admin.snapshot().id, "Rent"));
+      await activity.record(spendingOf("someone-else", "Rent"));
+
+      expect(log.records).toEqual([]);
+      expect(log.notes).toEqual([]);
+    });
+
+    it("groups a burst of actions into one notice, and opens another after 15 quiet minutes", async () => {
+      const { service, log, activity, demos } = setup();
+      const { account } = await service.generate({});
+      const userId = await userIdOf(demos, account.id);
+
+      await activity.record(spendingOf(userId, "A"));
+      jest.setSystemTime(new Date(NOW.getTime() + 10 * MINUTE));
+      await activity.record({ ...spendingOf(userId, "B"), action: ACTIVITY_ACTION.deleted });
+      jest.setSystemTime(new Date(NOW.getTime() + 26 * MINUTE));
+      await activity.record(spendingOf(userId, "C"));
+      await activity.record(spendingOf(userId, "D"));
+
+      expect(log.notes.map((notice) => notice.summary)).toEqual([
+        { "created.spending": 1, "deleted.spending": 1 },
+        { "created.spending": 2 },
+      ]);
+      expect(await activity.unread()).toEqual({ count: 2, warning: false });
+
+      await activity.markRead([log.notes[0].id]);
+      expect((await activity.unread()).count).toBe(1);
+      await activity.markRead(null);
+      expect((await activity.unread()).count).toBe(0);
+    });
+
+    it("reopens a read burst when a new action joins it, and flags an image", async () => {
+      const { service, log, activity, demos } = setup();
+      const { account } = await service.generate({});
+      const userId = await userIdOf(demos, account.id);
+
+      await activity.record(spendingOf(userId, "A"));
+      await activity.markRead(null);
+      await activity.record({
+        ownerId: userId,
+        action: ACTIVITY_ACTION.imageUploaded,
+        subject: ACTIVITY_SUBJECT.receipt,
+        label: null,
+        after: { file: "receipt.jpg" },
+      });
+
+      expect(log.notes).toHaveLength(1);
+      expect(await activity.unread()).toEqual({ count: 1, warning: true });
+    });
+
+    it("serves the admin only images the account's log names", async () => {
+      const { service, activity, demos } = setup();
+      const { account } = await service.generate({});
+      const userId = await userIdOf(demos, account.id);
+      await activity.record({
+        ownerId: userId,
+        action: ACTIVITY_ACTION.imageUploaded,
+        subject: ACTIVITY_SUBJECT.receipt,
+        label: null,
+        after: { file: "receipt.jpg" },
+      });
+
+      expect(await activity.imageOwner(account.id, "receipt.jpg")).toBe(userId);
+      expect(await activity.imageOwner(account.id, "other.jpg")).toBeNull();
+      expect((await activity.activity(account.id)).images).toEqual([{ file: "receipt.jpg", at: NOW, label: null }]);
+    });
+  });
 });
+
+/** The demo account's user ID, as only the repository knows it. */
+async function userIdOf(demos: InMemoryDemoAccountRepository, demoAccountId: string): Promise<string> {
+  const userId = (await demos.byId(demoAccountId))?.userId;
+  if (!userId) throw new Error("no such demo account");
+  return userId;
+}

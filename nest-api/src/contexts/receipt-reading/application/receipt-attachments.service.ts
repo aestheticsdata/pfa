@@ -3,6 +3,7 @@ import { ReceiptFileStore } from "@contexts/receipt-reading/domain/ports/receipt
 import { ReceiptHolders } from "@contexts/receipt-reading/domain/ports/receipt-holders";
 import { SpendingNotFound } from "@contexts/receipt-reading/domain/receipt-errors";
 import { Injectable } from "@nestjs/common";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, ActivityLog } from "@shared-kernel/activity-log";
 
 /**
  * One receipt held by several spendings (PFA-189). Nothing records the share besides the rows
@@ -14,6 +15,7 @@ export class ReceiptAttachmentsService {
   constructor(
     private readonly holders: ReceiptHolders,
     private readonly files: ReceiptFileStore,
+    private readonly activity: ActivityLog,
   ) {}
 
   private async receiptsOf(spendingIds: string[], ownerId: string): Promise<(string | null)[]> {
@@ -28,6 +30,13 @@ export class ReceiptAttachmentsService {
     const invoicefile = await this.files.keep(upload, ownerId);
     await this.holders.attach(spendingIds, ownerId, invoicefile);
     await this.files.release(ownerId, previous);
+    await this.activity.record({
+      ownerId,
+      action: ACTIVITY_ACTION.imageUploaded,
+      subject: ACTIVITY_SUBJECT.receipt,
+      label: null,
+      after: { file: invoicefile, spendings: spendingIds.length },
+    });
     return { invoicefile };
   }
 
@@ -36,6 +45,13 @@ export class ReceiptAttachmentsService {
     const previous = await this.receiptsOf(spendingIds, ownerId);
     await this.holders.attach(spendingIds, ownerId, null);
     await this.files.release(ownerId, previous);
+    await this.activity.record({
+      ownerId,
+      action: ACTIVITY_ACTION.imageRemoved,
+      subject: ACTIVITY_SUBJECT.receipt,
+      label: null,
+      before: { file: previous.find((file) => file !== null) ?? null, spendings: spendingIds.length },
+    });
     return { success: true };
   }
 }
