@@ -4,7 +4,7 @@ import { DemoAccountFieldsDto } from "@contexts/identity/interface/dto/demo-acco
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 
 /**
@@ -15,7 +15,7 @@ const demoPath = (token: string): string => `/demo/${encodeURIComponent(token)}`
 
 /**
  * The admin's recruiter demo accounts (PFA-337): generate one, list them, edit the recipient info
- * and the lifetime, copy a link again. Admin only, like every `/admin/*` route.
+ * and the lifetime, copy a link again, delete one (PFA-340). Admin only, like every `/admin/*` route.
  */
 @Controller("admin/demo-accounts")
 @UseGuards(SessionAuthGuard, AdminGuard)
@@ -50,6 +50,19 @@ export class AdminDemoAccountsController {
   @HttpCode(HttpStatus.OK)
   update(@Param("id") id: string, @Body() dto: DemoAccountFieldsDto): Promise<DemoAccountView> {
     return this.demos.update(id, dto);
+  }
+
+  /** The account and all its data, at any time; the row stays in the list as deleted. */
+  @Delete(":id")
+  @UseGuards(CsrfGuard)
+  @HttpCode(HttpStatus.OK)
+  async remove(@Param("id") id: string): Promise<DemoAccountView> {
+    const account = await this.demos.remove(id);
+    this.logger.info(
+      { "event.category": "iam", "event.action": "demo-account-deleted", "demo.id": id },
+      "demo account deleted",
+    );
+    return account;
   }
 
   @Get(":id/link")

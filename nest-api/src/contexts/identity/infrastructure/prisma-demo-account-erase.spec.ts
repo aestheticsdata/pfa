@@ -1,0 +1,91 @@
+import {
+  NotADemoAccount,
+  PrismaDemoAccountRepository,
+} from "@contexts/identity/infrastructure/prisma-demo-account.repository";
+import type { PrismaService } from "@db/prisma.service";
+import type { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
+
+const OWNED_TABLES = [
+  "receiptProposals",
+  "spendings",
+  "spendingGroups",
+  "recurrings",
+  "dashboards",
+  "exceptionals",
+  "stores",
+  "productTypes",
+  "categories",
+  "demoQuotaUsage",
+];
+
+const AT = new Date("2026-12-20T10:00:00Z");
+
+/** A transaction client faked down to what a deletion reads and writes; every write is a spy. */
+function fakePrisma(row: { userID: string | null } | null, users: { exists: boolean; demo: boolean }) {
+  const tx: Record<string, Record<string, jest.Mock>> = {
+    demoAccounts: {
+      findUnique: jest.fn().mockResolvedValue(row && { ID: "demo-1", deletedAt: null, ...row }),
+      update: jest.fn().mockResolvedValue({}),
+    },
+    users: {
+      findUnique: jest.fn().mockResolvedValue(users.exists ? { ID: "user-1" } : null),
+      findFirst: jest.fn().mockResolvedValue(users.demo ? { ID: "user-1" } : null),
+      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+  };
+  for (const table of OWNED_TABLES) tx[table] = { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) };
+  const uow = { db: tx, lock: jest.fn().mockResolvedValue(undefined), run: (work: () => Promise<unknown>) => work() };
+  const repository = new PrismaDemoAccountRepository({} as PrismaService, uow as never as PrismaUnitOfWork);
+  return { tx, uow, repository };
+}
+
+const deletions = (tx: Record<string, Record<string, jest.Mock>>) =>
+  [...OWNED_TABLES, "users"].flatMap((table) => tx[table].deleteMany.mock.calls);
+
+/** PFA-340 — the deletion's own guard: only a user flagged demo, never the admin, scoped by its id. */
+describe("PrismaDemoAccountRepository.erase", () => {
+  it("refuses a user not flagged demo, or the admin, and deletes nothing", async () => {
+    const { tx, uow, repository } = fakePrisma({ userID: "user-1" }, { exists: true, demo: false });
+    await expect(repository.erase("demo-1", AT)).rejects.toBeInstanceOf(NotADemoAccount);
+    expect(uow.lock).toHaveBeenCalledTimes(1);
+    expect(tx.users.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { ID: "user-1", isDemo: true, role: "user" } }),
+    );
+    expect(deletions(tx)).toEqual([]);
+    expect(tx.demoAccounts.update).not.toHaveBeenCalled();
+  });
+
+  it("deletes every row of that user only, the user under the demo filter, and closes the row", async () => {
+    const { tx, repository } = fakePrisma({ userID: "user-1" }, { exists: true, demo: true });
+    expect(await repository.erase("demo-1", AT)).toBe("user-1");
+    for (const table of OWNED_TABLES) {
+      expect(tx[table].deleteMany).toHaveBeenCalledWith({ where: { userID: "user-1" } });
+    }
+    expect(tx.users.deleteMany).toHaveBeenCalledWith({ where: { ID: "user-1", isDemo: true, role: "user" } });
+    const { data } = tx.demoAccounts.update.mock.calls[0][0];
+    expect(data).toMatchObject({ userID: null, deletedAt: AT, tokenCipher: "" });
+    expect(data.tokenHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("rolls back when the user delete does not match exactly one demo account", async () => {
+    const { tx, repository } = fakePrisma({ userID: "user-1" }, { exists: true, demo: true });
+    tx.users.deleteMany.mockResolvedValue({ count: 0 });
+    await expect(repository.erase("demo-1", AT)).rejects.toBeInstanceOf(NotADemoAccount);
+    expect(tx.demoAccounts.update).not.toHaveBeenCalled();
+  });
+
+  it("only closes the row of an account already gone, or one already deleted", async () => {
+    for (const row of [{ userID: "user-1" }, { userID: null }]) {
+      const { tx, repository } = fakePrisma(row, { exists: false, demo: false });
+      await repository.erase("demo-1", AT);
+      expect(deletions(tx)).toEqual([]);
+      expect(tx.demoAccounts.update).toHaveBeenCalled();
+    }
+  });
+
+  it("does nothing for an unknown id", async () => {
+    const { tx, repository } = fakePrisma(null, { exists: true, demo: true });
+    expect(await repository.erase("nope", AT)).toBeNull();
+    expect(deletions(tx)).toEqual([]);
+  });
+});

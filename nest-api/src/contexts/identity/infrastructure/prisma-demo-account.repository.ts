@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import type { Account } from "@contexts/identity/domain/account";
 import { DemoAccount } from "@contexts/identity/domain/demo-account";
 import type { DemoAccountState, DemoProvisioning } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
+import { ROLE } from "@contexts/identity/domain/role";
 import {
   dateOf,
   demoSampleData,
@@ -12,8 +14,10 @@ import {
 } from "@contexts/identity/infrastructure/sample-data/demo-sample-data";
 import type { DemoSeedState } from "@contexts/identity/infrastructure/sample-data/interfaces/sampleDataTypes";
 import { CATS, monthKey, topUpRange } from "@contexts/identity/infrastructure/sample-data/sample-life";
+import type { Db } from "@db/interfaces/transactionTypes";
 import { PrismaService } from "@db/prisma.service";
-import type { DemoAccounts, Prisma } from "@generated/prisma/client";
+import { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
+import { type DemoAccounts, Prisma } from "@generated/prisma/client";
 import { Injectable } from "@nestjs/common";
 
 /** Creating an account with ~1,000 sample rows takes a moment; Prisma's 5 s default is tight on a busy box. */
@@ -60,11 +64,36 @@ type SampleRows = ReturnType<typeof demoSampleData>;
 /** A demo account's top-up is a few days of rows; the lock on its row keeps it to one sign-in at a time. */
 const TOP_UP_TIMEOUT_MS = 15_000;
 
-/** Raised when a top-up reaches an account that is not flagged demo: it must never be written to. */
+/** Raised when a top-up or a deletion reaches an account that is not flagged demo: it is never touched. */
 export class NotADemoAccount extends Error {
   constructor(userId: string) {
-    super(`Refusing to seed ${userId}: not a demo account`);
+    super(`Refusing to touch ${userId}: not a demo account`);
   }
+}
+
+/**
+ * The only users this repository may ever write to or delete: flagged demo, and never the admin
+ * (PFA-340), whatever row points at them. Every deletion re-reads this filter in its transaction.
+ */
+const demoUserWhere = (userId: string) => ({ ID: userId, isDemo: true, role: ROLE.user });
+
+/**
+ * Everything a user owns, children before parents: receipt lines and proposals go with their
+ * spending, spendings before the groups, stores, product types and categories they point at.
+ */
+async function deleteOwnedRows(tx: Db, userId: string): Promise<void> {
+  const where = { userID: userId };
+  await tx.receiptProposals.deleteMany({ where });
+  await tx.spendings.deleteMany({ where });
+  await tx.spendingGroups.deleteMany({ where });
+  await tx.recurrings.deleteMany({ where });
+  await tx.dashboards.deleteMany({ where });
+  await tx.exceptionals.deleteMany({ where });
+  await tx.stores.deleteMany({ where });
+  await tx.productTypes.deleteMany({ where });
+  await tx.categories.deleteMany({ where });
+  // The account's quota ledger (PFA-338): nothing left to count once the account is gone.
+  await tx.demoQuotaUsage.deleteMany({ where });
 }
 
 const monthOf = (date: Date) => monthKey(date.getUTCFullYear(), date.getUTCMonth());
@@ -115,7 +144,10 @@ async function insertSampleRows(tx: Prisma.TransactionClient, data: SampleRows):
 
 @Injectable()
 export class PrismaDemoAccountRepository extends DemoAccountRepository {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly uow: PrismaUnitOfWork,
+  ) {
     super();
   }
 
@@ -192,6 +224,41 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
     await this.prisma.demoAccounts.update({
       where: { ID: demo.id },
       data: { label, recipientName, linkedinUrl, contactEmail, notes, lifetimeHours },
+    });
+  }
+
+  /**
+   * One unit of work (PFA-341): one transaction, retried once on a lock conflict, rolled back whole
+   * on any failure. The row is locked first, so a manual delete and the job run one after the other.
+   */
+  async erase(id: string, at: Date): Promise<string | null> {
+    return this.uow.run(async () => {
+      const tx = this.uow.db;
+      await this.uow.lock(Prisma.sql`SELECT ID FROM DemoAccounts WHERE ID = ${id} FOR UPDATE`);
+      const row = await tx.demoAccounts.findUnique({ where: { ID: id } });
+      if (!row) return null;
+      const userId = row.userID;
+      // A user already gone leaves only the row to close; any other has to pass the check.
+      const user = userId && (await tx.users.findUnique({ where: { ID: userId }, select: { ID: true } }));
+      if (user && userId) {
+        // The hard check, before any write: only a user flagged demo, and never the admin.
+        const demoUser = await tx.users.findFirst({ where: demoUserWhere(userId), select: { ID: true } });
+        if (!demoUser) throw new NotADemoAccount(userId);
+        await deleteOwnedRows(tx, userId);
+        const deleted = await tx.users.deleteMany({ where: demoUserWhere(userId) });
+        if (deleted.count !== 1) throw new NotADemoAccount(userId);
+      }
+      await tx.demoAccounts.update({
+        where: { ID: id },
+        // The link is forgotten too: no cipher to reveal, and a hash no token was ever made for.
+        data: {
+          userID: null,
+          deletedAt: row.deletedAt ?? at,
+          tokenCipher: "",
+          tokenHash: randomBytes(32).toString("hex"),
+        },
+      });
+      return userId;
     });
   }
 

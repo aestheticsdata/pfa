@@ -70,6 +70,12 @@ const admin = {
     save: "Enregistrer",
     done: "Terminé",
     copyMessage: "Copier le message complet",
+    delete: "Supprimer ce compte",
+  },
+  deletion: {
+    title: (name: string) => `Supprimer « ${name} » ?`,
+    body: "Le compte de démo et toutes ses données sont supprimés définitivement : le lien et les identifiants ne fonctionnent plus. La ligne reste dans la liste.",
+    confirm: "Supprimer le compte",
   },
   toasts: {
     linkCopied: "Lien copié",
@@ -79,6 +85,8 @@ const admin = {
     copyFailed: "Copie impossible : sélectionner le texte à la main.",
     saved: "Compte de démo mis à jour",
     linkUnavailable: "Lien indisponible pour ce compte.",
+    deleted: "Compte de démo supprimé",
+    deleteFailed: "La suppression a échoué. Réessayer.",
   },
   form: {
     generateTitle: "Générer un lien de démo",

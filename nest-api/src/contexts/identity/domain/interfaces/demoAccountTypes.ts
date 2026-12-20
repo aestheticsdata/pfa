@@ -88,3 +88,9 @@ export interface DemoProvisioning {
   /** "Today" for the sample data: its months end here. */
   today: Date;
 }
+
+/** One run of the cleanup job (PFA-340): the accounts deleted, and those that failed and wait for the next run. */
+export interface DemoCleanupReport {
+  deleted: number;
+  failed: { id: string; reason: string }[];
+}

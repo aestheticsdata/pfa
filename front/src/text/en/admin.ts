@@ -68,6 +68,12 @@ const admin: typeof frAdmin = {
     save: "Save",
     done: "Done",
     copyMessage: "Copy full message",
+    delete: "Delete this account",
+  },
+  deletion: {
+    title: (name: string) => `Delete “${name}”?`,
+    body: "The demo account and all its data are deleted for good: the link and the credentials stop working. The row stays in the list.",
+    confirm: "Delete account",
   },
   toasts: {
     linkCopied: "Link copied",
@@ -77,6 +83,8 @@ const admin: typeof frAdmin = {
     copyFailed: "Copy failed: select the text by hand.",
     saved: "Demo account updated",
     linkUnavailable: "No link available for this account.",
+    deleted: "Demo account deleted",
+    deleteFailed: "Deletion failed. Try again.",
   },
   form: {
     generateTitle: "Generate a demo link",

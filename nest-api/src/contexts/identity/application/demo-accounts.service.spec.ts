@@ -16,11 +16,13 @@ import {
   UnknownDemoAccount,
 } from "@contexts/identity/domain/identity-errors";
 import type { SignInAttempt } from "@contexts/identity/domain/interfaces/identityTypes";
+import { AccountFiles } from "@contexts/identity/domain/ports/account-files";
 import type { PasswordHasher } from "@contexts/identity/domain/ports/password-hasher";
 import { SessionRegistry } from "@contexts/identity/domain/ports/session-registry";
 import { SignInThrottle } from "@contexts/identity/domain/ports/sign-in-throttle";
 import { ROLE } from "@contexts/identity/domain/role";
 import { BcryptPasswordHasher } from "@contexts/identity/infrastructure/identity-adapters";
+import { NotADemoAccount } from "@contexts/identity/infrastructure/prisma-demo-account.repository";
 import { InMemoryAccountRepository } from "@contexts/identity/infrastructure/testing/in-memory-accounts";
 import {
   InMemoryDemoAccountRepository,
@@ -40,6 +42,22 @@ class NoSessions extends SessionRegistry {
   async track(): Promise<void> {}
   async untrack(): Promise<void> {}
   async revokeAll(): Promise<void> {}
+}
+
+class RecordingSessions extends SessionRegistry {
+  readonly revoked: string[] = [];
+  async track(): Promise<void> {}
+  async untrack(): Promise<void> {}
+  async revokeAll(accountId: string): Promise<void> {
+    this.revoked.push(accountId);
+  }
+}
+
+class RecordingFiles extends AccountFiles {
+  readonly removed: string[] = [];
+  async removeAll(userId: string): Promise<void> {
+    this.removed.push(userId);
+  }
 }
 
 /** bcrypt at its lowest cost: the stored hash is a real one, and the tests stay fast. */
@@ -71,14 +89,24 @@ const setup = () => {
   const demos = new InMemoryDemoAccountRepository(accounts);
   const passwords: PasswordHasher = new FastBcrypt();
   const quotas = new InMemoryDemoQuotaLedger(() => true);
-  const service = new DemoAccountsService(accounts, demos, new SequentialDemoSecrets(), passwords, quotas);
+  const sessions = new RecordingSessions();
+  const files = new RecordingFiles();
+  const service = new DemoAccountsService(
+    accounts,
+    demos,
+    new SequentialDemoSecrets(),
+    passwords,
+    quotas,
+    sessions,
+    files,
+  );
   const signInFlow = new SignInFlowService(
     new AccountsService(accounts, passwords),
     new OpenThrottle(),
     new NoSessions(),
     service,
   );
-  return { accounts, demos, service, signInFlow, quotas };
+  return { accounts, demos, service, signInFlow, quotas, sessions, files };
 };
 
 const attempt = (email: string): SignInAttempt => ({ email, ip: "203.0.113.1", exempt: false });
@@ -384,6 +412,136 @@ describe("DemoAccountsService", () => {
       await service.signInWithLink(token);
       jest.setSystemTime(new Date(NOW.getTime() + HOUR));
       await expect(service.linkToken(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+    });
+  });
+  describe("remove (PFA-340)", () => {
+    const pointAt = (demos: InMemoryDemoAccountRepository, id: string, userId: string) => {
+      const index = demos.rows.findIndex((row) => row.id === id);
+      demos.rows[index] = DemoAccount.restore({ ...demos.rows[index].snapshot(), userId });
+    };
+
+    it("deletes the account, its sessions and files; the row stays as deleted", async () => {
+      const { service, accounts, demos, sessions, files } = setup();
+      const { account, login, token } = await service.generate({ label: "Acme" });
+      await service.signInWithLink(token);
+      const userId = (await accounts.byEmail(login))?.snapshot().id ?? "";
+
+      const removed = await service.remove(account.id);
+      expect(removed).toMatchObject({ status: DEMO_STATUS.deleted, deletedAt: NOW, deletesAt: null, label: "Acme" });
+      expect(await accounts.byEmail(login)).toBeNull();
+      expect(demos.erased).toEqual([userId]);
+      expect(sessions.revoked).toEqual([userId]);
+      expect(files.removed).toEqual([userId]);
+      expect((await service.list())[0]).toMatchObject({ id: account.id, status: DEMO_STATUS.deleted });
+    });
+
+    it("works on a never-used account, and its link and password stop working", async () => {
+      const { service, signInFlow } = setup();
+      const { account, token, login, password } = await service.generate({});
+      await service.remove(account.id);
+      await expect(service.signInWithLink(token)).rejects.toBeInstanceOf(InvalidDemoLink);
+      await expect(signInFlow.signIn({ ...attempt(login), password })).rejects.toBeDefined();
+      await expect(service.linkToken(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+    });
+
+    it("is idempotent", async () => {
+      const { service, demos } = setup();
+      const { account } = await service.generate({});
+      await service.remove(account.id);
+      await expect(service.remove(account.id)).resolves.toMatchObject({ status: DEMO_STATUS.deleted });
+      expect(demos.erased).toHaveLength(1);
+    });
+
+    it("leaves the other accounts untouched", async () => {
+      const { service, accounts } = setup();
+      const kept = await service.generate({});
+      const gone = await service.generate({});
+      const before = accounts.accounts.length;
+      await service.remove(gone.account.id);
+      expect(accounts.accounts.length).toBe(before - 1);
+      expect(await accounts.byEmail(kept.login)).not.toBeNull();
+      expect(await accounts.byId(admin.snapshot().id)).not.toBeNull();
+      expect((await service.list()).find((row) => row.id === kept.account.id)?.status).toBe(DEMO_STATUS.pending);
+    });
+
+    it("never deletes the admin, even passed by its own id", async () => {
+      const { service, accounts, demos } = setup();
+      await expect(service.remove(admin.snapshot().id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+      const { account } = await service.generate({});
+      pointAt(demos, account.id, admin.snapshot().id);
+      await expect(service.remove(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+      await expect(demos.erase(account.id, NOW)).rejects.toBeInstanceOf(NotADemoAccount);
+      expect(await accounts.byId(admin.snapshot().id)).not.toBeNull();
+      expect(demos.erased).toEqual([]);
+    });
+
+    it("never deletes a normal account", async () => {
+      const { service, accounts, demos, files, sessions } = setup();
+      const member = Account.restore({ ...admin.snapshot(), id: "member-1", email: "m@example.com", role: ROLE.user });
+      await accounts.add(member);
+      await expect(service.remove("member-1")).rejects.toBeInstanceOf(UnknownDemoAccount);
+      const { account } = await service.generate({});
+      pointAt(demos, account.id, "member-1");
+      await expect(service.remove(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+      await expect(demos.erase(account.id, NOW)).rejects.toBeInstanceOf(NotADemoAccount);
+      expect(await accounts.byId("member-1")).not.toBeNull();
+      expect([demos.erased, files.removed, sessions.revoked]).toEqual([[], [], []]);
+    });
+
+    it("refuses an unknown id", async () => {
+      await expect(setup().service.remove("nope")).rejects.toBeInstanceOf(UnknownDemoAccount);
+    });
+  });
+
+  describe("removeExpired (PFA-340)", () => {
+    const later = (hours: number) => new Date(NOW.getTime() + hours * HOUR);
+
+    it("deletes each account past its own lifetime, keeps the others and the unused links", async () => {
+      const { service } = setup();
+      const hour = await service.generate({ lifetimeHours: 1 });
+      const week = await service.generate({});
+      const custom = await service.generate({ lifetimeHours: 30 });
+      const unused = await service.generate({ lifetimeHours: 1 });
+      for (const { token } of [hour, week, custom]) await service.signInWithLink(token);
+
+      expect(await service.removeExpired(later(0.5))).toEqual({ deleted: 0, failed: [] });
+      expect(await service.removeExpired(later(1))).toEqual({ deleted: 1, failed: [] });
+      expect(await service.removeExpired(later(30))).toEqual({ deleted: 1, failed: [] });
+      expect(await service.removeExpired(later(167))).toEqual({ deleted: 0, failed: [] });
+      expect(await service.removeExpired(later(168))).toEqual({ deleted: 1, failed: [] });
+
+      const status = Object.fromEntries((await service.list()).map((row) => [row.id, row.status]));
+      expect(status).toEqual({
+        [hour.account.id]: DEMO_STATUS.deleted,
+        [week.account.id]: DEMO_STATUS.deleted,
+        [custom.account.id]: DEMO_STATUS.deleted,
+        [unused.account.id]: DEMO_STATUS.pending,
+      });
+    });
+
+    it("postpones the deletion when the lifetime is extended", async () => {
+      const { service } = setup();
+      const { account, token } = await service.generate({ lifetimeHours: 1 });
+      await service.signInWithLink(token);
+      await service.update(account.id, { lifetimeHours: 48 });
+      jest.setSystemTime(later(2));
+      expect(await service.removeExpired(later(2))).toEqual({ deleted: 0, failed: [] });
+      expect(await service.removeExpired(later(48))).toEqual({ deleted: 1, failed: [] });
+    });
+
+    it("never deletes the admin or a normal account, and goes on with the others", async () => {
+      const { service, accounts, demos } = setup();
+      const hijacked = await service.generate({ lifetimeHours: 1 });
+      const expired = await service.generate({ lifetimeHours: 1 });
+      await service.signInWithLink(hijacked.token);
+      await service.signInWithLink(expired.token);
+      const index = demos.rows.findIndex((row) => row.id === hijacked.account.id);
+      demos.rows[index] = DemoAccount.restore({ ...demos.rows[index].snapshot(), userId: admin.snapshot().id });
+
+      const report = await service.removeExpired(later(2));
+      expect(report.deleted).toBe(1);
+      expect(report.failed.map((failure) => failure.id)).toEqual([hijacked.account.id]);
+      expect(await accounts.byId(admin.snapshot().id)).not.toBeNull();
     });
   });
 });

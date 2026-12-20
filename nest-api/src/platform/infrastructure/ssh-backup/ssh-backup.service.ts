@@ -61,6 +61,40 @@ export class SshBackupService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * Removes a folder of files and the folder itself (PFA-340: a deleted account's receipts). One
+   * level only, like the receipts folders; a folder that does not exist is already removed.
+   */
+  async deleteDirectory(remoteDir: string): Promise<void> {
+    if (!this.config.enabled) return;
+
+    const sftp = await this.connect();
+    try {
+      const names = await new Promise<string[]>((resolve, reject) => {
+        sftp.readdir(remoteDir, (err, list) => {
+          if (err && String((err as { code?: number | string }).code) === "2") {
+            resolve([]);
+            return;
+          }
+          err ? reject(err) : resolve(list.map((entry) => entry.filename));
+        });
+      });
+      for (const name of names) {
+        await new Promise<void>((resolve, reject) => {
+          sftp.unlink(`${remoteDir}/${name}`, (err) => (err ? reject(err) : resolve()));
+        });
+      }
+      await new Promise<void>((resolve, reject) => {
+        sftp.rmdir(remoteDir, (err) =>
+          err && String((err as { code?: number | string }).code) !== "2" ? reject(err) : resolve(),
+        );
+      });
+      this.logger.log(`Backup folder removed: ${remoteDir}`);
+    } finally {
+      sftp.end();
+    }
+  }
+
   async fileExists(remotePath: string): Promise<boolean> {
     const sftp = await this.connect();
     try {

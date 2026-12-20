@@ -103,5 +103,24 @@ the same figures (null once the account is deleted). Sample data never writes to
 A demo account has the `user` role, so `AdminGuard` answers 403 on every `/admin/*` route; it has no
 route to change its email or password, and the front hides "change password".
 
-Deleting accounts at the end of their lifetime, and by hand, is PFA-340: it clears `userID`, sets
-`deletedAt` and keeps the row for the list.
+## Deletion (PFA-340)
+
+- **By hand**: `DELETE /api/admin/demo-accounts/:id` (admin only, CSRF), at any time, used or not.
+- **At the end of its lifetime**: `DemoCleanupCron` runs every 10 minutes (`0 */10 * * * *`, on the
+  cron-leader worker, reported to Zeus as `demo-cleanup`) and deletes every account past
+  `firstUsedAt + lifetimeHours`. Unused links are kept; extending the lifetime postpones it. One
+  failure is logged and retried at the next run, the others go on.
+
+Both go through `DemoAccountsService.remove`, reached by the demo row's id only. In one unit of work
+(`PrismaDemoAccountRepository.erase`, PFA-341: row locked, retried once on a lock conflict), scoped by the user's id: receipt proposals, spendings (their
+receipt lines go with them), groups, recurrings, dashboards, exceptionals, stores, product types,
+categories, then the user under `isDemo = true AND role = 'user'`. The user is checked against that
+same filter before any write, and the service checks it first too: the admin and any normal account
+are refused (404) and nothing is deleted, whatever id is passed or whatever a row points at. The
+`DemoAccounts` row stays for the list as `deleted`: `userID` null, `deletedAt` set, the link
+forgotten (empty cipher, a hash no token was made for). Then the sessions are revoked and the
+receipts folder removed, on disk and on the backup (`LocalAccountFiles`; a backup that cannot be
+reached is logged, the rows being gone already).
+
+A table added later that holds rows per user must be added to `deleteOwnedRows` in
+`prisma-demo-account.repository.ts`.

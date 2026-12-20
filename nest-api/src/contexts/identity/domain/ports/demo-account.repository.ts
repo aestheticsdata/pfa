@@ -22,6 +22,14 @@ export abstract class DemoAccountRepository {
    * date, or topped up by a concurrent sign-in, gets nothing. Returns the spendings added.
    */
   abstract topUpSampleData(id: string, today: Date): Promise<number>;
+  /**
+   * Deletes the demo account's user and every row it owns, in one transaction, scoped by that
+   * user's id (PFA-340). Refuses with `NotADemoAccount`, writing nothing, when the user it points at
+   * is not flagged demo or is the admin. The demo row stays for the list: `userId` cleared,
+   * `deletedAt` set, the link's token forgotten. Returns the user id that was deleted, or null when
+   * the row was already deleted.
+   */
+  abstract erase(id: string, at: Date): Promise<string | null>;
   /** Sets `firstUsedAt` only if it is still empty, so two first visits at once start one lifetime. */
   abstract markFirstUse(id: string, at: Date): Promise<void>;
 }

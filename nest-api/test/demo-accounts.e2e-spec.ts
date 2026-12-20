@@ -1,3 +1,4 @@
+import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
 import { PrismaService } from "@db/prisma.service";
 import { INestApplication } from "@nestjs/common";
 import request from "supertest";
@@ -173,4 +174,102 @@ withDatabase("Demo accounts (e2e)", () => {
       .expect(200);
     expect(updated.body).toMatchObject({ recipientName: "Ada", lifetimeHours: 1 });
   }, 30000);
+  /** Every row the given users own, table by table: compared before and after a deletion. */
+  const rowsOf = async (userIds: string[]) => {
+    const where = { userID: { in: userIds } };
+    return {
+      users: await prisma.users.count({ where: { ID: { in: userIds } } }),
+      spendings: await prisma.spendings.count({ where }),
+      dashboards: await prisma.dashboards.count({ where }),
+      recurrings: await prisma.recurrings.count({ where }),
+      exceptionals: await prisma.exceptionals.count({ where }),
+      categories: await prisma.categories.count({ where }),
+    };
+  };
+
+  const everyOtherUser = async (exceptId: string) =>
+    (await prisma.users.findMany({ where: { ID: { not: exceptId } }, select: { ID: true } })).map((user) => user.ID);
+
+  it("deletes a demo account and all its rows by hand; the link and password stop; others untouched (PFA-340)", async () => {
+    const { account, login, password, path } = await generate();
+    const visitor = request.agent(server);
+    await visitor
+      .post("/api/demo/sessions")
+      .send({ token: tokenOf(path) })
+      .expect(200);
+    const user = await prisma.users.findUniqueOrThrow({ where: { email: login } });
+    const others = await everyOtherUser(user.ID);
+    const othersBefore = await rowsOf(others);
+    expect((await rowsOf([user.ID])).spendings).toBeGreaterThan(0);
+
+    const admin = await createAuthenticatedSession(server);
+    const res = await admin.agent.delete(`/api/admin/demo-accounts/${account.id}`).expect(200);
+    expect(res.body).toMatchObject({ id: account.id, status: "deleted" });
+
+    expect(await rowsOf([user.ID])).toEqual({
+      users: 0,
+      spendings: 0,
+      dashboards: 0,
+      recurrings: 0,
+      exceptionals: 0,
+      categories: 0,
+    });
+    expect(await rowsOf(others)).toEqual(othersBefore);
+    const row = await prisma.demoAccounts.findUniqueOrThrow({ where: { ID: account.id } });
+    expect(row).toMatchObject({ userID: null, tokenCipher: "" });
+    expect(row.deletedAt).not.toBeNull();
+
+    await visitor.get("/api/demo/me").expect(401);
+    await request(server)
+      .post("/api/demo/sessions")
+      .send({ token: tokenOf(path) })
+      .expect(401);
+    await request(server).post("/api/users").send({ email: login, password }).expect(401);
+    const list = (await admin.agent.get("/api/admin/demo-accounts").expect(200)).body as {
+      id: string;
+      status: string;
+    }[];
+    expect(list.find((item) => item.id === account.id)?.status).toBe("deleted");
+  }, 30000);
+
+  it("deletes a never-used account too (PFA-340)", async () => {
+    const { account, login } = await generate();
+    const admin = await createAuthenticatedSession(server);
+    await admin.agent.delete(`/api/admin/demo-accounts/${account.id}`).expect(200);
+    expect(await prisma.users.findUnique({ where: { email: login } })).toBeNull();
+  }, 30000);
+
+  it("never deletes the admin or a normal account, even by its id or through a forged row (PFA-340)", async () => {
+    const admin = await createAuthenticatedSession(server);
+    const adminUser = await prisma.users.findUniqueOrThrow({ where: { email: "e2e-test@test.com" } });
+    const before = await rowsOf([adminUser.ID]);
+    await admin.agent.delete(`/api/admin/demo-accounts/${adminUser.ID}`).expect(404);
+
+    const { account } = await generate();
+    const forged = await prisma.demoAccounts.findUniqueOrThrow({ where: { ID: account.id } });
+    const demoUserId = forged.userID;
+    await prisma.demoAccounts.update({ where: { ID: account.id }, data: { userID: adminUser.ID } });
+    await admin.agent.delete(`/api/admin/demo-accounts/${account.id}`).expect(404);
+    await prisma.demoAccounts.update({ where: { ID: account.id }, data: { firstUsedAt: new Date(0) } });
+    const report = await app.get(DemoAccountsService).removeExpired(new Date());
+    expect(report.failed.map((failure) => failure.id)).toContain(account.id);
+    expect(await rowsOf([adminUser.ID])).toEqual(before);
+
+    await prisma.demoAccounts.update({ where: { ID: account.id }, data: { userID: demoUserId, firstUsedAt: null } });
+  }, 30000);
+
+  it("the job deletes accounts past their own lifetime and keeps the others (PFA-340)", async () => {
+    const expired = await generate({ lifetimeHours: 1 });
+    const live = await generate({ lifetimeHours: 1 });
+    const unused = await generate({ lifetimeHours: 1 });
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    await prisma.demoAccounts.update({ where: { ID: expired.account.id }, data: { firstUsedAt: twoHoursAgo } });
+    await prisma.demoAccounts.update({ where: { ID: live.account.id }, data: { firstUsedAt: new Date() } });
+
+    await app.get(DemoAccountsService).removeExpired(new Date());
+
+    expect(await prisma.users.findUnique({ where: { email: expired.login } })).toBeNull();
+    expect(await prisma.users.findUnique({ where: { email: live.login } })).not.toBeNull();
+    expect(await prisma.users.findUnique({ where: { email: unused.login } })).not.toBeNull();
+  }, 60000);
 });
