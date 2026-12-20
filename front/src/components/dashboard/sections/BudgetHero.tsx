@@ -17,7 +17,7 @@ import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
 import { isAmountWithinLimit } from "@lib/amountExpression";
-import { CategoryTooltipContent, Donut, useCountUp } from "@lib/dataviz";
+import { CategoryTooltipContent, Donut, summarize, useCountUp, useSummaryFormat } from "@lib/dataviz";
 import { cn } from "@lib/utils";
 import { format, isSameMonth } from "date-fns";
 import { useEffect, useState } from "react";
@@ -34,6 +34,7 @@ interface SalaryForm {
  *  daily sparkline nested below (single card, per the mockup). */
 const BudgetHero = () => {
   const { euro0 } = useFormat();
+  const summaryFormat = useSummaryFormat();
   const dashboardText = useTranslations("dashboard");
   const dateLocale = useDateLocale();
   const from = useDatePickerWrapperStore((state) => state.from);
@@ -99,6 +100,21 @@ const BudgetHero = () => {
       total: remaining,
     });
   }
+
+  // Screen-reader summary of the gauge: budget, share used, then each band with
+  // its share of the budget — the same figures as the hover tooltip (PFA-326).
+  const { text: summaryText, amount: summaryAmount, pct: summaryPct } = summaryFormat;
+  const donutSummary = summarize(
+    t.donutAria,
+    initialAmount > 0
+      ? [
+          summaryText.budget(summaryAmount(initialAmount)),
+          summaryText.budgetUsed(summaryPct(usedPct)),
+          over && summaryText.budgetOver(summaryAmount(-remaining)),
+          ...tooltipData.map((d) => summaryText.share(d.name, summaryAmount(d.total), summaryPct(d.pct))),
+        ]
+      : [summaryText.empty],
+  );
 
   const onSubmit = (v: SalaryForm) => {
     setEditing(false);
@@ -218,12 +234,13 @@ const BudgetHero = () => {
             size={168}
             thickness={7}
             animate
-            ariaLabel={t.donutAria}
+            ariaLabel={donutSummary}
             emphasizeOnHover
             onSegmentHover={(index, e) => setHover({ target: index, x: e.clientX, y: e.clientY })}
             onSegmentLeave={() => setHover(null)}
           >
-            <div>
+            {/* Already spoken by the donut's summary. */}
+            <div aria-hidden>
               <div className="num text-3xl font-medium leading-none tracking-tight text-ink">
                 {Math.round(animatedPct)}
                 <span className="text-lg text-ink-3">%</span>

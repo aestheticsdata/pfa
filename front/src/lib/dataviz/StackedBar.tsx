@@ -14,6 +14,7 @@ interface StackedBarProps {
   /** Grow the segments from zero on mount, and ease them in place on a change. */
   animate?: boolean;
   className?: string;
+  /** Text summary read in place of the drawing; without one the graphic is hidden from assistive tech (PFA-326). */
   ariaLabel?: string;
   /** `data-testid` on the bar, for the demo harness and E2E; every segment carries `bar-segment`. */
   testId?: string;
@@ -76,6 +77,8 @@ const StackedBar = ({
       style={{ height, borderRadius: radius }}
       role="img"
       aria-label={ariaLabel}
+      // Nameless, the graphic is noise: hidden, its wrapper or the figures beside it speak (PFA-326).
+      aria-hidden={ariaLabel ? undefined : true}
       data-testid={testId}
       onMouseMove={onSegmentHover ? handleMove : undefined}
       onMouseLeave={onSegmentLeave}

@@ -3,11 +3,13 @@
 import { CardTitle } from "@components/shared/CardSectionHeader";
 import GlowCard from "@components/shared/GlowCard";
 import { LegendItem } from "@components/shared/LegendItem";
-import { monthShortLabels, niceCeil } from "@components/statistics/helpers/statisticsData";
+import { monthLongLabels, monthShortLabels, niceCeil } from "@components/statistics/helpers/statisticsData";
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
+import { describeSeries, labelValues, seriesStats, summarize } from "@lib/dataviz/summary";
 import useElementWidth from "@lib/dataviz/useElementWidth";
+import useSummaryFormat from "@lib/dataviz/useSummaryFormat";
 import useTweenTo from "@lib/dataviz/useTweenTo";
 
 import type { CategorySeries } from "@components/statistics/interfaces/statisticsCategoryChartTypes";
@@ -53,6 +55,7 @@ const StatisticsCategoryChart = ({
   const dateLocale = useDateLocale();
   const monthLabels = monthShortLabels(dateLocale);
   const [ref, width] = useElementWidth<HTMLDivElement>();
+  const summaryFormat = useSummaryFormat();
 
   const months = Math.max(1, monthsCount);
   const isCurrentYear = year === now.getFullYear();
@@ -111,6 +114,28 @@ const StatisticsCategoryChart = ({
 
   const period = isCurrentYear ? statistics.ytdSubtitle(year, monthLabels[months - 1]) : `${year}`;
   const subtitle = showCompare ? statistics.categoryChart.subtitleCompare(period, compareYear) : period;
+
+  // Spoken summary (PFA-326): per category, its total over the plotted months,
+  // then — over two months or more — its peak, low and trend; the compare
+  // year's total when the comparison shows.
+  const longMonths = monthLongLabels(dateLocale);
+  const chartSummary = summarize(
+    showCompare
+      ? statistics.categoryChart.ariaLabelCompare(year, compareYear)
+      : statistics.categoryChart.ariaLabel(year),
+    series.length > 0
+      ? series.map((s) => {
+          const stats = seriesStats(labelValues(plotted(s.monthly), longMonths));
+          const details = [
+            summaryFormat.text.total(summaryFormat.amount(plottedTotal(s.monthly))),
+            stats && months > 1 && describeSeries(stats, summaryFormat),
+            showCompare &&
+              summaryFormat.text.compareTotal(compareYear, summaryFormat.amount(plottedTotal(s.compareMonthly))),
+          ].filter(Boolean);
+          return summaryFormat.text.named(s.name, details.join(", "));
+        })
+      : [summaryFormat.text.empty],
+  );
 
   return (
     <GlowCard
@@ -175,11 +200,7 @@ const StatisticsCategoryChart = ({
             height={H}
             className="block"
             role="img"
-            aria-label={
-              showCompare
-                ? statistics.categoryChart.ariaLabelCompare(year, compareYear)
-                : statistics.categoryChart.ariaLabel(year)
-            }
+            aria-label={chartSummary}
           >
             {/* grid + y labels */}
             {gridRows.map((row) => (

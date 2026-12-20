@@ -12,6 +12,7 @@ import {
   cumulative,
   elapsedMonths,
   maxIndex,
+  monthLongLabels,
   monthlyTotals,
   monthShortLabels,
   yearTotal,
@@ -21,7 +22,7 @@ import { Tooltip } from "@components/ui/tooltip";
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { useCursorHover } from "@lib/dataviz";
+import { describeSeries, labelValues, seriesStats, summarize, useCursorHover, useSummaryFormat } from "@lib/dataviz";
 import { cn } from "@lib/utils";
 import { format, parseISO } from "date-fns";
 import { useState } from "react";
@@ -116,8 +117,8 @@ const CmpRow = ({
   excWidth: number;
   /** Optional hover detail for the (possibly truncated) title. */
   titleTooltip?: React.ReactNode;
-  /** Optional hover detail for the regular/exceptional split bar. */
-  barTooltip?: React.ReactNode;
+  /** Optional hover detail for the regular/exceptional split bar — also its spoken label. */
+  barTooltip?: string;
 }) => {
   const { euro0 } = useFormat();
   const rowTip = useCursorHover<KpiRowHover>();
@@ -150,8 +151,11 @@ const CmpRow = ({
       </div>
       <div
         className="flex h-2 overflow-hidden rounded-xs bg-surface-hi"
+        // The bar only restates the row's amount, except when it splits it into
+        // regular vs exceptional: then that split is its summary (PFA-326).
         role="img"
-        aria-label={tag}
+        aria-label={barTooltip ? `${tag}. ${barTooltip}` : undefined}
+        aria-hidden={barTooltip ? undefined : true}
         onMouseMove={barTooltip ? rowTip.move(KPI_ROW_HOVER.bar) : undefined}
         onMouseLeave={barTooltip ? rowTip.clear : undefined}
       >
@@ -191,6 +195,7 @@ const StatisticsKpis = ({
   const statisticsText = useTranslations("statistics");
   const dateLocale = useDateLocale();
   const monthLabels = monthShortLabels(dateLocale);
+  const summaryFormat = useSummaryFormat();
   const [now] = useState(() => new Date());
   const compareTotalTip = useCursorHover();
 
@@ -249,6 +254,16 @@ const StatisticsKpis = ({
     : { label: t.regularExpenseFallback, amount: 0, date: null as string | null };
   const expenseScale = Math.max(Number(topExc?.amount ?? 0), regularBiggest.amount, 1);
 
+  // Spoken summaries of the two sparklines: the card's figure, then the elapsed
+  // months' extremes and trend (PFA-326).
+  const monthStats = seriesStats(labelValues(totalMonthly.slice(0, months), monthLongLabels(dateLocale)));
+  const monthsPhrase = monthStats && months > 1 && describeSeries(monthStats, summaryFormat);
+  const totalSummary = summarize(t.totalSpent(year), [
+    summaryFormat.text.total(summaryFormat.amount(total)),
+    monthsPhrase,
+  ]);
+  const avgSummary = summarize(t.avgPerMonth, [summaryFormat.text.average(summaryFormat.amount(avg)), monthsPhrase]);
+
   // Remount key → replays the left→right draw when the series really changes
   // (year switch, exceptionals toggle), not on every re-render.
   const chartKey = `${year}-${showExceptionals ? "e" : "r"}`;
@@ -280,6 +295,7 @@ const StatisticsKpis = ({
             id="kpi-total"
             values={cumulative(totalMonthly)}
             count={months}
+            summary={totalSummary}
           />
         </div>
       </Card>
@@ -297,6 +313,7 @@ const StatisticsKpis = ({
             values={totalMonthly}
             count={months}
             average={avg}
+            summary={avgSummary}
           />
         </div>
       </Card>

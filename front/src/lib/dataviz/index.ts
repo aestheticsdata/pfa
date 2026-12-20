@@ -14,12 +14,30 @@ export { default as Donut } from "@lib/dataviz/Donut";
 export { default as LineChart } from "@lib/dataviz/LineChart";
 export { default as ProgressTrack } from "@lib/dataviz/ProgressTrack";
 export { default as StackedBar } from "@lib/dataviz/StackedBar";
+export {
+  describeExtremes,
+  describeSeries,
+  describeShares,
+  labelValues,
+  seriesStats,
+  shareBreakdown,
+  summarize,
+  trendOf,
+} from "@lib/dataviz/summary";
 export { default as useCountUp } from "@lib/dataviz/useCountUp";
 export { default as useCursorHover } from "@lib/dataviz/useCursorHover";
 export { default as useElementWidth } from "@lib/dataviz/useElementWidth";
+export { default as useSummaryFormat } from "@lib/dataviz/useSummaryFormat";
 export { default as useTween } from "@lib/dataviz/useTween";
 export { default as useTweenTo } from "@lib/dataviz/useTweenTo";
 
+export type {
+  ChartShare,
+  ChartValue,
+  SeriesStats,
+  ShareBreakdown,
+  SummaryFormat,
+} from "@lib/dataviz/interfaces/chartSummaryTypes";
 export type {
   AxisMarker,
   BarDatum,

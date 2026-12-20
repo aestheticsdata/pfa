@@ -8,7 +8,15 @@ import SpendingsListModal from "@components/spendings/spendingsListModal/Spendin
 import { Tooltip } from "@components/ui/tooltip";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { CategoryTooltipContent, CategoryTrend, StackedBar } from "@lib/dataviz";
+import {
+  CategoryTooltipContent,
+  CategoryTrend,
+  describeShares,
+  StackedBar,
+  shareBreakdown,
+  summarize,
+  useSummaryFormat,
+} from "@lib/dataviz";
 import { cn } from "@lib/utils";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
@@ -25,6 +33,8 @@ type BreakdownRowWithTrend = BreakdownRow & { trend?: CategoryTrendData };
 // detail), so folding the list only trades the breakdown table for sticky-zone height.
 const COLLAPSE_KEY = "pfa:sp-catrep-collapsed";
 const DETAIL_ID = "sp-catrep-detail";
+/** How many categories the bar's spoken summary names before grouping the rest. */
+const SUMMARY_TOP = 3;
 
 // Lazy initial value: honour the stored choice, else default collapsed in the desktop
 // sticky zone (≥ 768px, where the height matters) and expanded on mobile (not sticky).
@@ -56,6 +66,7 @@ interface SpendingCategoryBreakdownProps {
  */
 const SpendingCategoryBreakdown = ({ rows, rangeLabel }: SpendingCategoryBreakdownProps) => {
   const { euro, pct1 } = useFormat();
+  const summaryFormat = useSummaryFormat();
   const spendings = useTranslations("spendings");
   const { breakdown: t } = spendings;
   const [selected, setSelected] = useState<BreakdownRow | null>(null);
@@ -147,7 +158,18 @@ const SpendingCategoryBreakdown = ({ rows, rangeLabel }: SpendingCategoryBreakdo
         className="mb-2.5"
         radius="var(--radius-sm)"
         segments={rowsWithTrend.map((r) => ({ label: r.name, value: r.total, color: r.color }))}
-        ariaLabel={t.barAria}
+        // Spoken summary: the week's total and its largest categories (PFA-326);
+        // every category follows with its figures in the list below.
+        ariaLabel={summarize(t.barAria, [
+          summaryFormat.text.total(summaryFormat.amount(rowsWithTrend.reduce((sum, r) => sum + r.total, 0))),
+          describeShares(
+            shareBreakdown(
+              rowsWithTrend.map((r) => ({ label: r.name, value: r.total })),
+              SUMMARY_TOP,
+            ),
+            summaryFormat,
+          ),
+        ])}
         onSegmentHover={(index, e) => setHover({ target: rowsWithTrend[index], x: e.clientX, y: e.clientY })}
         onSegmentLeave={() => setHover(null)}
       />

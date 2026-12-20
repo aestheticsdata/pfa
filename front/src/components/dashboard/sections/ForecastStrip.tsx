@@ -15,11 +15,12 @@ import useEndOfMonthProjection from "@components/spendings/services/useEndOfMont
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { AnimatedNumber, ProgressTrack } from "@lib/dataviz";
+import { AnimatedNumber, ProgressTrack, summarize, useSummaryFormat } from "@lib/dataviz";
 import { endOfMonth, format, isBefore, isSameMonth, startOfMonth } from "date-fns";
 
 const ForecastStrip = () => {
   const { euro0 } = useFormat();
+  const { text: summaryText, amount: summaryAmount } = useSummaryFormat();
   const dashboardText = useTranslations("dashboard");
   const dateLocale = useDateLocale();
   const from = useDatePickerWrapperStore((state) => state.from);
@@ -43,6 +44,13 @@ const ForecastStrip = () => {
   // already spent — the same test ProgressTrack applies, so the legend can
   // never name a band that is not drawn.
   const showProjectionBand = projection !== null && projection > monthlyTotal;
+
+  // Screen-reader summary of the track: spent, budget, projection (PFA-326).
+  const trackSummary = summarize(summaryText.titles.forecastTrack, [
+    summaryText.spent(summaryAmount(monthlyTotal)),
+    budget > 0 && summaryText.budget(summaryAmount(budget)),
+    projection !== null && summaryText.projection(summaryAmount(projection)),
+  ]);
 
   return (
     <GlowCard
@@ -68,6 +76,7 @@ const ForecastStrip = () => {
           projected={projection ?? undefined}
           marker={monthlyTotal}
           markerLabel={t.todayMarker}
+          ariaLabel={trackSummary}
           gradient
           animate
           height={36}

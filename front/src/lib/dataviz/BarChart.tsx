@@ -30,6 +30,7 @@ interface BarChartProps {
   /** [baseline, tip] colors of the vertical gradient used as the default fill. */
   gradient?: [string, string];
   className?: string;
+  /** Text summary read in place of the drawing; without one the graphic is hidden from assistive tech (PFA-326). */
   ariaLabel?: string;
 }
 
@@ -64,6 +65,8 @@ const BarChart = ({
       preserveAspectRatio="none"
       role="img"
       aria-label={ariaLabel}
+      // Nameless, the graphic is noise: hidden, its wrapper or the figures beside it speak (PFA-326).
+      aria-hidden={ariaLabel ? undefined : true}
       className={cn("block", className)}
     >
       {id && gradient && (

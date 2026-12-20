@@ -1,10 +1,12 @@
 import { LegendItem } from "@components/shared/LegendItem";
 import { AMOUNT_BAND_H, FREQ_BAND_H } from "@components/statistics/searchTimeline/constants";
 import { barLayout, bucketAt } from "@components/statistics/searchTimeline/helpers/searchTimelineLayout";
+import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { BarChart, LineChart } from "@lib/dataviz";
+import { BarChart, LineChart, seriesStats, summarize, useSummaryFormat } from "@lib/dataviz";
 import { cn } from "@lib/utils";
+import { format, parseISO } from "date-fns";
 
 import type {
   SearchTimelineBucketSize,
@@ -62,6 +64,25 @@ const SearchTimelineChart = ({
   const { euro0 } = useFormat();
   const { searchTimeline: t } = useTranslations("statistics");
   const { slot, barWidth } = barLayout(width, points.length);
+  const dateLocale = useDateLocale();
+  const { text: summaryText, amount: summaryAmount } = useSummaryFormat();
+
+  // Spoken summary of both bands (PFA-326): the matches' total and count, and
+  // the bucket where the term cost the most.
+  const amountStats = seriesStats(points.map((p) => ({ label: p.date, value: p.total })));
+  const chartSummary = summarize(
+    t.chartAria(term),
+    hasMatches && amountStats
+      ? [
+          summaryText.total(summaryAmount(amountStats.total)),
+          summaryText.occurrences(points.reduce((sum, p) => sum + p.count, 0)),
+          summaryText.peak(
+            summaryText.periodOf(format(parseISO(amountStats.peak.label), "d MMMM yyyy", { locale: dateLocale })),
+            summaryAmount(amountStats.peak.value),
+          ),
+        ]
+      : [summaryText.empty],
+  );
 
   return (
     <div
@@ -79,7 +100,7 @@ const SearchTimelineChart = ({
           <div
             className="relative"
             role="img"
-            aria-label={t.chartAria(term)}
+            aria-label={chartSummary}
             onMouseMove={
               hasMatches
                 ? (e) =>
@@ -102,12 +123,12 @@ const SearchTimelineChart = ({
               {/* Amount band — € gridlines at the rounded max and its half.
                   Also the click surface: mouse-only, and duplicated by the
                   keyboard-reachable "latest matches" rows below. */}
-              {/* biome-ignore lint/a11y/useKeyWithClickEvents: pointing at a bucket has no keyboard equivalent; the same navigation is exposed as real buttons in the matches list */}
               <div
                 data-testid="search-timeline-amount"
                 className={cn("relative border-b border-line", bucketIsClickable && "cursor-pointer")}
+                // Spoken through the whole chart's summary, like every part of it.
                 role="img"
-                aria-label={t.legendAmount}
+                aria-hidden
                 onClick={
                   hasMatches
                     ? (e) => onBucketClick(bucketAt(e.clientX, e.currentTarget.getBoundingClientRect(), points.length))
@@ -126,7 +147,6 @@ const SearchTimelineChart = ({
                   radius={Math.min(1.5, barWidth / 2)}
                   minBarSize={1.5}
                   gradient={["var(--accent-d)", "var(--accent-strong)"]}
-                  ariaLabel={t.legendAmount}
                 />
                 {hasMatches && (
                   <>
@@ -157,7 +177,6 @@ const SearchTimelineChart = ({
                   series={
                     hasMatches ? [{ points: rolling, color: "var(--accent-strong)", area: true, smooth: true }] : []
                   }
-                  ariaLabel={t.legendFrequency}
                 />
               </div>
             </div>
@@ -170,7 +189,10 @@ const SearchTimelineChart = ({
             )}
           </div>
 
-          <div className="relative mt-1.5 h-4">
+          <div
+            className="relative mt-1.5 h-4"
+            aria-hidden
+          >
             {ticks.map((tick) => (
               <span
                 key={tick.index}

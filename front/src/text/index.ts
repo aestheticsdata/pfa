@@ -5,6 +5,7 @@
 
 import enApp from "@text/en/app";
 import enCategories from "@text/en/categories";
+import enChartSummary from "@text/en/chartSummary";
 import enCommon from "@text/en/common";
 import enDashboard from "@text/en/dashboard";
 import enExceptionals from "@text/en/exceptionals";
@@ -16,6 +17,7 @@ import enSpendings from "@text/en/spendings";
 import enStatistics from "@text/en/statistics";
 import frApp from "@text/fr/app";
 import frCategories from "@text/fr/categories";
+import frChartSummary from "@text/fr/chartSummary";
 import frCommon from "@text/fr/common";
 import frDashboard from "@text/fr/dashboard";
 import frExceptionals from "@text/fr/exceptionals";
@@ -32,6 +34,7 @@ import type { Dictionary } from "@text/interfaces/textTypes";
 export const fr = {
   app: frApp,
   categories: frCategories,
+  chartSummary: frChartSummary,
   common: frCommon,
   dashboard: frDashboard,
   exceptionals: frExceptionals,
@@ -48,6 +51,7 @@ export const dictionaries: Record<LangKeys, Dictionary> = {
   en: {
     app: enApp,
     categories: enCategories,
+    chartSummary: enChartSummary,
     common: enCommon,
     dashboard: enDashboard,
     exceptionals: enExceptionals,
