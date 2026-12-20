@@ -832,10 +832,11 @@
     <tr><td>Real database</td><td><code>test/transactions.e2e-spec.ts</code></td><td>Commit all; rollback on throw and on a database refusal; lost update without a lock, none with; deadlock retried; one category from two tabs. Skipped without <code>TEST_DATABASE_URL</code>.</td></tr>
   </table>
 
-  <h3>Decision (2026-12-20): a throwaway database on ks-b's MySQL</h3>
-  <p>No container and no MariaDB install — ks-b's disk is tight. A dedicated MySQL user has privileges on
-    <code>pfa\_ci\_%</code> databases only, never on production's; the helper also refuses any name without the prefix.
-    The step runs only when <code>nest-api/**</code> changes.</p>
+  <h3>Decision (2026-12-20): MariaDB inside the CI step</h3>
+  <p>The <code>ci-db</code> workflow installs MariaDB (same InnoDB engine as production's MySQL) in its own container, with a
+    <code>pfa_ci</code> user limited to <code>pfa\_ci\_%</code> databases; the helper also refuses any name without the prefix.
+    ks-b's MySQL is never touched, and the server disappears with the container. Rejected: exposing the production MySQL
+    to CI (a security change), and SQLite (no row locks, no <code>FOR UPDATE</code>). Runs only on pull requests touching <code>nest-api/**</code>.</p>
   <figure>
     <svg viewBox="0 0 760 150" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
       <defs><marker id="ci" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>

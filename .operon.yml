@@ -48,6 +48,40 @@ workflows:
           - pnpm exec tsc --noEmit -p tsconfig.json
           - pnpm test
 
+  # The real-database tests (PFA-341/342): transactions, row locks, rollback and concurrency need a
+  # MySQL-compatible server, so the step installs MariaDB (same InnoDB engine) inside its own
+  # container. Nothing touches ks-b's MySQL, and the server disappears with the container. The
+  # throwaway database is created by scripts/ci-test-database.mjs (migrations in numeric order) and
+  # dropped on exit, pass or fail.
+  ci-db:
+    when:
+      - event: pull_request
+        path: [nest-api/**, .operon.yml]
+    cancel_previous: true
+    steps:
+      - name: api-db
+        image: node:24.11.1-bookworm-slim
+        directory: nest-api
+        environment:
+          CI_MYSQL_URL: mysql://pfa_ci:pfa_ci@127.0.0.1:3306
+          CI_RUN_ID: run
+          # `prisma generate` only parses it.
+          DATABASE_URL: mysql://ci:ci@localhost:3306/ci
+        commands:
+          - apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends mariadb-server >/dev/null
+          - (mysqld_safe --user=mysql --bind-address=127.0.0.1 >/tmp/mariadb.log 2>&1 &)
+          - for i in $(seq 1 30); do mysqladmin ping --silent && break; sleep 1; done; mysqladmin ping
+          - mysql -e "CREATE USER 'pfa_ci'@'%' IDENTIFIED BY 'pfa_ci'; GRANT ALL PRIVILEGES ON \`pfa\_ci\_%\`.* TO 'pfa_ci'@'%';"
+          - npm install -g pnpm@12.2.1 >/dev/null
+          - pnpm install --frozen-lockfile
+          - pnpm exec prisma generate
+          - |
+            set -e
+            trap 'node scripts/ci-test-database.mjs drop' EXIT
+            export TEST_DATABASE_URL="$(node scripts/ci-test-database.mjs create)"
+            DATABASE_URL="$TEST_DATABASE_URL" pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+            NODE_OPTIONS=--experimental-vm-modules pnpm exec jest --config ./test/jest-e2e.json 'test/transactions\.e2e'
+
   # The bot runner and its back-office: three packages under bots/, one after the other (no
   # `depends_on`: in order). The runner type-imports PFA's spending DTO, so PFA's API dependencies
   # are installed beside it for tsc.
