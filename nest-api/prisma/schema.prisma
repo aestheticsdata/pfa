@@ -194,4 +194,7 @@ model Users {
   // A bot account switched off from the bot back-office (PFA-127): sign-in refused, sessions
   // revoked, data kept. Only ever set on a synthetic account, never on a person's.
   disabledAt   DateTime? @db.DateTime(3)
+  // `admin` for the account ADMIN_EMAIL names, `user` for every other (PFA-336): synced at every
+  // API boot, never set by a route.
+  role         String    @default("user") @db.VarChar(10)
 }

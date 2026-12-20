@@ -5,6 +5,7 @@ import type {
   Profile,
   Registration,
 } from "@contexts/identity/domain/interfaces/identityTypes";
+import { ROLE } from "@contexts/identity/domain/role";
 import { isSyntheticEmail } from "@contexts/identity/domain/synthetic-email";
 
 const DEFAULT_CURRENCY = "EUR";
@@ -29,6 +30,7 @@ export class Account {
       registerDate: registration.registerDate ? new Date(registration.registerDate) : new Date(),
       isSynthetic: isSyntheticEmail(registration.email),
       disabledAt: null,
+      role: ROLE.user,
     });
   }
 
@@ -46,8 +48,8 @@ export class Account {
   }
 
   profile(): Profile {
-    const { id, name, email, baseCurrency, language } = this.state;
-    return { id, name, email, baseCurrency, language };
+    const { id, name, email, baseCurrency, language, role } = this.state;
+    return { id, name, email, baseCurrency, language, role };
   }
 
   snapshot(): Readonly<AccountState> {

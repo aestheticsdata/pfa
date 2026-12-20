@@ -3,6 +3,7 @@
 // diverging interpolation signature is a type error. Consumers never import
 // zone modules directly — they go through `useTranslations("<zone>")`.
 
+import enAdmin from "@text/en/admin";
 import enApp from "@text/en/app";
 import enCategories from "@text/en/categories";
 import enChartSummary from "@text/en/chartSummary";
@@ -16,6 +17,7 @@ import enPrices from "@text/en/prices";
 import enSpendingSearch from "@text/en/spendingSearch";
 import enSpendings from "@text/en/spendings";
 import enStatistics from "@text/en/statistics";
+import frAdmin from "@text/fr/admin";
 import frApp from "@text/fr/app";
 import frCategories from "@text/fr/categories";
 import frChartSummary from "@text/fr/chartSummary";
@@ -34,6 +36,7 @@ import type { LangKeys } from "@i18n/interfaces/localesTypes";
 import type { Dictionary } from "@text/interfaces/textTypes";
 
 export const fr = {
+  admin: frAdmin,
   app: frApp,
   categories: frCategories,
   chartSummary: frChartSummary,
@@ -52,6 +55,7 @@ export const fr = {
 export const dictionaries: Record<LangKeys, Dictionary> = {
   fr,
   en: {
+    admin: enAdmin,
     app: enApp,
     categories: enCategories,
     chartSummary: enChartSummary,

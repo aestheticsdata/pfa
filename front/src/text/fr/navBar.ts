@@ -8,6 +8,7 @@ const navBar = {
     categories: "Catégories",
     statistics: "Statistiques",
     prices: "Prix",
+    admin: "Admin",
     about: "À propos",
   },
   aria: {

@@ -7,6 +7,7 @@ export const ROUTES = {
   categories: { path: "/categories", labelKey: "categories" as NavLabelKey },
   statistics: { path: "/statistics", labelKey: "statistics" as NavLabelKey },
   prices: { path: "/prices", labelKey: "prices" as NavLabelKey },
+  admin: { path: "/admin", labelKey: "admin" as NavLabelKey },
   login: { path: "/login", label: "Login" },
   signup: { path: "/signup", label: "Signup" },
   changePassword: { path: "/changepassword", label: "Change password" },

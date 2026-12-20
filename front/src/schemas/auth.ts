@@ -1,3 +1,4 @@
+import { ROLE } from "@auth/config/roles";
 import { z } from "zod";
 
 // Auth was the last API boundary still crossing into the app on a bare `as`
@@ -16,6 +17,8 @@ export const AuthUserSchema = z.object({
   // Nullable in DB (`Users.language`, defaulted to "en" but never NOT NULL).
   baseCurrency: z.string(),
   language: z.string().nullable(),
+  // PFA-336. Anything else, or an API without the field, reads as a plain user: never admin by default.
+  role: z.enum([ROLE.admin, ROLE.user]).catch(ROLE.user),
 });
 
 export const AuthResponseSchema = z.object({

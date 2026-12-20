@@ -13,6 +13,7 @@ const layout = {
     categories: "Catégories",
     statistics: "Statistiques",
     prices: "Prix",
+    admin: "Administration",
     login: "Connexion",
     signup: "Création de compte",
     forgotPassword: "Mot de passe oublié",

@@ -1,10 +1,14 @@
 import { Account } from "@contexts/identity/domain/account";
-import type { SyntheticAccountRef } from "@contexts/identity/domain/interfaces/identityTypes";
+import type { Role, SyntheticAccountRef } from "@contexts/identity/domain/interfaces/identityTypes";
 import { AccountRepository } from "@contexts/identity/domain/ports/account.repository";
+import { ROLE } from "@contexts/identity/domain/role";
 import { SYNTHETIC_ACCOUNTS_WHERE } from "@contexts/identity/domain/synthetic-email";
 import { PrismaService } from "@db/prisma.service";
 import type { Users } from "@generated/prisma/client";
 import { Injectable } from "@nestjs/common";
+
+/** Anything but `admin` in the column reads as a plain user: the gate fails closed. */
+const toRole = (value: string): Role => (value === ROLE.admin ? ROLE.admin : ROLE.user);
 
 const toAccount = (row: Users) =>
   Account.restore({
@@ -17,6 +21,7 @@ const toAccount = (row: Users) =>
     registerDate: row.registerDate ?? new Date(0),
     isSynthetic: row.isSynthetic,
     disabledAt: row.disabledAt,
+    role: toRole(row.role),
   });
 
 @Injectable()
@@ -66,5 +71,21 @@ export class PrismaAccountRepository extends AccountRepository {
 
   async disable(id: string, at: Date): Promise<void> {
     await this.prisma.users.update({ where: { ID: id }, data: { disabledAt: at } });
+  }
+
+  /**
+   * `LOWER(email)` rather than a Prisma filter: MySQL has no case-insensitive mode in Prisma, and
+   * the production table's collation may be binary, where `=` alone would be case-sensitive.
+   */
+  async syncAdminRole(adminEmailLower: string | null) {
+    if (adminEmailLower === null) {
+      const demoted = await this.prisma.users.updateMany({ where: { role: ROLE.admin }, data: { role: ROLE.user } });
+      return { promoted: 0, demoted: demoted.count };
+    }
+    const promoted = await this.prisma.$executeRaw`
+      UPDATE Users SET role = ${ROLE.admin} WHERE LOWER(email) = ${adminEmailLower} AND role <> ${ROLE.admin}`;
+    const demoted = await this.prisma.$executeRaw`
+      UPDATE Users SET role = ${ROLE.user} WHERE role = ${ROLE.admin} AND LOWER(email) <> ${adminEmailLower}`;
+    return { promoted, demoted };
   }
 }

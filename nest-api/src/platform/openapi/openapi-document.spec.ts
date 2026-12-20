@@ -41,5 +41,6 @@ describe("PFA's OpenAPI document", () => {
     expect(doc.paths["/api/users/logout"]?.post?.security).toEqual([{ session: [], csrf: [] }, {}]);
     expect(doc.paths["/api/spendings"]?.get?.security).toEqual([{ session: [] }]);
     expect(doc.paths["/api/spendings"]?.post?.security).toEqual([{ session: [], csrf: [] }]);
+    expect(doc.paths["/api/admin/ping"]?.get?.security).toEqual([{ session: [] }]);
   });
 });

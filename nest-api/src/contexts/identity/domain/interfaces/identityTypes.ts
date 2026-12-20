@@ -1,3 +1,7 @@
+import type { ROLE } from "@contexts/identity/domain/role";
+
+export type Role = (typeof ROLE)[keyof typeof ROLE];
+
 /** An account as the identity context keeps it (PFA-279). The password is only ever a hash. */
 export interface AccountState {
   id: string;
@@ -10,6 +14,8 @@ export interface AccountState {
   /** A bot of the synthetic-users runner: set at sign-up from the reserved domain, never later. */
   isSynthetic: boolean;
   disabledAt: Date | null;
+  /** Synced from ADMIN_EMAIL at every boot (PFA-336), never set by a route. */
+  role: Role;
 }
 
 /** What a sign-up asks for, before the password is hashed. */
@@ -29,6 +35,7 @@ export interface Profile {
   email: string;
   baseCurrency: string;
   language: string | null;
+  role: Role;
 }
 
 /** The sign-in, sign-up and /me answers (the session itself travels as a cookie). */
@@ -56,6 +63,12 @@ export interface PurgeCounts {
   dashboards: number;
   exceptionals: number;
   categories: number;
+}
+
+/** What one boot-time role sync changed (PFA-336). */
+export interface AdminRoleSyncCounts {
+  promoted: number;
+  demoted: number;
 }
 
 /** A new account's identity and its password, already hashed. */

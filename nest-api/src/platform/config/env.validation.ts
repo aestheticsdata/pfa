@@ -1,6 +1,7 @@
 import { LOG_LEVELS, NODE_ENV } from "@config/env";
 import { plainToInstance } from "class-transformer";
 import {
+  IsEmail,
   IsIn,
   IsNotEmpty,
   IsNumberString,
@@ -76,6 +77,11 @@ class EnvironmentVariables {
   @IsOptional()
   @MinLength(32)
   SYNTHETIC_ADMIN_TOKEN?: string;
+
+  /** Unset: no account is admin, every /admin route answers 403. */
+  @IsOptional()
+  @IsEmail()
+  ADMIN_EMAIL?: string;
 
   @ValidateIf(inProductionOrSet("DB_USER"))
   @IsNotEmpty()

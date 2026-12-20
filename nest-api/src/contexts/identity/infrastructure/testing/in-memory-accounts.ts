@@ -1,6 +1,7 @@
-import type { Account } from "@contexts/identity/domain/account";
-import type { SyntheticAccountRef } from "@contexts/identity/domain/interfaces/identityTypes";
+import { Account } from "@contexts/identity/domain/account";
+import type { Role, SyntheticAccountRef } from "@contexts/identity/domain/interfaces/identityTypes";
 import { AccountRepository } from "@contexts/identity/domain/ports/account.repository";
+import { ROLE } from "@contexts/identity/domain/role";
 
 /** A driven adapter for unit tests (PFA-279): accounts in memory. */
 export class InMemoryAccountRepository extends AccountRepository {
@@ -30,4 +31,18 @@ export class InMemoryAccountRepository extends AccountRepository {
   }
 
   async disable(): Promise<void> {}
+
+  async syncAdminRole(adminEmailLower: string | null) {
+    let promoted = 0;
+    let demoted = 0;
+    this.accounts.forEach((account, index) => {
+      const state = account.snapshot();
+      const role: Role = state.email.toLowerCase() === adminEmailLower ? ROLE.admin : ROLE.user;
+      if (role === state.role) return;
+      if (role === ROLE.admin) promoted++;
+      else demoted++;
+      this.accounts[index] = Account.restore({ ...state, role });
+    });
+    return { promoted, demoted };
+  }
 }
