@@ -133,6 +133,8 @@ const admin: typeof frAdmin = {
   },
   credentials: {
     title: "Credentials",
+    link: "Link",
+    passwordMissing: "Not kept",
     noPassword:
       "This account was made before passwords were kept: issue a new one to share it. The link keeps working.",
     renewed: "New password issued: the old one no longer works.",

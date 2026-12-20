@@ -66,12 +66,6 @@ const useDemoAccounts = () => {
     return demoLinkUrl(parseResponse(DemoLinkSchema, response.data, "/admin/demo-accounts/:id/link").path);
   };
 
-  /** The login and password again (PFA-343): fetched on demand, never kept in the query cache. */
-  const fetchCredentials = async (id: string): Promise<DemoCredentials> => {
-    const response = await privateRequest(`/admin/demo-accounts/${id}/credentials`);
-    return parseResponse(DemoCredentialsSchema, response.data, "/admin/demo-accounts/:id/credentials");
-  };
-
   /** A new password (PFA-343), for an account made before passwords could be copied again. */
   const renewPassword = useMutation<DemoCredentials, ApiError, string>({
     mutationFn: async (id) => {
@@ -82,7 +76,7 @@ const useDemoAccounts = () => {
     onError: () => {},
   });
 
-  return { list, generate, update, remove, fetchLink, fetchCredentials, renewPassword };
+  return { list, generate, update, remove, fetchLink, renewPassword };
 };
 
 export default useDemoAccounts;

@@ -28,7 +28,8 @@ front puts its own origin in front of the path.
 Both can be copied again while the account can be used (PFA-343): the token is sealed in
 `tokenCipher`, the password in `passwordCipher` (AES-256-GCM, a key derived from `SESSION_SECRET`).
 `GET /admin/demo-accounts/:id/link` and `GET /admin/demo-accounts/:id/credentials` reveal them, and
-the list carries each live account's `login` and `hasPassword`. An account made before PFA-343 has
+the list carries each live account's `login`, `hasPassword`, and (PFA-344) its `linkPath` and
+`password`, shown in full on the admin's desktop row. An account made before PFA-343 has
 no `passwordCipher`: `POST /admin/demo-accounts/:id/password` issues a new password (the link is
 untouched, the old password stops working). All three check the account is a live demo account,
 never the admin or a normal account; a deletion clears both ciphers. Keeping the password sealed

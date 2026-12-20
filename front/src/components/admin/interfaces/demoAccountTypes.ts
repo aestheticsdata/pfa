@@ -50,4 +50,6 @@ export interface DemoAccountTarget {
 /** One row of the admin list, with the name it is shown under. */
 export interface DemoAccountRowProps extends DemoAccountTarget {
   onEdit: (account: DemoAccount) => void;
+  /** The phone card: copy the link, password and message from icons, its row having no access line. */
+  withCopyIcons?: boolean;
 }

@@ -5,6 +5,7 @@ import {
   DEMO_EMAIL_DOMAIN,
   DEMO_SIGN_IN,
   DemoAccount,
+  demoLinkPath,
   MAX_LIVE_DEMO_ACCOUNTS,
 } from "@contexts/identity/domain/demo-account";
 import { quotaView } from "@contexts/identity/domain/demo-quota";
@@ -15,6 +16,7 @@ import {
   UnknownDemoAccount,
 } from "@contexts/identity/domain/identity-errors";
 import type {
+  DemoAccess,
   DemoAccountListing,
   DemoAccountPatch,
   DemoAccountView,
@@ -100,13 +102,16 @@ export class DemoAccountsService {
     const now = new Date();
     const demos = await this.demos.all();
     const counts = await this.quotas.counts(demos.flatMap((demo) => (demo.userId ? [demo.userId] : [])));
-    const logins = await this.logins(demos.filter((demo) => demo.isUsable(now)));
+    const access = await this.access(demos.filter((demo) => demo.isUsable(now)));
     return demos
       .map((demo) => ({
         ...demo.view(now),
         quotas: demo.userId ? quotaView(counts.get(demo.userId) ?? []) : null,
-        login: logins.get(demo.id) ?? null,
         hasPassword: demo.snapshot().passwordCipher !== null,
+        login: null,
+        linkPath: null,
+        password: null,
+        ...access.get(demo.id),
       }))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
@@ -272,12 +277,23 @@ export class DemoAccountsService {
     return account.snapshot().email;
   }
 
-  /** Each live demo row's login, by demo id: a handful of accounts at most. */
-  private async logins(demos: DemoAccount[]): Promise<Map<string, string>> {
+  /**
+   * Each live demo row's link, login and password, by demo id (PFA-344): a handful of accounts at
+   * most. Only for a user flagged demo, never the admin or a normal account.
+   */
+  private async access(demos: DemoAccount[]): Promise<Map<string, DemoAccess>> {
     const pairs = await Promise.all(
       demos.map(async (demo) => {
-        const account = demo.userId ? await this.accounts.byId(demo.userId) : null;
-        return account ? ([demo.id, account.snapshot().email] as const) : null;
+        const account = demo.userId ? (await this.accounts.byId(demo.userId))?.snapshot() : null;
+        if (!account?.isDemo || account.role !== ROLE.user) return null;
+        const { tokenCipher, passwordCipher } = demo.snapshot();
+        const token = this.secrets.revealToken(tokenCipher);
+        const access: DemoAccess = {
+          login: account.email,
+          linkPath: token ? demoLinkPath(token) : null,
+          password: passwordCipher ? this.secrets.revealPassword(passwordCipher) : null,
+        };
+        return [demo.id, access] as const;
       }),
     );
     return new Map(pairs.filter((pair) => pair !== null));

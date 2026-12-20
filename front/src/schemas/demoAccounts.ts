@@ -54,6 +54,9 @@ export const DemoAccountSchema = z.object({
   login: z.string().nullable().optional(),
   /** In the list only (PFA-343): false for an older account whose password must be issued anew. */
   hasPassword: z.boolean().optional(),
+  /** In the list only (PFA-344): the link's path and the password while the account can be used. */
+  linkPath: z.string().nullable().optional(),
+  password: z.string().nullable().optional(),
 });
 
 export const DemoAccountListSchema = z.array(DemoAccountSchema);
