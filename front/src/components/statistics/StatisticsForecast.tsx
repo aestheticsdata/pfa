@@ -9,7 +9,7 @@ import { Tooltip } from "@components/ui/tooltip";
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { AnimatedNumber, ProgressTrack, useCursorHover } from "@lib/dataviz";
+import { AnimatedNumber, ProgressTrack, summarize, useCursorHover, useSummaryFormat } from "@lib/dataviz";
 import { format, getDayOfYear } from "date-fns";
 import { useState } from "react";
 
@@ -34,6 +34,7 @@ const StatisticsForecast = ({
   showExceptionals,
 }: StatisticsForecastProps) => {
   const { euro, euro0 } = useFormat();
+  const { text: summaryText, pct: summaryPct } = useSummaryFormat();
   const statisticsText = useTranslations("statistics");
   const dateLocale = useDateLocale();
   const [now] = useState(() => new Date());
@@ -95,6 +96,9 @@ const StatisticsForecast = ({
           projected={daysInYear}
           marker={daysElapsed}
           markerLabel={asOfLabel}
+          ariaLabel={summarize(summaryText.titles.yearProgress, [
+            summaryText.dayOfYear(daysElapsed, daysInYear, summaryPct((daysElapsed / daysInYear) * 100)),
+          ])}
           gradient
           animate
           height={36}

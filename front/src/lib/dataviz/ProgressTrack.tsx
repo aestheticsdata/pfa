@@ -28,6 +28,7 @@ interface ProgressTrackProps {
   overColor?: string;
   trackColor?: string;
   className?: string;
+  /** Text summary read in place of the drawing; without one the graphic is hidden from assistive tech (PFA-326). */
   ariaLabel?: string;
 }
 
@@ -79,6 +80,8 @@ const ProgressTrack = ({
       style={{ height, borderRadius: radius, background: trackColor }}
       role="img"
       aria-label={ariaLabel}
+      // Nameless, the graphic is noise: hidden, its wrapper or the figures beside it speak (PFA-326).
+      aria-hidden={ariaLabel ? undefined : true}
     >
       <div
         className="absolute inset-0 overflow-hidden"

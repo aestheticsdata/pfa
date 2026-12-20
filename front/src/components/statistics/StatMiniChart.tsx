@@ -14,6 +14,8 @@ interface StatMiniChartProps {
   /** Draws a dashed horizontal reference line + "avg." label at this value. */
   average?: number;
   height?: number;
+  /** Text summary read in place of the plot (PFA-326). */
+  summary: string;
 }
 
 /** Round up to a "nice" axis ceiling (1, 1.5, 2, 3, 4, 5, 7.5, 10 × 10ⁿ). */
@@ -42,7 +44,7 @@ export const MINI_CHART_HEIGHT = 150;
  * The plot draws itself left→right on mount; give the component a `key` that
  * changes with the series to replay that draw.
  */
-const StatMiniChart = ({ id, values, count, average, height = MINI_CHART_HEIGHT }: StatMiniChartProps) => {
+const StatMiniChart = ({ id, values, count, average, height = MINI_CHART_HEIGHT, summary }: StatMiniChartProps) => {
   const { numberLocale } = useFormat();
   const statistics = useTranslations("statistics");
 
@@ -82,6 +84,7 @@ const StatMiniChart = ({ id, values, count, average, height = MINI_CHART_HEIGHT 
     >
       <div
         className="num flex flex-col justify-between text-2xs leading-none text-ink-4"
+        aria-hidden
         style={{ paddingTop: PAD.top - 6, paddingBottom: PAD.bottom - 6 }}
       >
         <span>{kFormat(max)}</span>
@@ -91,7 +94,7 @@ const StatMiniChart = ({ id, values, count, average, height = MINI_CHART_HEIGHT 
       <div
         className="relative min-w-0 flex-1"
         role="img"
-        aria-label={statistics.miniChart.ariaLabel}
+        aria-label={summary}
       >
         {/* Three stacked layers, because only the series may animate while the
             grid, the axes and the average line stay put — and the grid has to sit

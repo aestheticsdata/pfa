@@ -1,6 +1,7 @@
 "use client";
 
 import { CardSectionHeader } from "@components/shared/CardSectionHeader";
+import ChartValueList from "@components/shared/ChartValueList";
 import GlowCard from "@components/shared/GlowCard";
 import BandSpacer from "@components/statistics/dayOfWeek/BandSpacer";
 import BudgetTicks from "@components/statistics/dayOfWeek/BudgetTicks";
@@ -16,7 +17,7 @@ import { overallDailyAverage, weekdayAverages, weekdayInsights } from "@componen
 import { Tooltip } from "@components/ui/tooltip";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { useCursorHover } from "@lib/dataviz";
+import { describeExtremes, labelValues, seriesStats, summarize, useCursorHover, useSummaryFormat } from "@lib/dataviz";
 
 import type { DailyStat, WeekdayCategory } from "@src/schemas/stats";
 
@@ -52,6 +53,7 @@ const StatisticsDayOfWeek = ({
   const { dayOfWeek } = useTranslations("statistics");
   const common = useTranslations("common");
   const rowTip = useCursorHover<number>();
+  const summaryFormat = useSummaryFormat();
 
   // Compare-year marks: `hasCompareData` (the compared year has spending, and the
   // fetch keeps it cached even when the toggle is off) reserves their layout space,
@@ -83,6 +85,17 @@ const StatisticsDayOfWeek = ({
   const scale = dayOfWeekScale({ stats, compareStats, overallAvg: overall.avgAmount, weeklyCeiling });
   const { dayBudget, dangerBudget, budgetFrac, dangerFrac, avgFrac, avgLabelAlign } = scale;
   const hoveredDow = rowTip.hover?.data;
+  // Spoken summary of the plot (PFA-326): the overall daily average and the
+  // dearest and cheapest weekdays; every weekday's average follows in a hidden list.
+  const weekdayValues = labelValues(
+    stats.map((stat) => stat.avgAmount),
+    dayOfWeek.days,
+  );
+  const weekdayStats = seriesStats(weekdayValues);
+  const plotSummary = summarize(dayOfWeek.title, [
+    summaryFormat.text.perDayAverage(summaryFormat.amount(overall.avgAmount)),
+    weekdayStats && describeExtremes(weekdayStats, summaryFormat),
+  ]);
 
   return (
     <GlowCard
@@ -126,7 +139,7 @@ const StatisticsDayOfWeek = ({
           data-testid="weekday-plot"
           className="flex flex-col gap-4 md:gap-2"
           role="img"
-          aria-label={dayOfWeek.title}
+          aria-label={plotSummary}
           onMouseMove={(e) => {
             const row = (e.target as HTMLElement).closest<HTMLElement>("[data-dow]");
             if (row?.dataset.dow) {
@@ -152,6 +165,7 @@ const StatisticsDayOfWeek = ({
             />
           ))}
         </div>
+        <ChartValueList values={weekdayValues} />
 
         <PlotGuides
           budgetFrac={budgetFrac}

@@ -44,6 +44,7 @@ interface DonutProps {
   /** Center overlay (e.g. a big % for a gauge). */
   children?: ReactNode;
   className?: string;
+  /** Text summary read in place of the drawing; without one the graphic is hidden from assistive tech (PFA-326). */
   ariaLabel?: string;
   /** `data-testid` on the graphic, for the demo harness and E2E. */
   testId?: string;
@@ -354,6 +355,8 @@ const Donut = ({
         height={size}
         role="img"
         aria-label={ariaLabel}
+        // Nameless, the graphic is noise: hidden, its wrapper or the figures beside it speak (PFA-326).
+        aria-hidden={ariaLabel ? undefined : true}
         data-testid={testId}
         // overflow visible so the hovered arc's zoom isn't clipped by the viewBox edge
         style={emphasizeOnHover ? { overflow: "visible" } : undefined}

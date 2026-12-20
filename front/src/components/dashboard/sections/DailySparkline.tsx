@@ -16,7 +16,7 @@ import { interpolate } from "@i18n/interpolate";
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { LineChart } from "@lib/dataviz";
+import { LineChart, summarize, useSummaryFormat } from "@lib/dataviz";
 import { ProjectionSourceSchema } from "@src/schemas/dashboard";
 import { format, getDate, getDaysInMonth, isSameMonth, parseISO } from "date-fns";
 
@@ -25,6 +25,7 @@ import type { ProjectionSource } from "@src/schemas/dashboard";
 
 const DailySparkline = () => {
   const { euro } = useFormat();
+  const { text: summaryText, amount: summaryAmount } = useSummaryFormat();
   const dashboardText = useTranslations("dashboard");
   const dateLocale = useDateLocale();
   const from = useDatePickerWrapperStore((state) => state.from);
@@ -100,6 +101,21 @@ const DailySparkline = () => {
           locale: dateLocale,
         })
       : "—";
+  // Screen-reader summary, in place of the curve and its overlay labels (PFA-326):
+  // spent so far, daily average, peak day, today, and the reference tail's total.
+  const projectedTail = projection.slice(1).reduce((sum, p) => sum + p.y, 0);
+  const chartSummary = summarize(
+    t.chartAria,
+    peak > 0
+      ? [
+          summaryText.spent(summaryAmount(real.reduce((sum, p) => sum + p.y, 0))),
+          summaryText.average(summaryAmount(avg)),
+          summaryText.peak(peakLabel, summaryAmount(peak)),
+          showToday && summaryText.today(summaryAmount(todayY)),
+          projectedTail > 0 && summaryText.remainingProjection(summaryAmount(projectedTail)),
+        ]
+      : [summaryText.empty],
+  );
   // remount key → replays the left→right draw on month change / data load
   const curveKey = `${format(monthRef, "yyyy-MM")}-${peak > 0 ? "d" : "e"}`;
 
@@ -122,6 +138,8 @@ const DailySparkline = () => {
       <div
         key={curveKey}
         className="pfa-anim-draw-x relative"
+        role="img"
+        aria-label={chartSummary}
       >
         <LineChart
           id="dash-spark"
@@ -144,7 +162,6 @@ const DailySparkline = () => {
           ]}
           markers={showToday ? [{ x: today, color: "var(--ink-3)" }] : []}
           gridLines={3}
-          ariaLabel={t.chartAria}
         />
         <span
           className="num pointer-events-none absolute right-2 text-3xs text-ink-4"
@@ -170,7 +187,10 @@ const DailySparkline = () => {
         )}
       </div>
 
-      <div className="num mt-1 flex justify-between text-3xs text-ink-4">
+      <div
+        className="num mt-1 flex justify-between text-3xs text-ink-4"
+        aria-hidden
+      >
         {ticks.map((d) => (
           <span key={d}>{String(d).padStart(2, "0")}</span>
         ))}

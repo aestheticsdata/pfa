@@ -1,13 +1,21 @@
 "use client";
 
 import { CardTitle } from "@components/shared/CardSectionHeader";
+import ChartValueList from "@components/shared/ChartValueList";
 import GlowCard from "@components/shared/GlowCard";
 import { LegendItem } from "@components/shared/LegendItem";
-import { filledMonthlyIncome, monthShortLabels, niceCeil } from "@components/statistics/helpers/statisticsData";
+import {
+  filledMonthlyIncome,
+  monthLongLabels,
+  monthShortLabels,
+  niceCeil,
+} from "@components/statistics/helpers/statisticsData";
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
+import { describeSeries, labelValues, seriesStats, summarize } from "@lib/dataviz/summary";
 import useElementWidth from "@lib/dataviz/useElementWidth";
+import useSummaryFormat from "@lib/dataviz/useSummaryFormat";
 
 interface StatisticsMonthlyChartProps {
   year: number;
@@ -72,6 +80,7 @@ const StatisticsMonthlyChart = ({
   const dateLocale = useDateLocale();
   const monthLabels = monthShortLabels(dateLocale);
   const [ref, width] = useElementWidth<HTMLDivElement>();
+  const summaryFormat = useSummaryFormat();
 
   const { monthlyChart } = statistics;
 
@@ -128,6 +137,25 @@ const StatisticsMonthlyChart = ({
     .map((m) => `${m === 0 ? "M" : "L"} ${cx(m)} ${yFor(compareMonthly[m])}`)
     .join(" ");
 
+  // Spoken summary of the chart (PFA-326): the realized months' total, extremes
+  // and trend, the month projection and the compare year's total; each month's
+  // figure follows in a visually hidden list.
+  const realizedMonths = labelValues(total.slice(0, realizedCount), monthLongLabels(dateLocale));
+  const realizedStats = seriesStats(realizedMonths);
+  const { text: summaryText, amount: summaryAmount } = summaryFormat;
+  const chartSummary = summarize(
+    monthlyChart.ariaLabel(year),
+    realizedStats
+      ? [
+          summaryText.total(summaryAmount(realizedStats.total)),
+          realizedMonths.length > 1 && describeSeries(realizedStats, summaryFormat),
+          hasProjection && summaryText.projection(summaryAmount(projectedCM)),
+          showCompare &&
+            summaryText.compareTotal(compareYear, summaryAmount(compareMonthly.reduce((sum, v) => sum + v, 0))),
+        ]
+      : [summaryText.empty],
+  );
+
   const subtitle = compareEnabled
     ? monthlyChart.subtitleCompare(year, compareYear)
     : isCurrentYear
@@ -178,7 +206,7 @@ const StatisticsMonthlyChart = ({
             height={H}
             className="block"
             role="img"
-            aria-label={monthlyChart.ariaLabel(year)}
+            aria-label={chartSummary}
           >
             <defs>
               <pattern
@@ -428,6 +456,7 @@ const StatisticsMonthlyChart = ({
             ))}
           </svg>
         )}
+        {realizedMonths.length > 1 && <ChartValueList values={realizedMonths} />}
       </div>
     </GlowCard>
   );

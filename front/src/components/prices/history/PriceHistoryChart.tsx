@@ -7,7 +7,7 @@ import { Tooltip } from "@components/ui/tooltip";
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { useCursorHover, useElementWidth } from "@lib/dataviz";
+import { summarize, trendOf, useCursorHover, useElementWidth, useSummaryFormat } from "@lib/dataviz";
 import { linePath } from "@lib/dataviz/linePaths";
 import { linearScale } from "@lib/dataviz/scales";
 import { format, parseISO } from "date-fns";
@@ -40,6 +40,7 @@ const PriceHistoryChart = ({ comparison, colors }: PriceHistoryChartProps) => {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const cursor = useCursorHover<HistoryPoint>();
   const unit = t.per[comparison.basis];
+  const { text: summaryText } = useSummaryFormat();
 
   const points = historyPoints(comparison, colors);
   const days = points.map((p) => p.day);
@@ -56,6 +57,25 @@ const PriceHistoryChart = ({ comparison, colors }: PriceHistoryChartProps) => {
   const hidden = comparison.stores.length - stores.length;
   const hovered = cursor.hover?.data ?? null;
   const hoveredMeasure = hovered ? formatMeasure(hovered, t.sizeUnits) : "";
+
+  // Spoken summary (PFA-326): per drawn store, its unit price from the first
+  // purchase to the last and where it is heading.
+  const unitPrice = (value: number) => `${euro(value)} ${unit}`;
+  const chartSummary = summarize(
+    t.history.aria(t.basis[comparison.basis].toLowerCase()),
+    stores.map((store) => {
+      const bought = points.filter((p) => p.storeID === store.storeID).sort((a, b) => a.day - b.day);
+      const first = bought[0];
+      const last = bought[bought.length - 1];
+      if (!first || !last) return summaryText.named(store.name, summaryText.empty);
+      if (bought.length === 1) return summaryText.named(store.name, unitPrice(first.unitPrice));
+      const details = [
+        summaryText.fromTo(unitPrice(first.unitPrice), unitPrice(last.unitPrice)),
+        summaryText.trend[trendOf(first.unitPrice, last.unitPrice)],
+      ].join(", ");
+      return summaryText.named(store.name, details);
+    }),
+  );
 
   const onMove = (event: MouseEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -96,7 +116,7 @@ const PriceHistoryChart = ({ comparison, colors }: PriceHistoryChartProps) => {
             width={width}
             height={HEIGHT}
             role="img"
-            aria-label={t.history.aria(t.basis[comparison.basis].toLowerCase())}
+            aria-label={chartSummary}
             className="block"
             onMouseMove={onMove}
             onMouseLeave={cursor.clear}

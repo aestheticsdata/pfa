@@ -18,7 +18,16 @@ import { Tooltip } from "@components/ui/tooltip";
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { CategoryTooltipContent, CategoryTrend, categoriesToSegments, StackedBar } from "@lib/dataviz";
+import {
+  CategoryTooltipContent,
+  CategoryTrend,
+  categoriesToSegments,
+  describeShares,
+  StackedBar,
+  shareBreakdown,
+  summarize,
+  useSummaryFormat,
+} from "@lib/dataviz";
 import { ProjectionSourceSchema } from "@src/schemas/dashboard";
 import { format } from "date-fns";
 import { useState } from "react";
@@ -27,6 +36,8 @@ import type { BarHover } from "@lib/dataviz";
 import type { CategoryTrendPoint } from "@src/schemas/stats";
 
 const FALLBACK_COLOR = CATEGORY_FALLBACK;
+/** How many categories the bar's spoken summary names before grouping the rest. */
+const SUMMARY_TOP = 3;
 
 /**
  * Monthly category breakdown — stacked bar + list, click a row for details.
@@ -37,6 +48,7 @@ const FALLBACK_COLOR = CATEGORY_FALLBACK;
  */
 const CategoryBreakdown = () => {
   const { euro, pct1 } = useFormat();
+  const summaryFormat = useSummaryFormat();
   const dashboardText = useTranslations("dashboard");
   const common = useTranslations("common");
   const dateLocale = useDateLocale();
@@ -89,6 +101,19 @@ const CategoryBreakdown = () => {
     };
   });
 
+  // Screen-reader summary of the stacked bar: the largest categories and their
+  // shares; every category is listed with its figures right below (PFA-326).
+  const barSummary = summarize(t.barAria, [
+    summaryFormat.text.total(summaryFormat.amount(rows.reduce((sum, row) => sum + row.total, 0))),
+    describeShares(
+      shareBreakdown(
+        rows.map((row) => ({ label: row.name, value: row.total })),
+        SUMMARY_TOP,
+      ),
+      summaryFormat,
+    ),
+  ]);
+
   return (
     <GlowCard
       as="section"
@@ -107,7 +132,7 @@ const CategoryBreakdown = () => {
             segments={categoriesToSegments(list, common.category.uncategorized)}
             height={8}
             radius={4}
-            ariaLabel={t.barAria}
+            ariaLabel={barSummary}
             onSegmentHover={(index, e) => setHover({ target: index, x: e.clientX, y: e.clientY })}
             onSegmentLeave={() => setHover(null)}
           />

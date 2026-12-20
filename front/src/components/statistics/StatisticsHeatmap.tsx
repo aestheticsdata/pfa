@@ -8,7 +8,7 @@ import { Tooltip } from "@components/ui/tooltip";
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { useCursorHover } from "@lib/dataviz";
+import { summarize, useCursorHover, useSummaryFormat } from "@lib/dataviz";
 import { cn } from "@lib/utils";
 import { format, parseISO } from "date-fns";
 
@@ -64,6 +64,7 @@ const TIP_FG: Record<FilledLevel, string> = {
 /** "Heatmap — daily" — daily-spend intensity calendar (COS-45). */
 const StatisticsHeatmap = ({ year, now, days, exceptionals }: StatisticsHeatmapProps) => {
   const { euro0, pct1 } = useFormat();
+  const { text: summaryText, amount: summaryAmount } = useSummaryFormat();
   const statistics = useTranslations("statistics");
   const common = useTranslations("common");
   const dateLocale = useDateLocale();
@@ -116,6 +117,31 @@ const StatisticsHeatmap = ({ year, now, days, exceptionals }: StatisticsHeatmapP
   const peakLabels = exceptionalLabels.slice(0, 3).join(" · ");
   const distShare = (n: number) => pct1(realizedDays > 0 ? (n / realizedDays) * 100 : 0);
 
+  // Spoken summaries (PFA-326): the grid by its realized total, daily average,
+  // busiest day and exceptional days; the distribution bar by its groups.
+  const realizedCells = cells.flat().filter((cell): cell is HeatmapCell => cell !== null);
+  const realizedTotal = realizedCells.reduce((sum, cell) => sum + cell.amount, 0);
+  const exceptionalDays = realizedCells.filter((cell) => cell.exceptionals.length > 0).length;
+  const gridSummary = summarize(
+    `${t.title} ${t.meta(year, realizedDays)}`,
+    realizedTotal > 0
+      ? [
+          summaryText.total(summaryAmount(realizedTotal)),
+          realizedDays > 0 && summaryText.perDayAverage(summaryAmount(realizedTotal / realizedDays)),
+          busiest &&
+            summaryText.peak(
+              format(parseISO(busiest.date), "EEEE d MMMM", { locale: dateLocale }),
+              summaryAmount(busiest.amount),
+            ),
+          exceptionalDays > 0 && summaryText.exceptionalDays(exceptionalDays),
+        ]
+      : [summaryText.empty],
+  );
+  const distributionSummary = summarize(
+    t.distributionTitle,
+    distGroups.filter((g) => g.n > 0).map((g) => t.tooltip.distSegment(g.n, g.label, distShare(g.n))),
+  );
+
   return (
     <GlowCard
       as="div"
@@ -131,6 +157,7 @@ const StatisticsHeatmap = ({ year, now, days, exceptionals }: StatisticsHeatmapP
         <div
           className="num mb-1 grid text-3xs text-ink-4"
           style={{ gridTemplateColumns: gridColumns }}
+          aria-hidden
         >
           {monthColumns(year, dateLocale).map((m) => (
             <span
@@ -149,7 +176,7 @@ const StatisticsHeatmap = ({ year, now, days, exceptionals }: StatisticsHeatmapP
           className="grid gap-0.5"
           style={{ gridTemplateColumns: gridColumns }}
           role="img"
-          aria-label={t.title}
+          aria-label={gridSummary}
           onMouseMove={(e) => {
             const el = (e.target as HTMLElement).closest<HTMLElement>("[data-week]");
             if (!el) {
@@ -230,7 +257,7 @@ const StatisticsHeatmap = ({ year, now, days, exceptionals }: StatisticsHeatmapP
             data-testid="heatmap-distribution"
             className="flex h-4 gap-0.5 overflow-hidden rounded-sm"
             role="img"
-            aria-label={t.distributionTitle}
+            aria-label={distributionSummary}
             onMouseMove={(e) => {
               const el = (e.target as HTMLElement).closest<HTMLElement>("[data-level]");
               if (el) {

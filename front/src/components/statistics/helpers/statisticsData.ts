@@ -30,6 +30,10 @@ export const MONTHS_FR = [
 export const monthShortLabels = (locale: Locale): string[] =>
   Array.from({ length: 12 }, (_, month) => format(new Date(2000, month, 1), "MMM", { locale }));
 
+/** Full month names (January→December) in the given date-fns locale, for spoken chart summaries. */
+export const monthLongLabels = (locale: Locale): string[] =>
+  Array.from({ length: 12 }, (_, month) => format(new Date(2000, month, 1), "LLLL", { locale }));
+
 type StatData = StatisticsResponse["data"];
 type Row = StatData[string][number];
 
