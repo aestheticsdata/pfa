@@ -115,12 +115,7 @@ const DemoAccountDialog = ({ account, onClose }: DemoAccountDialogProps) => {
           />
         ) : (
           <>
-            {isEditing && account.login && (
-              <DemoCredentialsSection
-                account={account}
-                login={account.login}
-              />
-            )}
+            {isEditing && account.login && <DemoCredentialsSection account={account} />}
             <form
               noValidate
               onSubmit={handleSubmit(onSubmit)}

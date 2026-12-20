@@ -2,6 +2,7 @@ import { ROLE } from "@auth/config/roles";
 import { AuthProvider } from "@auth/context/AuthContext";
 import { DEMO_STATUS } from "@components/admin/config/demoAccounts";
 import DemoCredentialsSection from "@components/admin/dialogs/DemoCredentialsSection";
+import DemoAccessLine from "@components/admin/list/DemoAccessLine";
 import DemoAccountActions from "@components/admin/list/DemoAccountActions";
 import DemoStatusBadge from "@components/admin/list/DemoStatusBadge";
 import { LocaleProvider } from "@i18n/LocaleContext";
@@ -40,6 +41,8 @@ const account = (patch: Partial<DemoAccount> = {}): DemoAccount => ({
   deletedAt: null,
   login: "demo-1-abcd@pfa-demo.test",
   hasPassword: true,
+  linkPath: "/demo/tok",
+  password: "old-pass",
   ...patch,
 });
 
@@ -77,52 +80,61 @@ describe("demo credentials", () => {
     vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
   });
 
-  it("the row copies the password and the whole message of a live account", async () => {
-    wrap(
+  it("the desktop access line shows the link, login and password in full, each with a labelled copy", async () => {
+    wrap(<DemoAccessLine account={account()} />);
+    expect((screen.getByLabelText("Link") as HTMLInputElement).value).toMatch(/\/demo\/tok$/);
+    expect(screen.getByDisplayValue("demo-1-abcd@pfa-demo.test")).toBeTruthy();
+    expect(screen.getByDisplayValue("old-pass")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^copy$/i })).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: /full message/i }));
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining("old-pass")));
+    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining("/demo/tok"));
+  });
+
+  it("the phone card copies the password from its icon; the desktop row has no such icon", async () => {
+    const { unmount } = wrap(
       <DemoAccountActions
         account={account()}
         name="Acme"
         onEdit={() => {}}
       />,
     );
+    expect(screen.queryByTitle(/password — Acme/i)).toBeNull();
+    unmount();
+    wrap(
+      <DemoAccountActions
+        account={account()}
+        name="Acme"
+        onEdit={() => {}}
+        withCopyIcons
+      />,
+    );
     fireEvent.click(screen.getByTitle(/password — Acme/i));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("old-pass"));
-    fireEvent.click(screen.getByTitle(/full message — Acme/i));
-    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining("old-pass")));
-    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining("/demo/tok"));
   });
 
   it("offers no credentials once the account is deleted", () => {
     wrap(
       <DemoAccountActions
-        account={account({ status: DEMO_STATUS.deleted, login: null })}
+        account={account({ status: DEMO_STATUS.deleted, login: null, linkPath: null, password: null })}
         name="Acme"
         onEdit={() => {}}
+        withCopyIcons
       />,
     );
     expect(screen.queryByTitle(/password — Acme/i)).toBeNull();
-    expect(screen.queryByTitle(/full message — Acme/i)).toBeNull();
+    expect(screen.queryByTitle(/link — Acme/i)).toBeNull();
   });
 
   it("an older account with no kept password gets a new one, shown to copy", async () => {
-    wrap(
-      <DemoCredentialsSection
-        account={account({ hasPassword: false })}
-        login="demo-1-abcd@pfa-demo.test"
-      />,
-    );
+    wrap(<DemoCredentialsSection account={account({ hasPassword: false, password: null })} />);
     expect(screen.getByDisplayValue("demo-1-abcd@pfa-demo.test")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /new password/i }));
     expect(await screen.findByDisplayValue("new-pass")).toBeTruthy();
   });
 
   it("the credentials section has no axe violations", async () => {
-    wrap(
-      <DemoCredentialsSection
-        account={account()}
-        login="demo-1-abcd@pfa-demo.test"
-      />,
-    );
+    wrap(<DemoCredentialsSection account={account()} />);
     await expectNoAxeViolations();
   });
 

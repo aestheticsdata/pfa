@@ -59,6 +59,17 @@ export interface DemoAccountListing extends DemoAccountView {
   login: string | null;
   /** Whether its password can be copied again, or has to be issued anew first (PFA-343). */
   hasPassword: boolean;
+  /** The link's path while the account can be used (PFA-344), shown in full in the admin's row. */
+  linkPath: string | null;
+  /** The password while the account can be used and it was kept (PFA-344); null otherwise. */
+  password: string | null;
+}
+
+/** What the admin's row shows of a live demo account (PFA-344): its link, login and password. */
+export interface DemoAccess {
+  login: string;
+  linkPath: string | null;
+  password: string | null;
 }
 
 /** A demo account's login and password, for the admin to copy again (PFA-343). */

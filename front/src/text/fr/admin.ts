@@ -137,6 +137,8 @@ const admin = {
   },
   credentials: {
     title: "Identifiants",
+    link: "Lien",
+    passwordMissing: "Non conservé",
     noPassword:
       "Compte créé avant que le mot de passe soit conservé : en générer un nouveau pour pouvoir le partager. Le lien continue de fonctionner.",
     renewed: "Nouveau mot de passe généré : l'ancien ne fonctionne plus.",

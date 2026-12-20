@@ -40,6 +40,7 @@ const DemoAccountCard = ({ account, name, onEdit, now }: DemoAccountCardProps) =
         account={account}
         name={name}
         onEdit={onEdit}
+        withCopyIcons
       />
     </GlowCard>
   );

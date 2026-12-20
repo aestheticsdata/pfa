@@ -21,6 +21,12 @@ export const DEMO_LIFETIME_HOURS = {
 /** How many demo accounts may exist at once (not yet used or in use): a creation beyond is refused. */
 export const MAX_LIVE_DEMO_ACCOUNTS = 10;
 
+/**
+ * Where a demo link points: the front's `/demo/<token>` page. A path, not a URL: the admin's
+ * browser puts its own origin in front, so the link is always on the domain PFA is served from.
+ */
+export const demoLinkPath = (token: string): string => `/demo/${encodeURIComponent(token)}`;
+
 /** Demo logins live on a reserved domain: `.test` (RFC 2606) can hold no real mailbox. */
 export const DEMO_EMAIL_DOMAIN = "pfa-demo.test";
 

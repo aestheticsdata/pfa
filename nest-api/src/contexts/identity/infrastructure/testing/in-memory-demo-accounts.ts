@@ -90,7 +90,7 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
     const index = this.rows.findIndex((row) => row.id === id);
     const state = this.rows[index]?.snapshot();
     const user = state?.userId ? await this.accounts.byId(state.userId) : null;
-    if (!state || !user || !user.snapshot().isDemo || user.snapshot().role !== ROLE.user) {
+    if (!state || !user?.snapshot().isDemo || user.snapshot().role !== ROLE.user) {
       throw new NotADemoAccount(id);
     }
     const userId = user.snapshot().id;

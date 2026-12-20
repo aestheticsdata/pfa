@@ -435,9 +435,14 @@ describe("DemoAccountsService", () => {
 
     it("gives the same login and password again, and the list shows the login", async () => {
       const { service } = setup();
-      const { account, login, password } = await service.generate({});
+      const { account, login, password, token } = await service.generate({});
       expect(await service.credentials(account.id)).toEqual({ login, password });
-      expect((await service.list())[0]).toMatchObject({ login, hasPassword: true });
+      expect((await service.list())[0]).toMatchObject({
+        login,
+        hasPassword: true,
+        password,
+        linkPath: `/demo/${token}`,
+      });
     });
 
     it("an older account with no sealed password gets a new one, that signs in; the old one stops", async () => {
@@ -466,7 +471,11 @@ describe("DemoAccountsService", () => {
         await expect(service.credentials(id)).rejects.toBeInstanceOf(UnknownDemoAccount);
         await expect(service.newPassword(id)).rejects.toBeInstanceOf(UnknownDemoAccount);
       }
-      expect((await service.list()).map((row) => row.login)).toEqual([null, null]);
+      const rows = await service.list();
+      expect(rows.map(({ login, linkPath, password }) => [login, linkPath, password])).toEqual([
+        [null, null, null],
+        [null, null, null],
+      ]);
     });
 
     it("never touches the admin or a normal account", async () => {
@@ -476,6 +485,7 @@ describe("DemoAccountsService", () => {
       const { account } = await service.generate({});
       for (const userId of ["admin-1", "member-1"]) {
         pointAt(demos, account.id, userId);
+        expect((await service.list())[0]).toMatchObject({ login: null, linkPath: null, password: null });
         await expect(service.credentials(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
         await expect(service.newPassword(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
         await expect(demos.setPassword(account.id, { passwordHash: "h", passwordCipher: "c" })).rejects.toBeInstanceOf(

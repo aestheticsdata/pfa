@@ -1,5 +1,6 @@
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
 import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
+import { demoLinkPath } from "@contexts/identity/domain/demo-account";
 import type {
   DemoAccountListing,
   DemoAccountView,
@@ -12,12 +13,6 @@ import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
-
-/**
- * Where a demo link points: the front's `/demo/<token>` page. A path, not a URL: the admin's
- * browser puts its own origin in front, so the link is always on the domain PFA is served from.
- */
-const demoPath = (token: string): string => `/demo/${encodeURIComponent(token)}`;
 
 /**
  * The admin's recruiter demo accounts (PFA-337): generate one, list them, edit the recipient info
@@ -49,7 +44,7 @@ export class AdminDemoAccountsController {
       { "event.category": "iam", "event.action": "demo-account-created", "user.name": login },
       "demo account created",
     );
-    return { account, path: demoPath(token), login, password };
+    return { account, path: demoLinkPath(token), login, password };
   }
 
   @Patch(":id")
@@ -74,7 +69,7 @@ export class AdminDemoAccountsController {
 
   @Get(":id/link")
   async link(@Param("id") id: string): Promise<{ path: string }> {
-    return { path: demoPath(await this.demos.linkToken(id)) };
+    return { path: demoLinkPath(await this.demos.linkToken(id)) };
   }
 
   /** The login and password again (PFA-343); never logged. */
