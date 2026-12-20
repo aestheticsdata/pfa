@@ -53,6 +53,43 @@ The first sign-in, by link or password, sets `firstUsedAt`, which starts the lif
 nothing. An unused link never expires. The link keeps working on repeat visits until the account is
 past its lifetime or deleted; after that both the link (401) and the password (403) are refused.
 
+## Quotas (PFA-338)
+
+What a demo account may do over its whole lifetime, in `src/platform/config/demo-quotas.ts`:
+
+| Quota | Limit | Counted on |
+|---|---|---|
+| Creations | 4 per kind of item | `POST /spendings`, `/spendings/groups` (and `merge`), `/recurrings` (and `copy`), `/exceptionals`; a new category typed in a modal |
+| Edits | 1 per item, sample or created | `PUT` of a spending, group, recurring, exceptional, category, receipt lines; `PATCH`/merge of a store or product type |
+| Settings | 4 per setting | the weekly ceiling and the month's initial amount (`POST /dashboard`, `PUT /dashboard/:id`, each field on its own) |
+| Images | 3, 10 MB each | `POST /spendings/upload`, `POST /spendings/receipts` |
+
+Deleting is free and never gives a slot back. The admin's account and normal accounts have no quota.
+
+**One place.** A route declares what it counts with `@DemoQuota(...)`; the global
+`DemoQuotaInterceptor` claims it before the route runs. It is global so it runs before a route's
+own interceptors: a refused upload is answered before multer stores the file. Categories are only
+born inside a spending's or a recurring's save, so `CategoriesService.findOrCreate` claims their
+quota through the `CategoryCreationQuota` port.
+
+**Atomic.** `DemoQuotaUsage` holds one row per usage. A claim runs in one transaction that first
+locks the account's `Users` row (`SELECT isDemo … FOR UPDATE`, which also tells a normal account
+apart), counts, then writes all the request's rows or none: parallel requests at the limit wait for
+each other and never exceed it. An edit's row carries the item ID under a unique key. If the route
+then fails (validation, not found, a category quota), the interceptor deletes the rows it claimed,
+so a failed request costs nothing. A claim is a unit of work (PFA-341): the category claim joins
+the use case's transaction, which already holds that `Users` lock, so it never waits on its own
+request, and a rolled-back use case takes it back. `test/demo-quota-ledger.e2e-spec.ts` checks all
+of this on MariaDB in CI (`ci-db`).
+
+**Refused** is a 429 `{ code: "DEMO_QUOTA_REACHED", action, item, used, max }` (not 403: the front
+reads a 403 on a write as a stale CSRF token and retries); an image over 10 MB is a 400
+`{ code: "DEMO_IMAGE_TOO_LARGE", maxBytes }`. The session records `isDemo` at sign-in, so the
+interceptor skips the database for every other account.
+
+`GET /api/demo/me` carries the quota card (`quotas`), and every line of `GET /api/admin/demo-accounts`
+the same figures (null once the account is deleted). Sample data never writes to `DemoQuotaUsage`.
+
 ## Other routes
 
 - `GET /api/admin/demo-accounts`: demo accounts only, newest first, with `status`
@@ -60,7 +97,8 @@ past its lifetime or deleted; after that both the link (401) and the password (4
 - `PATCH /api/admin/demo-accounts/:id`: any recipient field (null clears it) and the lifetime, which
   moves the deletion date.
 - `GET /api/admin/demo-accounts/:id/link`: the same link again, while the account can be used.
-- `GET /api/demo/me`: the demo account's own `lifetimeHours`, `firstUsedAt`, `deletesAt` (the banner).
+- `GET /api/demo/me`: the demo account's own `lifetimeHours`, `firstUsedAt`, `deletesAt` (the banner),
+  and its `quotas` (the dashboard's card).
 
 A demo account has the `user` role, so `AdminGuard` answers 403 on every `/admin/*` route; it has no
 route to change its email or password, and the front hides "change password".

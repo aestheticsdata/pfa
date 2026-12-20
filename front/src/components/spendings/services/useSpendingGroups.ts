@@ -1,4 +1,6 @@
 import { useAuth } from "@auth/context/AuthContext";
+import { isDemoQuotaRefusal } from "@components/demo/helpers/demoQuotaMessage";
+import useDemoQuotaToast from "@components/demo/hooks/useDemoQuotaToast";
 import { buildSharedReceiptFormData } from "@components/spendings/services/invoiceUploadFormData";
 import useSpendings from "@components/spendings/services/useSpendings";
 import useRequestHelper from "@helpers/useRequestHelper";
@@ -32,6 +34,7 @@ const toLineBody = ({ ID, detail, amount, category }: SpendingGroupLinePayload) 
  * (PFA-189). Every mutation refreshes the same queries as a plain spending's.
  */
 const useSpendingGroups = () => {
+  const showDemoQuota = useDemoQuotaToast();
   const texts = useTranslations("spendings");
   const { toasts } = texts;
   const { privateRequest } = useRequestHelper();
@@ -46,8 +49,8 @@ const useSpendingGroups = () => {
   const attachAfterCreation = async (input: ShareReceiptInput) => {
     try {
       await shareReceiptRequest(input);
-    } catch {
-      toast.error(toasts.receiptUploadFailed);
+    } catch (error) {
+      if (!showDemoQuota(error)) toast.error(toasts.receiptUploadFailed);
     }
   };
 
@@ -102,7 +105,7 @@ const useSpendingGroups = () => {
     onSuccess: () => refreshAfterMutation(toasts.receiptShared),
     onError: (error) => {
       // A rolled-back transaction has its own app-wide toast (PFA-341).
-      if (!isTransactionAborted(error)) toast.error(toasts.receiptUploadFailed);
+      if (!isTransactionAborted(error) && !isDemoQuotaRefusal(error)) toast.error(toasts.receiptUploadFailed);
     },
   });
 

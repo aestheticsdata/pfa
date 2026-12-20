@@ -4,6 +4,7 @@ import { DEMO_STATUS } from "@components/admin/config/demoAccounts";
 import { demoDisplayName } from "@components/admin/helpers/demoAccountDisplay";
 import DemoAccountActions from "@components/admin/list/DemoAccountActions";
 import DemoDeletionCell from "@components/admin/list/DemoDeletionCell";
+import DemoQuotaChips from "@components/admin/list/DemoQuotaChips";
 import DemoRecipientCell from "@components/admin/list/DemoRecipientCell";
 import DemoStatusCell from "@components/admin/list/DemoStatusCell";
 import { overlineClass } from "@components/shared/Overline";
@@ -30,13 +31,14 @@ const DemoAccountsTable = ({ accounts, now, onEdit }: DemoAccountsTableProps) =>
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-220 border-collapse">
+      <table className="w-full min-w-270 border-collapse">
         <thead>
           <tr className="border-b border-line-soft">
             <th className={HEAD}>{columns.label}</th>
             <th className={HEAD}>{columns.created}</th>
             <th className={HEAD}>{columns.status}</th>
             <th className={HEAD}>{columns.deletion}</th>
+            <th className={HEAD}>{columns.quotas}</th>
             <th className={cn(HEAD, "text-right")}>{columns.actions}</th>
           </tr>
         </thead>
@@ -66,6 +68,9 @@ const DemoAccountsTable = ({ accounts, now, onEdit }: DemoAccountsTableProps) =>
                     account={account}
                     now={now}
                   />
+                </td>
+                <td className="px-3 py-4 align-middle">
+                  <DemoQuotaChips quotas={account.quotas} />
                 </td>
                 <td className="px-3 py-4 align-middle">
                   <DemoAccountActions

@@ -1,3 +1,5 @@
+import { QUOTA_ACTION, QUOTA_ITEM } from "@contexts/identity/domain/demo-quota";
+import { DemoQuota } from "@contexts/identity/interface/decorators/demo-quota.decorator";
 import { GetUserId } from "@contexts/identity/interface/decorators/get-user.decorator";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
@@ -32,6 +34,7 @@ export class SpendingsController {
   }
 
   @Post()
+  @DemoQuota({ action: QUOTA_ACTION.create, item: QUOTA_ITEM.spending })
   async createSpending(@Body() dto: CreateSpendingDto, @GetUserId() userID: string, @GetUserKind() userKind: UserKind) {
     const created = await this.recordSpending.execute({ ...dto, ownerId: userID });
     this.metrics.countSpendingsCreated(userKind);
@@ -54,6 +57,7 @@ export class SpendingsController {
   }
 
   @Put(":id")
+  @DemoQuota({ action: QUOTA_ACTION.edit, item: QUOTA_ITEM.spending, itemParam: "id" })
   async updateSpending(@Param("id") id: string, @Body() dto: UpdateSpendingDto, @GetUserId() userID: string) {
     return this.reviseSpending.execute({ ...dto, spendingId: id, ownerId: userID });
   }

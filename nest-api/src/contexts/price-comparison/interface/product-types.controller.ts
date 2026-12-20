@@ -1,3 +1,5 @@
+import { QUOTA_ACTION, QUOTA_ITEM } from "@contexts/identity/domain/demo-quota";
+import { DemoQuota } from "@contexts/identity/interface/decorators/demo-quota.decorator";
 import { GetUserId } from "@contexts/identity/interface/decorators/get-user.decorator";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
@@ -24,11 +26,13 @@ export class ProductTypesController {
   }
 
   @Patch(":typeID")
+  @DemoQuota({ action: QUOTA_ACTION.edit, item: QUOTA_ITEM.productType, itemParam: "typeID" })
   async rename(@Param("typeID") typeID: string, @Body() { name }: ProductTypeNameDto, @GetUserId() userID: string) {
     return this.productTypes.rename({ id: typeID, ownerId: userID }, name);
   }
 
   @Post(":typeID/merge")
+  @DemoQuota({ action: QUOTA_ACTION.edit, item: QUOTA_ITEM.productType, itemParam: "typeID" })
   async merge(@Param("typeID") typeID: string, @Body() { targetID }: MergeDto, @GetUserId() userID: string) {
     return this.productTypes.merge(typeID, targetID, userID);
   }

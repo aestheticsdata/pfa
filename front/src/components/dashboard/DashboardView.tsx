@@ -6,6 +6,7 @@ import FixedExpenses from "@components/dashboard/sections/FixedExpenses";
 import ForecastStrip from "@components/dashboard/sections/ForecastStrip";
 import InsightsRibbon from "@components/dashboard/sections/InsightsRibbon";
 import WeeklyCeiling from "@components/dashboard/sections/WeeklyCeiling";
+import DemoQuotaCard from "@components/demo/quota/DemoQuotaCard";
 
 import type { MonthRange } from "@lib/interfaces/dateRangeTypes";
 
@@ -14,6 +15,7 @@ import type { MonthRange } from "@lib/interfaces/dateRangeTypes";
 // rows; the daily sparkline is nested inside the BudgetHero card.
 const DashboardView = ({ month }: { month: MonthRange }) => (
   <div className="flex flex-col gap-4">
+    <DemoQuotaCard />
     <InsightsRibbon />
     <ForecastStrip />
 

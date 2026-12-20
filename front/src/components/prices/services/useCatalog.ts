@@ -1,3 +1,4 @@
+import { isDemoQuotaRefusal } from "@components/demo/helpers/demoQuotaMessage";
 import { CATALOG_ENDPOINT, CATALOG_KIND, CATALOG_QUERY_KEY } from "@components/prices/config/constants";
 import catalogConflict from "@components/prices/helpers/catalogConflict";
 import { catalogQuery } from "@components/prices/services/queries";
@@ -35,7 +36,7 @@ const useCatalog = (kind: CatalogKind) => {
   // A collision is the row's to show, as a merge offer; anything else is a toast.
   const report = (error: unknown) => {
     // A rolled-back transaction has its own app-wide toast (PFA-341).
-    if (!catalogConflict(error) && !isTransactionAborted(error)) toast.error(t.failed);
+    if (!catalogConflict(error) && !isTransactionAborted(error) && !isDemoQuotaRefusal(error)) toast.error(t.failed);
   };
 
   const rename = useMutation({

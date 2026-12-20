@@ -11,6 +11,7 @@ import type {
 import { CategoryRepository } from "@contexts/budget-planning/domain/ports/category.repository";
 import { RecurringRepository } from "@contexts/budget-planning/domain/ports/recurring.repository";
 import { RECURRING_ITEM_TYPE } from "@contexts/budget-planning/domain/recurring-charges";
+import { NoCategoryQuota } from "@contexts/budget-planning/infrastructure/testing/no-category-quota";
 import { InlineUnitOfWork } from "@shared-kernel/testing/inline-unit-of-work";
 
 /** Categories: "c-own" is the user's, "c-global" everyone's; a typed one is created once. */
@@ -71,7 +72,7 @@ describe("RecurringsService", () => {
     return {
       service: new RecurringsService(
         recurrings,
-        new CategoriesService(categories, new InlineUnitOfWork()),
+        new CategoriesService(categories, new InlineUnitOfWork(), new NoCategoryQuota()),
         new InlineUnitOfWork(),
       ),
       categories,

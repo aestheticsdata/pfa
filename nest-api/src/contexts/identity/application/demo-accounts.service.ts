@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Account } from "@contexts/identity/domain/account";
 import { DEMO_EMAIL_DOMAIN, DemoAccount, MAX_LIVE_DEMO_ACCOUNTS } from "@contexts/identity/domain/demo-account";
+import { quotaView } from "@contexts/identity/domain/demo-quota";
 import {
   DemoAccountExpired,
   DemoLimitReached,
@@ -8,14 +9,16 @@ import {
   UnknownDemoAccount,
 } from "@contexts/identity/domain/identity-errors";
 import type {
+  DemoAccountListing,
   DemoAccountPatch,
   DemoAccountView,
-  DemoSelfView,
+  DemoSelfStatus,
   GeneratedDemoAccount,
 } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type { SignInResponse } from "@contexts/identity/domain/interfaces/identityTypes";
 import { AccountRepository } from "@contexts/identity/domain/ports/account.repository";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
+import { DemoQuotaLedger } from "@contexts/identity/domain/ports/demo-quota-ledger";
 import { DemoSecrets } from "@contexts/identity/domain/ports/demo-secrets";
 import { PasswordHasher } from "@contexts/identity/domain/ports/password-hasher";
 import { Injectable } from "@nestjs/common";
@@ -40,6 +43,7 @@ export class DemoAccountsService {
     private readonly demos: DemoAccountRepository,
     private readonly secrets: DemoSecrets,
     private readonly passwords: PasswordHasher,
+    private readonly quotas: DemoQuotaLedger,
   ) {}
 
   /** The only answer that ever carries the plain password and token: neither is kept in clear. */
@@ -75,10 +79,16 @@ export class DemoAccountsService {
   }
 
   /** Newest first. */
-  async list(): Promise<DemoAccountView[]> {
+  /** Each with what it used of its quotas (PFA-338); null once the account is deleted. */
+  async list(): Promise<DemoAccountListing[]> {
     const now = new Date();
-    return (await this.demos.all())
-      .map((demo) => demo.view(now))
+    const demos = await this.demos.all();
+    const counts = await this.quotas.counts(demos.flatMap((demo) => (demo.userId ? [demo.userId] : [])));
+    return demos
+      .map((demo) => ({
+        ...demo.view(now),
+        quotas: demo.userId ? quotaView(counts.get(demo.userId) ?? []) : null,
+      }))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
@@ -122,10 +132,11 @@ export class DemoAccountsService {
   }
 
   /** What the demo account knows of itself: its lifetime, never who it was made for. */
-  async self(userId: string): Promise<DemoSelfView> {
+  async self(userId: string): Promise<DemoSelfStatus> {
     const demo = await this.demos.byUserId(userId);
     if (!demo) throw new UnknownDemoAccount();
-    return demo.selfView();
+    const counts = await this.quotas.counts([userId]);
+    return { ...demo.selfView(), quotas: quotaView(counts.get(userId) ?? []) };
   }
 
   /**

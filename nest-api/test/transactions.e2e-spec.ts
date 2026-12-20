@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { CategoriesService } from "@contexts/budget-planning/application/categories.service";
 import { PrismaCategoryRepository } from "@contexts/budget-planning/infrastructure/prisma-category.repository";
+import { NoCategoryQuota } from "@contexts/budget-planning/infrastructure/testing/no-category-quota";
 import { PrismaService } from "@db/prisma.service";
 import { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
 import { Prisma } from "@generated/prisma/client";
@@ -184,7 +185,7 @@ describeWithDatabase("transactions against a real database (PFA-341)", () => {
   });
 
   it("creates a category typed in two tabs at once only once", async () => {
-    const categories = new CategoriesService(new PrismaCategoryRepository(uow), uow);
+    const categories = new CategoriesService(new PrismaCategoryRepository(uow), uow, new NoCategoryQuota());
     const typed = { name: "tx-twice", color: "#000" };
 
     const [first, second] = await Promise.all([

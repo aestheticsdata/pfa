@@ -1,3 +1,5 @@
+import { QUOTA_ACTION, QUOTA_ITEM } from "@contexts/identity/domain/demo-quota";
+import { DemoQuota } from "@contexts/identity/interface/decorators/demo-quota.decorator";
 import { GetUserId } from "@contexts/identity/interface/decorators/get-user.decorator";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
@@ -37,6 +39,7 @@ export class InvoiceImagesController {
   }
 
   @Post("upload")
+  @DemoQuota({ action: QUOTA_ACTION.image, item: QUOTA_ITEM.receipt })
   @UseInterceptors(FileInterceptor("invoiceImageUpload", invoiceUploadOptions))
   async uploadInvoiceImage(
     @UploadedFile() file: Express.Multer.File,

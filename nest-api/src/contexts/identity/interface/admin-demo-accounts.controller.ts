@@ -1,5 +1,5 @@
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
-import type { DemoAccountView } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { DemoAccountListing, DemoAccountView } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import { DemoAccountFieldsDto } from "@contexts/identity/interface/dto/demo-account-fields.dto";
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
@@ -26,7 +26,7 @@ export class AdminDemoAccountsController {
   ) {}
 
   @Get()
-  list(): Promise<DemoAccountView[]> {
+  list(): Promise<DemoAccountListing[]> {
     return this.demos.list();
   }
 

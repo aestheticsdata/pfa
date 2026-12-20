@@ -10,6 +10,8 @@ export const DOMAIN_ERROR_KIND = {
   conflict: "conflict",
   forbidden: "forbidden",
   unauthorized: "unauthorized",
+  /** A usage limit is used up (PFA-338): nothing wrong with the request, just no more of it. */
+  limitReached: "limitReached",
 } as const;
 
 /**
@@ -48,4 +50,9 @@ export class ForbiddenError extends DomainError {
 /** Who is asking is not established: unknown account, wrong password. */
 export class UnauthorizedError extends DomainError {
   readonly kind = DOMAIN_ERROR_KIND.unauthorized;
+}
+
+/** A usage limit is used up: the same request is refused until the limit itself changes. */
+export class LimitReachedError extends DomainError {
+  readonly kind = DOMAIN_ERROR_KIND.limitReached;
 }
