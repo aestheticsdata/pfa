@@ -27,6 +27,7 @@ const normalize = (p: string) => p.replace(/\/+$/, "") || "/";
 export default function AuthHeader() {
   const pathname = usePathname();
   const { header } = useTranslations("login");
+  const { authNav } = useTranslations("layout");
 
   return (
     <header className="relative z-[2] flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:gap-x-6.5 sm:px-8 sm:py-4.5">
@@ -35,7 +36,10 @@ export default function AuthHeader() {
         <Wordmark />
       </div>
 
-      <nav className="flex flex-wrap gap-1">
+      <nav
+        aria-label={authNav}
+        className="flex flex-wrap gap-1"
+      >
         {TABS.map(({ path, label, icon: Icon }) => {
           const active = normalize(pathname) === normalize(path);
           return (

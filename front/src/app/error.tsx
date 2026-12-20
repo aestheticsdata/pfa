@@ -6,8 +6,8 @@ import type { ErrorPanelProps } from "@components/shared/interfaces/errorPanelTy
 
 export default function ErrorPage(info: ErrorPanelProps) {
   return (
-    <div className="min-h-screen w-full bg-surface-base px-4 py-16">
+    <main className="min-h-screen w-full bg-surface-base px-4 py-16">
       <ErrorPanel {...info} />
-    </div>
+    </main>
   );
 }
