@@ -22,8 +22,17 @@ In one transaction (`PrismaDemoAccountRepository.provision`):
   today, on categories of its own, with a 5,000 € budget and the recurring charges every month. No
   receipts, no groups. `DemoAccounts.seededThrough` records the last day written.
 
-The answer carries the plain password and the link path (`/demo/<token>`) **once**; neither is
-logged. The front puts its own origin in front of the path.
+The answer carries the plain password and the link path (`/demo/<token>`); neither is logged. The
+front puts its own origin in front of the path.
+
+Both can be copied again while the account can be used (PFA-343): the token is sealed in
+`tokenCipher`, the password in `passwordCipher` (AES-256-GCM, a key derived from `SESSION_SECRET`).
+`GET /admin/demo-accounts/:id/link` and `GET /admin/demo-accounts/:id/credentials` reveal them, and
+the list carries each live account's `login` and `hasPassword`. An account made before PFA-343 has
+no `passwordCipher`: `POST /admin/demo-accounts/:id/password` issues a new password (the link is
+untouched, the old password stops working). All three check the account is a live demo account,
+never the admin or a normal account; a deletion clears both ciphers. Keeping the password sealed
+exposes nothing more than the link already does: either one opens the account.
 
 At most 10 live demo accounts (not yet used, or within their lifetime): an eleventh is refused with
 409 `{ code: "DEMO_LIMIT_REACHED", max: 10 }`.

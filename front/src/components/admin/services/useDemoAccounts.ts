@@ -3,13 +3,18 @@ import { demoAccountsQuery } from "@components/admin/services/demoAccountQueries
 import useRequestHelper from "@helpers/useRequestHelper";
 import { invalidateFamilies } from "@lib/query/invalidate";
 import { QUERY_KEYS } from "@lib/query/keys";
-import { DemoAccountSchema, DemoLinkSchema, GeneratedDemoAccountSchema } from "@src/schemas/demoAccounts";
+import {
+  DemoAccountSchema,
+  DemoCredentialsSchema,
+  DemoLinkSchema,
+  GeneratedDemoAccountSchema,
+} from "@src/schemas/demoAccounts";
 import { parseResponse } from "@src/schemas/parseResponse";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { DemoAccountFields } from "@components/admin/interfaces/demoAccountTypes";
 import type { ApiError } from "@helpers/http";
-import type { DemoAccount, GeneratedDemoAccount } from "@src/schemas/demoAccounts";
+import type { DemoAccount, DemoCredentials, GeneratedDemoAccount } from "@src/schemas/demoAccounts";
 
 /** What an edit sends: the account and its new fields. */
 interface DemoAccountEdit {
@@ -61,7 +66,23 @@ const useDemoAccounts = () => {
     return demoLinkUrl(parseResponse(DemoLinkSchema, response.data, "/admin/demo-accounts/:id/link").path);
   };
 
-  return { list, generate, update, remove, fetchLink };
+  /** The login and password again (PFA-343): fetched on demand, never kept in the query cache. */
+  const fetchCredentials = async (id: string): Promise<DemoCredentials> => {
+    const response = await privateRequest(`/admin/demo-accounts/${id}/credentials`);
+    return parseResponse(DemoCredentialsSchema, response.data, "/admin/demo-accounts/:id/credentials");
+  };
+
+  /** A new password (PFA-343), for an account made before passwords could be copied again. */
+  const renewPassword = useMutation<DemoCredentials, ApiError, string>({
+    mutationFn: async (id) => {
+      const response = await privateRequest(`/admin/demo-accounts/${id}/password`, { method: "POST" });
+      return parseResponse(DemoCredentialsSchema, response.data, "/admin/demo-accounts/:id/password");
+    },
+    onSuccess: invalidate,
+    onError: () => {},
+  });
+
+  return { list, generate, update, remove, fetchLink, fetchCredentials, renewPassword };
 };
 
 export default useDemoAccounts;

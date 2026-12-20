@@ -25,6 +25,8 @@ export interface DemoAccountState extends DemoRecipient {
   userId: string | null;
   tokenHash: string;
   tokenCipher: string;
+  /** The password, sealed (PFA-343); null for an older account until a new one is issued. */
+  passwordCipher: string | null;
   lifetimeHours: number;
   createdAt: Date;
   firstUsedAt: Date | null;
@@ -53,6 +55,22 @@ export interface DemoAccountView extends DemoRecipient {
 /** A line of the admin's list: the account and what it used of its quotas (PFA-338), null once deleted. */
 export interface DemoAccountListing extends DemoAccountView {
   quotas: DemoQuotaView | null;
+  /** The account's login while it can still be used (PFA-343); null once expired or deleted. */
+  login: string | null;
+  /** Whether its password can be copied again, or has to be issued anew first (PFA-343). */
+  hasPassword: boolean;
+}
+
+/** A demo account's login and password, for the admin to copy again (PFA-343). */
+export interface DemoCredentials {
+  login: string;
+  password: string;
+}
+
+/** A new password for a demo account, and what is kept of it. */
+export interface DemoPasswordSecret {
+  passwordHash: string;
+  passwordCipher: string;
 }
 
 /** A link's token, as the visitor holds it, and what is kept of it. */

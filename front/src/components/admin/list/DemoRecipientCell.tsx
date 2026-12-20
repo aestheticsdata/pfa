@@ -8,7 +8,10 @@ interface DemoRecipientCellProps {
   name: string;
 }
 
-/** The row's name, and under it the recipient (when the name is the label) and the LinkedIn link. */
+/**
+ * The row's name, and under it the recipient (when the name is the label), the LinkedIn link, and
+ * the account's login while it can be used (PFA-343).
+ */
 const DemoRecipientCell = ({ account, name }: DemoRecipientCellProps) => {
   const text = useTranslations("admin");
   const recipient = account.label ? account.recipientName : null;
@@ -32,6 +35,7 @@ const DemoRecipientCell = ({ account, name }: DemoRecipientCellProps) => {
           )}
         </span>
       )}
+      {account.login && <span className="num truncate text-2xs text-ink-4">{account.login}</span>}
     </div>
   );
 };

@@ -19,6 +19,7 @@ import type {
   DemoAccountPatch,
   DemoAccountView,
   DemoCleanupReport,
+  DemoCredentials,
   DemoSelfStatus,
   DemoSignInAt,
   GeneratedDemoAccount,
@@ -60,7 +61,7 @@ export class DemoAccountsService {
     private readonly activity: DemoActivityService,
   ) {}
 
-  /** The only answer that ever carries the plain password and token: neither is kept in clear. */
+  /** The password and the token in clear: neither is kept so; both are sealed for the admin to copy again. */
   async generate(request: DemoAccountPatch): Promise<GeneratedDemoAccount> {
     const now = new Date();
     const all = await this.demos.all();
@@ -83,6 +84,7 @@ export class DemoAccountsService {
       userId: account.profile().id,
       tokenHash: link.tokenHash,
       tokenCipher: link.tokenCipher,
+      passwordCipher: this.secrets.sealPassword(password),
       createdAt: now,
       firstUsedAt: null,
       deletedAt: null,
@@ -98,10 +100,13 @@ export class DemoAccountsService {
     const now = new Date();
     const demos = await this.demos.all();
     const counts = await this.quotas.counts(demos.flatMap((demo) => (demo.userId ? [demo.userId] : [])));
+    const logins = await this.logins(demos.filter((demo) => demo.isUsable(now)));
     return demos
       .map((demo) => ({
         ...demo.view(now),
         quotas: demo.userId ? quotaView(counts.get(demo.userId) ?? []) : null,
+        login: logins.get(demo.id) ?? null,
+        hasPassword: demo.snapshot().passwordCipher !== null,
       }))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
@@ -163,6 +168,34 @@ export class DemoAccountsService {
     return token;
   }
 
+  /**
+   * The login and password again, for the admin to copy (PFA-343): only while the account can
+   * still be used, and only when the password was sealed (an older account gets a new one first).
+   */
+  async credentials(id: string): Promise<DemoCredentials> {
+    const demo = await this.usableDemo(id);
+    const cipher = demo.snapshot().passwordCipher;
+    const password = cipher ? this.secrets.revealPassword(cipher) : null;
+    if (!password) throw new UnknownDemoAccount();
+    return { login: await this.loginOf(demo), password };
+  }
+
+  /**
+   * A new password for a demo account (PFA-343): for one made before passwords were sealed, or to
+   * cut off whoever has the old one. The link is untouched. Demo accounts only, checked again in
+   * the write's own transaction.
+   */
+  async newPassword(id: string): Promise<DemoCredentials> {
+    const demo = await this.usableDemo(id);
+    const login = await this.loginOf(demo);
+    const password = this.secrets.newPassword();
+    await this.demos.setPassword(demo.id, {
+      passwordHash: await this.passwords.hash(password),
+      passwordCipher: this.secrets.sealPassword(password),
+    });
+    return { login, password };
+  }
+
   /** A visit of the link: that account, and only that one, while it can still be used. */
   async signInWithLink(token: string): Promise<SignInResponse> {
     const now = new Date();
@@ -222,6 +255,32 @@ export class DemoAccountsService {
     if (first) await this.demos.markFirstUse(demo.id, now);
     // After the top-up: its rows are sample data, never part of the visitor's activity.
     await this.activity.signedIn(demo, method, first);
+  }
+
+  /** A demo account that can still be used, whose user is a demo user: never the admin, never a normal account. */
+  private async usableDemo(id: string): Promise<DemoAccount> {
+    const demo = await this.find(id);
+    if (!demo.userId || !demo.isUsable(new Date())) throw new UnknownDemoAccount();
+    const account = (await this.accounts.byId(demo.userId))?.snapshot();
+    if (!account?.isDemo || account.role !== ROLE.user) throw new UnknownDemoAccount();
+    return demo;
+  }
+
+  private async loginOf(demo: DemoAccount): Promise<string> {
+    const account = demo.userId ? await this.accounts.byId(demo.userId) : null;
+    if (!account) throw new UnknownDemoAccount();
+    return account.snapshot().email;
+  }
+
+  /** Each live demo row's login, by demo id: a handful of accounts at most. */
+  private async logins(demos: DemoAccount[]): Promise<Map<string, string>> {
+    const pairs = await Promise.all(
+      demos.map(async (demo) => {
+        const account = demo.userId ? await this.accounts.byId(demo.userId) : null;
+        return account ? ([demo.id, account.snapshot().email] as const) : null;
+      }),
+    );
+    return new Map(pairs.filter((pair) => pair !== null));
   }
 
   private async find(id: string): Promise<DemoAccount> {

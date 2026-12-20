@@ -214,6 +214,9 @@ model DemoAccounts {
   tokenHash     String    @unique @db.Char(64)
   // The token itself, AES-256-GCM encrypted, so the admin can copy the same link again.
   tokenCipher   String    @db.VarChar(255)
+  // The password, sealed the same way (PFA-343), so the admin can copy it again. Null for an
+  // account made before, until a new password is issued, and once the account is deleted.
+  passwordCipher String?  @db.VarChar(255)
   // Recipient info: private to the admin, never shown in the demo account. All optional.
   label         String?   @db.VarChar(80)
   recipientName String?   @db.VarChar(80)

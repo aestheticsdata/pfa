@@ -22,6 +22,16 @@ describe("CryptoDemoSecrets", () => {
     expect(secrets.revealToken(link.tokenCipher)).toBe(link.token);
   });
 
+  it("seals a password so that it comes back, never in clear and fresh each time (PFA-343)", () => {
+    const password = secrets.newPassword();
+    const sealed = secrets.sealPassword(password);
+    expect(sealed).not.toContain(password);
+    expect(sealed.length).toBeLessThanOrEqual(255);
+    expect(sealed).not.toBe(secrets.sealPassword(password));
+    expect(secrets.revealPassword(sealed)).toBe(password);
+    expect(secrets.revealPassword(`${sealed.slice(0, -2)}AA`)).toBeNull();
+  });
+
   it("never issues the same token, password or login tag twice", () => {
     const tokens = new Set(Array.from({ length: 50 }, () => secrets.newLink().token));
     const passwords = new Set(Array.from({ length: 50 }, () => secrets.newPassword()));

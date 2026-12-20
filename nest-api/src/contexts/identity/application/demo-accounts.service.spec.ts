@@ -427,6 +427,65 @@ describe("DemoAccountsService", () => {
       await expect(service.linkToken(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
     });
   });
+  describe("credentials and new password (PFA-343)", () => {
+    const pointAt = (demos: InMemoryDemoAccountRepository, id: string, userId: string) => {
+      const index = demos.rows.findIndex((row) => row.id === id);
+      demos.rows[index] = DemoAccount.restore({ ...demos.rows[index].snapshot(), userId });
+    };
+
+    it("gives the same login and password again, and the list shows the login", async () => {
+      const { service } = setup();
+      const { account, login, password } = await service.generate({});
+      expect(await service.credentials(account.id)).toEqual({ login, password });
+      expect((await service.list())[0]).toMatchObject({ login, hasPassword: true });
+    });
+
+    it("an older account with no sealed password gets a new one, that signs in; the old one stops", async () => {
+      const { service, demos, signInFlow } = setup();
+      const { account, login, password } = await service.generate({});
+      demos.rows[0] = DemoAccount.restore({ ...demos.rows[0].snapshot(), passwordCipher: null });
+      expect((await service.list())[0].hasPassword).toBe(false);
+      await expect(service.credentials(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+
+      const renewed = await service.newPassword(account.id);
+      expect(renewed.login).toBe(login);
+      expect(renewed.password).not.toBe(password);
+      expect(await service.credentials(account.id)).toEqual(renewed);
+      await expect(signInFlow.signIn({ ...attempt(login), password: renewed.password })).resolves.toBeDefined();
+      await expect(signInFlow.signIn({ ...attempt(login), password })).rejects.toBeDefined();
+    });
+
+    it("gives nothing once the account has expired or is deleted, and hides its login", async () => {
+      const { service } = setup();
+      const expiring = await service.generate({ lifetimeHours: 1 });
+      const removed = await service.generate({});
+      await service.signInWithLink(expiring.token);
+      await service.remove(removed.account.id);
+      jest.setSystemTime(new Date(NOW.getTime() + HOUR));
+      for (const id of [expiring.account.id, removed.account.id]) {
+        await expect(service.credentials(id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+        await expect(service.newPassword(id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+      }
+      expect((await service.list()).map((row) => row.login)).toEqual([null, null]);
+    });
+
+    it("never touches the admin or a normal account", async () => {
+      const { service, accounts, demos } = setup();
+      const member = Account.restore({ ...admin.snapshot(), id: "member-1", email: "m@example.com", role: ROLE.user });
+      await accounts.add(member);
+      const { account } = await service.generate({});
+      for (const userId of ["admin-1", "member-1"]) {
+        pointAt(demos, account.id, userId);
+        await expect(service.credentials(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+        await expect(service.newPassword(account.id)).rejects.toBeInstanceOf(UnknownDemoAccount);
+        await expect(demos.setPassword(account.id, { passwordHash: "h", passwordCipher: "c" })).rejects.toBeInstanceOf(
+          NotADemoAccount,
+        );
+      }
+      expect(demos.passwordHashes.size).toBe(0);
+    });
+  });
+
   describe("remove (PFA-340)", () => {
     const pointAt = (demos: InMemoryDemoAccountRepository, id: string, userId: string) => {
       const index = demos.rows.findIndex((row) => row.id === id);

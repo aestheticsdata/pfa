@@ -1,6 +1,10 @@
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
 import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
-import type { DemoAccountListing, DemoAccountView } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type {
+  DemoAccountListing,
+  DemoAccountView,
+  DemoCredentials,
+} from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type { DemoActivityView } from "@contexts/identity/domain/interfaces/demoActivityTypes";
 import { DemoAccountFieldsDto } from "@contexts/identity/interface/dto/demo-account-fields.dto";
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
@@ -33,7 +37,7 @@ export class AdminDemoAccountsController {
     return this.demos.list();
   }
 
-  /** The password and the link are in this answer only: neither is kept in clear, nor logged. */
+  /** The password and the link are never kept in clear, nor logged. */
   @Post()
   @UseGuards(CsrfGuard)
   @HttpCode(HttpStatus.CREATED)
@@ -71,6 +75,25 @@ export class AdminDemoAccountsController {
   @Get(":id/link")
   async link(@Param("id") id: string): Promise<{ path: string }> {
     return { path: demoPath(await this.demos.linkToken(id)) };
+  }
+
+  /** The login and password again (PFA-343); never logged. */
+  @Get(":id/credentials")
+  credentials(@Param("id") id: string): Promise<DemoCredentials> {
+    return this.demos.credentials(id);
+  }
+
+  /** A new password, for an older account or to cut off the old one; the link is untouched. */
+  @Post(":id/password")
+  @UseGuards(CsrfGuard)
+  @HttpCode(HttpStatus.OK)
+  async newPassword(@Param("id") id: string): Promise<DemoCredentials> {
+    const credentials = await this.demos.newPassword(id);
+    this.logger.info(
+      { "event.category": "iam", "event.action": "demo-password-reset", "demo.id": id },
+      "demo account password reset",
+    );
+    return credentials;
   }
 
   /** What the visitor did, oldest first, and the images it sent (PFA-339). */

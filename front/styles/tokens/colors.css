@@ -202,6 +202,7 @@
   --color-accent-d: var(--accent-d);
   --color-accent-bg: var(--accent-bg);
   --color-neg: var(--neg);
+  --color-neg-bg: var(--neg-bg);
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
   --color-danger-solid: var(--danger-solid);
