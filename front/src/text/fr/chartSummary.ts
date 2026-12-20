@@ -29,6 +29,8 @@ const chartSummary = {
   occurrences: (count: number) => `${count} ${count > 1 ? "occurrences" : "occurrence"}`,
   periodOf: (date: string) => `période du ${date}`,
   fromTo: (from: string, to: string) => `de ${from} à ${to}`,
+  amount: (amount: string) => `${amount} €`,
+  deltaVs: (delta: string, year: number, total: string) => `${delta} € par rapport à ${year} (${total} €)`,
   listItem: (label: string, amount: string) => `${label} : ${amount} €`,
   compareTotal: (year: number, amount: string) => `${year} : ${amount} €`,
   // Titles of the charts that show none of their own.
