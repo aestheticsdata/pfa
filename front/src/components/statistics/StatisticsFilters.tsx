@@ -140,6 +140,7 @@ const StatisticsFilters = ({
         <Switch
           checked={compareEnabled}
           onCheckedChange={onToggleCompare}
+          aria-label={filters.compareTo}
           className="data-[state=checked]:bg-accent-strong"
         />
         <span className="text-ink-3">{filters.compareTo}</span>

@@ -30,6 +30,8 @@ const common = {
     prevMonth: "Mois précédent",
     nextMonth: "Mois suivant",
     placeholder: "Sélectionner une période",
+    /** Accessible name of the calendar panel (PFA-322). */
+    panelLabel: "Choisir une semaine",
   },
   category: {
     uncategorized: "sans catégorie",
