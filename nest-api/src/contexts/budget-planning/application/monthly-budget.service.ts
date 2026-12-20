@@ -9,11 +9,15 @@ import type {
 import { budgetRevision } from "@contexts/budget-planning/domain/monthly-budget";
 import { MonthlyBudgetRepository } from "@contexts/budget-planning/domain/ports/monthly-budget.repository";
 import { Injectable } from "@nestjs/common";
+import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 /** A month's budget (PFA-276): the income it starts with and the ceiling not to pass. */
 @Injectable()
 export class MonthlyBudgetService {
-  constructor(private readonly budgets: MonthlyBudgetRepository) {}
+  constructor(
+    private readonly budgets: MonthlyBudgetRepository,
+    private readonly uow: UnitOfWork,
+  ) {}
 
   forMonth(start: string, ownerId: string): Promise<DashboardItem | null> {
     return this.budgets.forMonth(new Date(start), ownerId);
@@ -27,11 +31,13 @@ export class MonthlyBudgetService {
     return { insertId: ID, ID };
   }
 
-  /** The whole row back, revised or not. */
-  async revise(budget: OwnedRecord, edit: BudgetEdit): Promise<StoredMonthlyBudget> {
-    const existing = await this.budgets.byId(budget);
-    if (!existing) throw new MonthlyBudgetNotFound();
-    const revision = budgetRevision(edit);
-    return revision ? this.budgets.revise(budget.id, revision) : existing;
+  /** The whole row back, revised or not. Read and revised in one transaction, the row locked between. */
+  revise(budget: OwnedRecord, edit: BudgetEdit): Promise<StoredMonthlyBudget> {
+    return this.uow.run(async () => {
+      const existing = await this.budgets.byId(budget);
+      if (!existing) throw new MonthlyBudgetNotFound();
+      const revision = budgetRevision(edit);
+      return revision ? this.budgets.revise(budget.id, revision) : existing;
+    });
   }
 }

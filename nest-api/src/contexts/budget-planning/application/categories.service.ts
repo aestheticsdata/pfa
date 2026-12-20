@@ -9,6 +9,7 @@ import type {
 } from "@contexts/budget-planning/domain/interfaces/budgetPlanningTypes";
 import { CategoryRepository } from "@contexts/budget-planning/domain/ports/category.repository";
 import { Injectable } from "@nestjs/common";
+import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 /**
  * The categories (PFA-276). Never created on their own: a category is typed in a spending's or a
@@ -16,7 +17,10 @@ import { Injectable } from "@nestjs/common";
  */
 @Injectable()
 export class CategoriesService {
-  constructor(private readonly categories: CategoryRepository) {}
+  constructor(
+    private readonly categories: CategoryRepository,
+    private readonly uow: UnitOfWork,
+  ) {}
 
   list(ownerId: string): Promise<CategoryItem[]> {
     return this.categories.list(ownerId);
@@ -27,8 +31,12 @@ export class CategoriesService {
   }
 
   /** The user's category of that name, created when there is none. */
-  async findOrCreate(category: TypedCategory, ownerId: string): Promise<string> {
-    return (await this.categories.findByName(category.name, ownerId)) ?? this.categories.create(category, ownerId);
+  findOrCreate(category: TypedCategory, ownerId: string): Promise<string> {
+    // Read, then write on what was read: one transaction, the owner's creations in single file.
+    return this.uow.run(async () => {
+      await this.categories.serializeCreations(ownerId);
+      return (await this.categories.findByName(category.name, ownerId)) ?? this.categories.create(category, ownerId);
+    });
   }
 
   /** The category ID a choice comes to: checked, kept, or created. */
@@ -52,8 +60,10 @@ export class CategoriesService {
   }
 
   async remove(category: OwnedRecord): Promise<{ success: boolean }> {
-    if (!(await this.categories.ownedBy(category))) throw new CategoryNotFound();
-    await this.categories.removeDetaching(category.id);
-    return { success: true };
+    return this.uow.run(async () => {
+      if (!(await this.categories.ownedBy(category))) throw new CategoryNotFound();
+      await this.categories.removeDetaching(category.id);
+      return { success: true };
+    });
   }
 }

@@ -12,6 +12,11 @@ export abstract class CategoryRepository {
   /** One of the user's own, or a global one. */
   abstract isUsable(category: OwnedRecord): Promise<boolean>;
   abstract ownedBy(category: OwnedRecord): Promise<boolean>;
+  /**
+   * Inside a unit of work, makes the owner's other category creations wait for this one's commit,
+   * so a name typed in two tabs at once is created once (PFA-341). Nothing outside one.
+   */
+  abstract serializeCreations(ownerId: string): Promise<void>;
   abstract findByName(name: string, ownerId: string): Promise<string | null>;
   abstract create(category: TypedCategory, ownerId: string): Promise<string>;
   /** False when the category is not the user's own. */

@@ -5,6 +5,7 @@ import {
   ProductTypeSelfMerge,
 } from "@contexts/price-comparison/domain/catalog-errors";
 import { InMemoryProductTypeRepository } from "@contexts/price-comparison/infrastructure/testing/in-memory-catalog";
+import { InlineUnitOfWork } from "@shared-kernel/testing/inline-unit-of-work";
 
 /** PFA-219/224 — the user's generic products: resolved by key, renamed, merged, deleted. */
 describe("ProductTypesService", () => {
@@ -14,7 +15,7 @@ describe("ProductTypesService", () => {
       { ID: "t-1", ownerId: owner, name: "Savon liquide", nameKey: "SAVON LIQUIDE", uses },
       { ID: "t-2", ownerId: owner, name: "Pain", nameKey: "PAIN", uses: 0 },
     ]);
-    return { service: new ProductTypesService(types), types };
+    return { service: new ProductTypesService(types, new InlineUnitOfWork()), types };
   };
 
   it("resolves names by key, creating each new one once", async () => {

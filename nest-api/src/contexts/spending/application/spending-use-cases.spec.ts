@@ -21,6 +21,7 @@ import { InMemorySpendingRepository } from "@contexts/spending/infrastructure/te
 import { InMemorySpendingGroupRepository } from "@contexts/spending/infrastructure/testing/in-memory-spending-group.repository";
 import { CalendarDay } from "@shared-kernel/calendar-day";
 import { Money } from "@shared-kernel/money";
+import { InlineUnitOfWork } from "@shared-kernel/testing/inline-unit-of-work";
 
 /** The use cases against in-memory adapters (PFA-273): orchestration only, no database. */
 const day = CalendarDay.of("2026-11-16");
@@ -49,7 +50,8 @@ const storedGroup = () =>
 describe("RecordSpending", () => {
   it("returns the new ID so the front can chain the receipt upload (PFA-5)", async () => {
     const spendings = new InMemorySpendingRepository();
-    const record = new RecordSpending(spendings, new FakeCategoryLookup());
+    const uow = new InlineUnitOfWork();
+    const record = new RecordSpending(spendings, new FakeCategoryLookup(), uow);
 
     const result = await record.execute({
       ownerId: "u1",
@@ -61,11 +63,17 @@ describe("RecordSpending", () => {
 
     expect(spendings.added).toHaveLength(1);
     expect(result).toEqual({ ID: spendings.added[0].id });
+    // The category it may create and the spending commit together (PFA-341).
+    expect(uow.runs).toBe(1);
     expect(spendings.added[0].snapshot()).toMatchObject({ ownerId: "u1", label: "lunch", categoryId: null });
   });
 
   it("refuses a category the user cannot use", async () => {
-    const record = new RecordSpending(new InMemorySpendingRepository(), new FakeCategoryLookup());
+    const record = new RecordSpending(
+      new InMemorySpendingRepository(),
+      new FakeCategoryLookup(),
+      new InlineUnitOfWork(),
+    );
 
     const recording = record.execute({
       ownerId: "u1",
@@ -82,7 +90,11 @@ describe("RecordSpending", () => {
 
 describe("ReviseSpending", () => {
   it("answers not found for a spending the user does not own", async () => {
-    const revise = new ReviseSpending(new InMemorySpendingRepository(), new FakeCategoryLookup());
+    const revise = new ReviseSpending(
+      new InMemorySpendingRepository(),
+      new FakeCategoryLookup(),
+      new InlineUnitOfWork(),
+    );
 
     const revising = revise.execute({ ownerId: "u2", spendingId: "s1", label: "x", amount: 1 });
 
@@ -91,7 +103,7 @@ describe("ReviseSpending", () => {
 
   it("keeps the current category without checking it, and saves the new label and amount", async () => {
     const spendings = new InMemorySpendingRepository([storedSpending()]);
-    const revise = new ReviseSpending(spendings, new FakeCategoryLookup());
+    const revise = new ReviseSpending(spendings, new FakeCategoryLookup(), new InlineUnitOfWork());
 
     await revise.execute({ ownerId: "u1", spendingId: "s1", label: "Dinner", amount: 20, category: { ID: "food" } });
 
@@ -105,7 +117,7 @@ describe("DeleteSpending", () => {
     const spendings = new InMemorySpendingRepository([storedSpending()]);
     const receipts = new FakeEventPublisher();
 
-    await new DeleteSpending(spendings, receipts).execute({ ownerId: "u1", id: "s1" });
+    await new DeleteSpending(spendings, receipts, new InlineUnitOfWork()).execute({ ownerId: "u1", id: "s1" });
 
     expect(spendings.removed).toHaveLength(1);
     expect(receipts.published).toEqual([
@@ -120,7 +132,7 @@ describe("CreateSpendingGroup", () => {
     const groups = new InMemorySpendingGroupRepository();
     const typed = { ID: null, name: "Books", color: "#fff" };
 
-    const result = await new CreateSpendingGroup(groups, categories).execute({
+    const result = await new CreateSpendingGroup(groups, categories, new InlineUnitOfWork()).execute({
       ownerId: "u1",
       date: "2026-11-16",
       label: "Shop",
@@ -143,6 +155,7 @@ describe("EditSpendingGroup", () => {
       new InMemorySpendingGroupRepository([storedGroup()]),
       new FakeCategoryLookup(),
       new FakeEventPublisher(),
+      new InlineUnitOfWork(),
     );
 
     await expect(edit.execute({ ownerId: "u2", groupId: "g1", label: "x", lines: [] })).rejects.toBeInstanceOf(
@@ -156,6 +169,7 @@ describe("EditSpendingGroup", () => {
       new InMemorySpendingGroupRepository([storedGroup()]),
       categories,
       new FakeEventPublisher(),
+      new InlineUnitOfWork(),
     );
 
     const editing = edit.execute({
@@ -196,7 +210,7 @@ describe("MergeSpendingsIntoGroup", () => {
     const groups = new InMemorySpendingGroupRepository([], spendingsOfMonday);
     const receipts = new FakeEventPublisher();
 
-    const result = await new MergeSpendingsIntoGroup(groups, receipts).execute({
+    const result = await new MergeSpendingsIntoGroup(groups, receipts, new InlineUnitOfWork()).execute({
       ownerId: "u1",
       label: "Store",
       lines: [{ spendingID: "b" }, { spendingID: "a" }],
@@ -209,7 +223,11 @@ describe("MergeSpendingsIntoGroup", () => {
   });
 
   it("refuses a spending sent twice", async () => {
-    const merge = new MergeSpendingsIntoGroup(new InMemorySpendingGroupRepository(), new FakeEventPublisher());
+    const merge = new MergeSpendingsIntoGroup(
+      new InMemorySpendingGroupRepository(),
+      new FakeEventPublisher(),
+      new InlineUnitOfWork(),
+    );
 
     const merging = merge.execute({ ownerId: "u1", label: "x", lines: [{ spendingID: "a" }, { spendingID: "a" }] });
 
@@ -218,7 +236,7 @@ describe("MergeSpendingsIntoGroup", () => {
 
   it("refuses a spending the user does not own", async () => {
     const groups = new InMemorySpendingGroupRepository([], spendingsOfMonday);
-    const merge = new MergeSpendingsIntoGroup(groups, new FakeEventPublisher());
+    const merge = new MergeSpendingsIntoGroup(groups, new FakeEventPublisher(), new InlineUnitOfWork());
 
     const merging = merge.execute({ ownerId: "u2", label: "x", lines: [{ spendingID: "a" }, { spendingID: "b" }] });
 
@@ -231,7 +249,7 @@ describe("DeleteSpendingGroup", () => {
     const groups = new InMemorySpendingGroupRepository([storedGroup()]);
     const receipts = new FakeEventPublisher();
 
-    await new DeleteSpendingGroup(groups, receipts).execute({ ownerId: "u1", id: "g1" });
+    await new DeleteSpendingGroup(groups, receipts, new InlineUnitOfWork()).execute({ ownerId: "u1", id: "g1" });
 
     expect(groups.removed).toHaveLength(1);
     expect(receipts.published).toEqual([

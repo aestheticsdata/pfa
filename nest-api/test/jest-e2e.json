@@ -6,6 +6,7 @@
   "transform": { "^.+\\.(t|j)s$": "ts-jest" },
   "moduleNameMapper": {
     "^@config/(.*)$": "<rootDir>/src/platform/config/$1",
+    "^@cluster/(.*)$": "<rootDir>/src/platform/cluster/$1",
     "^@infrastructure/(.*)$": "<rootDir>/src/platform/infrastructure/$1",
     "^@redis/redis\\.(.*)$": "<rootDir>/src/platform/redis/redis.$1",
     "^@redis/interfaces/(.*)$": "<rootDir>/src/platform/redis/interfaces/$1",

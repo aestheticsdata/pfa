@@ -7,15 +7,24 @@ import { DuplicateSpending, SpendingNotFound } from "@contexts/spending/domain/s
 import { SpendingGroup } from "@contexts/spending/domain/spending-group";
 import { Injectable } from "@nestjs/common";
 import { DomainEventPublisher } from "@shared-kernel/domain-event-publisher";
+import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 @Injectable()
 export class MergeSpendingsIntoGroup {
   constructor(
     private readonly groups: SpendingGroupRepository,
     private readonly events: DomainEventPublisher,
+    private readonly uow: UnitOfWork,
   ) {}
 
+  /** One transaction: the spendings are locked from the read to the commit, so no other merge takes them. */
   async execute(command: MergeSpendingsCommand): Promise<{ ID: string; invoicefile: string | null }> {
+    const group = await this.uow.run(() => this.merged(command));
+    await this.events.publish(group.pullEvents());
+    return { ID: group.id, invoicefile: group.receipt };
+  }
+
+  private async merged(command: MergeSpendingsCommand): Promise<SpendingGroup> {
     const ids = command.lines.map((line) => line.spendingID);
     if (new Set(ids).size !== ids.length) throw new DuplicateSpending();
 
@@ -33,7 +42,6 @@ export class MergeSpendingsIntoGroup {
       })),
     });
     await this.groups.save(group);
-    await this.events.publish(group.pullEvents());
-    return { ID: group.id, invoicefile: group.receipt };
+    return group;
   }
 }

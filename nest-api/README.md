@@ -9,6 +9,10 @@ why, how, the worked example, the trade-offs — is [docs/ddd-hexagonal.md](docs
 [docs/ddd-hexagonal.pdf](docs/ddd-hexagonal.pdf) — in French:
 [docs/ddd-hexagonal.fr.pdf](docs/ddd-hexagonal.fr.pdf).
 
+SQL transactions — tutorial and reference: how every multi-step write stays atomic, row locks, deadlock
+retries, the audit — [docs/transactions.md](docs/transactions.md), illustrated in
+[docs/transactions.pdf](docs/transactions.pdf) and in French [docs/transactions.fr.pdf](docs/transactions.fr.pdf).
+
 ```
 src/
 ├── contexts/          # one folder per bounded context

@@ -9,17 +9,21 @@ import type {
   RecurringItem,
 } from "@contexts/budget-planning/domain/interfaces/budgetPlanningTypes";
 import { RecurringRepository } from "@contexts/budget-planning/domain/ports/recurring.repository";
-import { PrismaService } from "@db/prisma.service";
+import { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
 import { Injectable } from "@nestjs/common";
 
 @Injectable()
 export class PrismaRecurringRepository extends RecurringRepository {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(private readonly uow: PrismaUnitOfWork) {
     super();
   }
 
+  private get db() {
+    return this.uow.db;
+  }
+
   async month(start: Date, ownerId: string): Promise<RecurringItem[]> {
-    const results = await this.prisma.recurrings.findMany({
+    const results = await this.db.recurrings.findMany({
       where: { userID: ownerId, dateFrom: start },
       orderBy: { amount: "desc" },
       // Listed, never spread: a new column stays out of the response until asked for (PFA-257).
@@ -46,7 +50,7 @@ export class PrismaRecurringRepository extends RecurringRepository {
   }
 
   async chargesOf(start: Date, ownerId: string): Promise<RecurringCharge[]> {
-    const rows = await this.prisma.recurrings.findMany({
+    const rows = await this.db.recurrings.findMany({
       where: { userID: ownerId, dateFrom: start },
       select: { label: true, amount: true, itemType: true, currency: true, categoryID: true },
     });
@@ -60,7 +64,7 @@ export class PrismaRecurringRepository extends RecurringRepository {
   }
 
   async total(range: DayRange, ownerId: string): Promise<number> {
-    const result = await this.prisma.recurrings.aggregate({
+    const result = await this.db.recurrings.aggregate({
       _sum: { amount: true },
       where: { userID: ownerId, dateFrom: { gte: range.from, lt: range.until } },
     });
@@ -68,7 +72,7 @@ export class PrismaRecurringRepository extends RecurringRepository {
   }
 
   async add(charges: (RecurringCharge & MonthSpan)[], ownerId: string): Promise<void> {
-    await this.prisma.recurrings.createMany({
+    await this.db.recurrings.createMany({
       data: charges.map((charge) => ({
         ID: randomUUID(),
         userID: ownerId,
@@ -84,7 +88,7 @@ export class PrismaRecurringRepository extends RecurringRepository {
   }
 
   async edit(recurring: OwnedRecord, edit: RecurringEdit): Promise<boolean> {
-    const updated = await this.prisma.recurrings.updateMany({
+    const updated = await this.db.recurrings.updateMany({
       where: { ID: recurring.id, userID: recurring.ownerId },
       data: { label: edit.label, amount: edit.amount, categoryID: edit.categoryId },
     });
@@ -92,7 +96,7 @@ export class PrismaRecurringRepository extends RecurringRepository {
   }
 
   async remove(recurring: OwnedRecord): Promise<boolean> {
-    const deleted = await this.prisma.recurrings.deleteMany({ where: { ID: recurring.id, userID: recurring.ownerId } });
+    const deleted = await this.db.recurrings.deleteMany({ where: { ID: recurring.id, userID: recurring.ownerId } });
     return deleted.count > 0;
   }
 }

@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>PFA API — Transactions SQL</title>
+<!--
+  Source of nest-api/docs/transactions.fr.pdf (PFA-341), French version of the transactions guide. Self-contained: inline SVG, system fonts.
+  Render:  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --no-pdf-header-footer \
+           --print-to-pdf=nest-api/docs/transactions.fr.pdf nest-api/docs/pdf/transactions.fr.html
+  The text reference is nest-api/docs/transactions.md; this guide says nothing it does not.
+  Colours: request A blue, request B amber, the database / locks violet, success green, failure red.
+-->
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  :root {
+    --ink: #0f172a; --muted: #475569; --faint: #94a3b8; --line: #e2e8f0; --paper: #ffffff; --wash: #f8fafc;
+    --a: #2563eb; --a-bg: #eff6ff;
+    --b: #d97706; --b-bg: #fffbeb;
+    --db: #7c3aed; --db-bg: #f5f3ff;
+    --ok: #059669; --ok-bg: #ecfdf5;
+    --bad: #dc2626; --bad-bg: #fef2f2;
+    --kernel: #334155; --kernel-bg: #f1f5f9;
+    --accent: #4f46e5;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; color: var(--ink); background: var(--paper);
+    font: 10.2pt/1.5 -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  h1, h2, h3 { line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+  h2 { font-size: 19pt; margin-bottom: 4mm; }
+  h2 .num { color: var(--accent); margin-right: 2.5mm; font-weight: 600; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 2mm; }
+  p { margin: 0 0 2.6mm; }
+  .lead { font-size: 11.4pt; color: var(--muted); margin-bottom: 5mm; }
+  code { font: 8.8pt "SF Mono", Menlo, Consolas, monospace; background: var(--kernel-bg); padding: 0.2mm 1.2mm; border-radius: 1mm; }
+  pre { font: 8.2pt/1.45 "SF Mono", Menlo, Consolas, monospace; background: #0f172a; color: #e2e8f0;
+    padding: 4mm 5mm; border-radius: 2.5mm; margin: 3mm 0; white-space: pre; overflow: hidden; }
+  pre .k { color: #c4b5fd; } pre .t { color: #67e8f9; } pre .s { color: #86efac; } pre .c { color: #94a3b8; font-style: italic; }
+  .page { position: relative; margin-top: 11mm; }
+  .page.cover { margin-top: 0; break-after: page; }
+  .part { break-before: page; margin-top: 0; padding: 60mm 0 0; }
+  .part .eyebrow { font-size: 9pt; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  .part h1 { font-size: 30pt; margin: 3mm 0 4mm; letter-spacing: -0.02em; }
+  .part p { font-size: 12pt; color: var(--muted); max-width: 150mm; }
+  h2 { break-after: avoid; }
+  .lead { break-after: avoid; }
+  figure, pre, table, .card, .callout, .grid2, .keep { break-inside: avoid; }
+  figure { margin: 3mm 0 4mm; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 8.6pt; color: var(--muted); margin-top: 1.5mm; text-align: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; break-inside: avoid; }
+  .card { border: 0.3mm solid var(--line); border-radius: 2.5mm; padding: 3.5mm 4mm; background: var(--wash); break-inside: avoid; }
+  .card h3 { margin-top: 0; }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+  ul { margin: 0 0 2.6mm; padding-left: 5mm; } li { margin-bottom: 1mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 2mm 0 4mm; break-inside: avoid; }
+  table.small { font-size: 8.2pt; }
+  th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 0.4mm solid var(--ink); padding: 1.6mm 2mm; }
+  td { border-bottom: 0.25mm solid var(--line); padding: 1.6mm 2mm; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .callout { border-left: 1.2mm solid var(--accent); background: #eef2ff; padding: 3mm 4mm; border-radius: 0 2mm 2mm 0; margin: 3mm 0; break-inside: avoid; }
+  .callout.warn { border-color: var(--b); background: var(--b-bg); }
+  .callout.ok { border-color: var(--ok); background: var(--ok-bg); }
+
+  .cover { height: 263mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .eyebrow { font-size: 9pt; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  .cover h1 { font-size: 34pt; margin: 4mm 0 3mm; letter-spacing: -0.02em; }
+  .cover .sub { font-size: 13pt; color: var(--muted); max-width: 150mm; }
+  .toc { columns: 2; column-gap: 8mm; font-size: 9.6pt; }
+  .toc div { break-inside: avoid; padding: 1.2mm 0; border-bottom: 0.25mm dotted var(--line); }
+  .toc b { color: var(--accent); display: inline-block; width: 7mm; }
+  .toc .h { color: var(--muted); font-size: 8pt; letter-spacing: 0.12em; text-transform: uppercase; border: 0; padding-top: 2.5mm; }
+</style>
+</head>
+<body>
+
+<!-- ───────────────────────────── COVER ───────────────────────────── -->
+<section class="page cover">
+  <div>
+    <div class="eyebrow">PFA · nest-api · Guide base de données</div>
+    <h1>Transactions SQL</h1>
+    <p class="sub">Tout ou rien, chacun son tour : comment une API NestJS + Prisma sur MySQL garde ses écritures atomiques
+      et empêche ses requêtes concurrentes de s'écraser les unes les autres — expliqué depuis zéro, sur son propre code.</p>
+  </div>
+
+  <figure style="margin: 0 -2mm">
+    <svg viewBox="0 0 760 340" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs>
+        <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef2ff"/><stop offset="1" stop-color="#f8fafc"/></linearGradient>
+        <marker id="cA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2563eb"/></marker>
+        <marker id="cB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#d97706"/></marker>
+      </defs>
+      <rect x="0" y="0" width="760" height="340" rx="18" fill="url(#cg)"/>
+      <!-- lane labels -->
+      <text x="30" y="98" font-size="13" font-weight="700" fill="#2563eb">requête A</text>
+      <text x="30" y="258" font-size="13" font-weight="700" fill="#d97706">requête B</text>
+      <!-- A -->
+      <rect x="120" y="76" width="96" height="34" rx="8" fill="#eff6ff" stroke="#2563eb"/><text x="168" y="98" font-size="12" text-anchor="middle" fill="#1e3a8a" font-weight="600">BEGIN</text>
+      <rect x="236" y="76" width="150" height="34" rx="8" fill="#2563eb"/><text x="311" y="98" font-size="12" text-anchor="middle" fill="#fff" font-weight="600">FOR UPDATE · écrire</text>
+      <rect x="406" y="76" width="96" height="34" rx="8" fill="#059669"/><text x="454" y="98" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">COMMIT</text>
+      <path d="M216 93 L234 93" stroke="#2563eb" stroke-width="2" marker-end="url(#cA)"/>
+      <path d="M386 93 L404 93" stroke="#2563eb" stroke-width="2" marker-end="url(#cA)"/>
+      <!-- the row -->
+      <rect x="300" y="146" width="160" height="48" rx="10" fill="#7c3aed"/>
+      <text x="380" y="167" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">une ligne</text>
+      <text x="380" y="184" font-size="10.5" text-anchor="middle" fill="#ddd6fe">verrou jusqu'au COMMIT</text>
+      <path d="M311 110 L345 146" stroke="#7c3aed" stroke-width="2" stroke-dasharray="4 3"/>
+      <!-- B -->
+      <rect x="120" y="236" width="96" height="34" rx="8" fill="#fffbeb" stroke="#d97706"/><text x="168" y="258" font-size="12" text-anchor="middle" fill="#78350f" font-weight="600">BEGIN</text>
+      <rect x="236" y="236" width="230" height="34" rx="8" fill="#fff" stroke="#d97706" stroke-dasharray="5 4"/><text x="351" y="258" font-size="12" text-anchor="middle" fill="#92400e">FOR UPDATE … attend</text>
+      <rect x="486" y="236" width="140" height="34" rx="8" fill="#d97706"/><text x="556" y="258" font-size="12" text-anchor="middle" fill="#fff" font-weight="600">lit la valeur de A</text>
+      <rect x="646" y="236" width="90" height="34" rx="8" fill="#059669"/><text x="691" y="258" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">COMMIT</text>
+      <path d="M216 253 L234 253" stroke="#d97706" stroke-width="2" marker-end="url(#cB)"/>
+      <path d="M466 253 L484 253" stroke="#d97706" stroke-width="2" marker-end="url(#cB)"/>
+      <path d="M626 253 L644 253" stroke="#d97706" stroke-width="2" marker-end="url(#cB)"/>
+      <path d="M454 110 C 470 170, 480 200, 500 234" stroke="#059669" stroke-width="2" fill="none" stroke-dasharray="4 3"/>
+      <text x="520" y="170" font-size="10.5" fill="#047857">verrou libéré</text>
+      <!-- time -->
+      <path d="M120 310 L736 310" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#cB)"/>
+      <text x="736" y="328" font-size="10" text-anchor="end" fill="#64748b">temps</text>
+    </svg>
+  </figure>
+
+  <div>
+    <div class="toc">
+      <div class="h">Partie I — Tutoriel</div>
+      <div><b>1</b>Ce qui casse sans transaction</div>
+      <div><b>2</b>BEGIN, COMMIT, ROLLBACK</div>
+      <div><b>3</b>ACID</div>
+      <div><b>4</b>Isolation : anomalies et niveaux</div>
+      <div><b>5</b>Lectures verrouillantes</div>
+      <div><b>6</b>Deadlocks et rejeux</div>
+      <div><b>7</b>Prisma : trois façons d'entrer</div>
+      <div><b>8</b>PFA avant et après</div>
+      <div class="h">Partie II — Référence</div>
+      <div><b>9</b>Le mécanisme</div>
+      <div><b>10</b>Audit des écritures de PFA</div>
+      <div><b>11</b>Erreurs et politique de rejeu</div>
+      <div><b>12</b>En écrire une nouvelle</div>
+      <div><b>13</b>Tests et base de CI</div>
+      <div><b>14</b>Antisèche d'entretien</div>
+    </div>
+    <p style="font-size:8.5pt;color:var(--faint);margin-top:6mm">Compagnon de <code>nest-api/docs/transactions.md</code> — ticket PFA-341.</p>
+  </div>
+</section>
+
+<!-- ───────────────────────────── 1 ───────────────────────────── -->
+<section class="page" style="margin-top:0">
+  <div class="eyebrow" style="font-size:8.5pt;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:2mm">Partie I — Tutoriel</div>
+  <h2><span class="num">1</span>Ce qui casse sans transaction</h2>
+  <p class="lead">Deux échecs différents. L'un demande un crash, l'autre seulement deux requêtes au même moment.</p>
+
+  <h3>Échec 1 — une écriture à moitié faite</h3>
+  <p>Enregistrer une dépense avec une catégorie saisie dans la modale, ce sont deux <code>INSERT</code>. Par défaut, MySQL est en
+    <b>autocommit</b> : chaque instruction est définitive dès qu'elle réussit. Si la seconde échoue — une valeur trop
+    longue, une connexion perdue, un déploiement qui redémarre le process — la première reste.</p>
+  <figure>
+    <svg viewBox="0 0 760 210" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#64748b"/></marker></defs>
+      <!-- autocommit -->
+      <rect x="10" y="8" width="360" height="194" rx="14" fill="#fef2f2" stroke="#fca5a5"/>
+      <text x="190" y="32" text-anchor="middle" font-size="13" font-weight="700" fill="#991b1b">Autocommit</text>
+      <rect x="36" y="50" width="200" height="34" rx="8" fill="#fff" stroke="#cbd5e1"/><text x="136" y="72" font-size="11.5" text-anchor="middle">INSERT Categories « Courses »</text>
+      <rect x="252" y="50" width="96" height="34" rx="8" fill="#059669"/><text x="300" y="72" font-size="11" text-anchor="middle" fill="#fff" font-weight="600">validé</text>
+      <rect x="36" y="100" width="200" height="34" rx="8" fill="#fff" stroke="#cbd5e1"/><text x="136" y="122" font-size="11.5" text-anchor="middle">INSERT Spendings</text>
+      <rect x="252" y="100" width="96" height="34" rx="8" fill="#dc2626"/><text x="300" y="122" font-size="11" text-anchor="middle" fill="#fff" font-weight="600">échoue</text>
+      <text x="190" y="162" font-size="11.5" text-anchor="middle" fill="#7f1d1d">pas de dépense — mais une catégorie orpheline</text>
+      <text x="190" y="180" font-size="11.5" text-anchor="middle" fill="#7f1d1d">que personne n'a voulu créer</text>
+      <!-- transaction -->
+      <rect x="390" y="8" width="360" height="194" rx="14" fill="#ecfdf5" stroke="#6ee7b7"/>
+      <text x="570" y="32" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">Une transaction</text>
+      <rect x="412" y="44" width="316" height="100" rx="10" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="420" y="58" font-size="9.5" fill="#6d28d9" font-weight="600">BEGIN</text>
+      <rect x="430" y="64" width="200" height="30" rx="8" fill="#fff" stroke="#cbd5e1"/><text x="530" y="84" font-size="11.5" text-anchor="middle">INSERT Categories « Courses »</text>
+      <rect x="430" y="102" width="200" height="30" rx="8" fill="#fff" stroke="#cbd5e1"/><text x="530" y="122" font-size="11.5" text-anchor="middle">INSERT Spendings</text>
+      <rect x="644" y="102" width="72" height="30" rx="8" fill="#dc2626"/><text x="680" y="122" font-size="11" text-anchor="middle" fill="#fff" font-weight="600">échoue</text>
+      <rect x="470" y="152" width="200" height="30" rx="8" fill="#7c3aed"/><text x="570" y="172" font-size="11.5" text-anchor="middle" fill="#fff" font-weight="700">ROLLBACK — tout annulé</text>
+    </svg>
+    <figcaption>Atomicité : soit les deux lignes existent, soit aucune.</figcaption>
+  </figure>
+
+  <h3>Échec 2 — deux requêtes correctes, un résultat faux</h3>
+  <p>Modifier un groupe de dépenses, c'est le lire, calculer les nouvelles lignes, les écrire. Enregistrer le même groupe depuis deux onglets :</p>
+  <figure>
+    <svg viewBox="0 0 760 170" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="t1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#94a3b8"/></marker></defs>
+      <text x="10" y="44" font-size="12" font-weight="700" fill="#2563eb">onglet A</text>
+      <text x="10" y="114" font-size="12" font-weight="700" fill="#d97706">onglet B</text>
+      <rect x="70" y="24" width="150" height="32" rx="8" fill="#eff6ff" stroke="#2563eb"/><text x="145" y="45" font-size="11" text-anchor="middle">groupe lu : 3 lignes</text>
+      <rect x="370" y="24" width="170" height="32" rx="8" fill="#2563eb"/><text x="455" y="45" font-size="11" text-anchor="middle" fill="#fff">retire 1 ligne → écrit 2</text>
+      <rect x="220" y="94" width="150" height="32" rx="8" fill="#fffbeb" stroke="#d97706"/><text x="295" y="115" font-size="11" text-anchor="middle">groupe lu : 3 lignes</text>
+      <rect x="560" y="94" width="190" height="32" rx="8" fill="#d97706"/><text x="655" y="115" font-size="11" text-anchor="middle" fill="#fff">change un montant → écrit 3</text>
+      <rect x="560" y="136" width="190" height="26" rx="6" fill="#fef2f2" stroke="#fca5a5"/><text x="655" y="153" font-size="10.5" text-anchor="middle" fill="#991b1b" font-weight="600">retrait de A perdu en silence</text>
+      <path d="M70 76 L748 76" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#t1)"/>
+      <text x="748" y="70" font-size="9.5" text-anchor="end" fill="#64748b">temps</text>
+    </svg>
+    <figcaption>Un <b>lost update</b> : chaque requête avait raison seule ; c'est leur entrelacement qui avait tort.</figcaption>
+  </figure>
+  <div class="callout">Corriger l'échec 1, c'est l'<b>atomicité</b>. Corriger l'échec 2, c'est l'<b>isolation plus le verrouillage</b>. Le reste de
+    la partie I construit les deux, une idée à la fois.</div>
+</section>
+
+<!-- ───────────────────────────── 2 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">2</span>BEGIN, COMMIT, ROLLBACK</h2>
+  <p class="lead">Trois instructions, une connexion, deux journaux.</p>
+<pre><span class="k">START TRANSACTION</span>;                                   <span class="c">-- s'écrit aussi BEGIN</span>
+<span class="k">INSERT INTO</span> Categories (…) <span class="k">VALUES</span> (<span class="s">'c9'</span>, …);
+<span class="k">INSERT INTO</span> Spendings  (…) <span class="k">VALUES</span> (<span class="s">'s7'</span>, …, <span class="s">'c9'</span>, …);
+<span class="k">COMMIT</span>;                                              <span class="c">-- visibles par tous, ensemble</span>
+
+<span class="k">START TRANSACTION</span>;
+<span class="k">INSERT INTO</span> Categories (…) <span class="k">VALUES</span> (<span class="s">'c10'</span>, …);
+<span class="k">INSERT INTO</span> Spendings  (…) <span class="k">VALUES</span> (…, <span class="s">'no-such-category'</span>, …);   <span class="c">-- erreur de clé étrangère</span>
+<span class="k">ROLLBACK</span>;                                            <span class="c">-- c10 disparaît aussi</span></pre>
+
+  <figure>
+    <svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
+      <rect x="10" y="100" width="100" height="44" rx="10" fill="#7c3aed"/><text x="60" y="127" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">BEGIN</text>
+      <path d="M110 122 L148 122" stroke="#475569" stroke-width="2" marker-end="url(#f2)"/>
+      <rect x="150" y="70" width="190" height="104" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="245" y="94" font-size="11.5" text-anchor="middle" font-weight="600">instructions</text>
+      <text x="245" y="116" font-size="10.5" text-anchor="middle" fill="#475569">modifs écrites dans la ligne</text>
+      <text x="245" y="132" font-size="10.5" text-anchor="middle" fill="#475569">+ ancienne version dans le</text>
+      <text x="245" y="148" font-size="10.5" text-anchor="middle" fill="#6d28d9" font-weight="600">undo log</text>
+      <text x="245" y="164" font-size="9.5" text-anchor="middle" fill="#94a3b8">visible de cette connexion seule</text>
+      <path d="M340 122 L378 122" stroke="#475569" stroke-width="2" marker-end="url(#f2)"/>
+      <polygon points="430,82 480,122 430,162 380,122" fill="#fff" stroke="#475569" stroke-width="1.5"/>
+      <text x="430" y="119" font-size="10.5" text-anchor="middle" font-weight="600">tout s'est</text><text x="430" y="133" font-size="10.5" text-anchor="middle" font-weight="600">bien passé ?</text>
+      <path d="M465 108 L540 60" stroke="#059669" stroke-width="2" marker-end="url(#f2)"/><text x="495" y="74" font-size="10" fill="#047857" font-weight="600">oui</text>
+      <path d="M465 136 L540 184" stroke="#dc2626" stroke-width="2" marker-end="url(#f2)"/><text x="490" y="180" font-size="10" fill="#b91c1c" font-weight="600">erreur</text>
+      <rect x="542" y="30" width="208" height="62" rx="10" fill="#ecfdf5" stroke="#059669"/>
+      <text x="646" y="54" font-size="13" text-anchor="middle" font-weight="700" fill="#065f46">COMMIT</text>
+      <text x="646" y="74" font-size="10.5" text-anchor="middle" fill="#047857">redo log sur disque → durable,</text>
+      <text x="646" y="87" font-size="10.5" text-anchor="middle" fill="#047857">désormais visible de tous</text>
+      <rect x="542" y="152" width="208" height="62" rx="10" fill="#fef2f2" stroke="#dc2626"/>
+      <text x="646" y="176" font-size="13" text-anchor="middle" font-weight="700" fill="#991b1b">ROLLBACK</text>
+      <text x="646" y="196" font-size="10.5" text-anchor="middle" fill="#b91c1c">undo log rejoué à l'envers →</text>
+      <text x="646" y="209" font-size="10.5" text-anchor="middle" fill="#b91c1c">comme si rien ne s'était passé</text>
+    </svg>
+    <figcaption>Ce qu'InnoDB fait des deux journaux. Les pages elles-mêmes atteignent le disque plus tard ; c'est le redo log qui rend le COMMIT durable.</figcaption>
+  </figure>
+
+  <h3>Une transaction appartient à une connexion</h3>
+  <figure>
+    <svg viewBox="0 0 760 170" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <rect x="10" y="10" width="190" height="150" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="105" y="32" font-size="12" text-anchor="middle" font-weight="700">pool de connexions</text>
+      <rect x="30" y="46" width="150" height="30" rx="7" fill="#7c3aed"/><text x="105" y="66" font-size="11" text-anchor="middle" fill="#fff">conn #1 — dans BEGIN</text>
+      <rect x="30" y="84" width="150" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="105" y="104" font-size="11" text-anchor="middle">conn #2</text>
+      <rect x="30" y="122" width="150" height="30" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="105" y="142" font-size="11" text-anchor="middle">conn #3</text>
+      <rect x="250" y="40" width="230" height="42" rx="9" fill="#ecfdf5" stroke="#059669"/>
+      <text x="365" y="58" font-size="11" text-anchor="middle" font-weight="600" fill="#065f46">INSERT sur conn #1</text>
+      <text x="365" y="73" font-size="10" text-anchor="middle" fill="#047857">dans la transaction ✓</text>
+      <rect x="250" y="98" width="230" height="42" rx="9" fill="#fef2f2" stroke="#dc2626"/>
+      <text x="365" y="116" font-size="11" text-anchor="middle" font-weight="600" fill="#991b1b">INSERT sur conn #2</text>
+      <text x="365" y="131" font-size="10" text-anchor="middle" fill="#b91c1c">autocommit, jamais annulé ✗</text>
+      <path d="M180 61 L248 61" stroke="#059669" stroke-width="2"/><path d="M180 99 L248 119" stroke="#dc2626" stroke-width="2"/>
+      <text x="510" y="72" font-size="11" fill="#334155">Avant COMMIT, les lignes de conn #1</text>
+      <text x="510" y="88" font-size="11" fill="#334155">n'existent que pour elle. Une requête</text>
+      <text x="510" y="104" font-size="11" fill="#334155">sur une autre connexion reste dehors —</text>
+      <text x="510" y="120" font-size="11" fill="#334155" font-weight="600">le piège des ORM (§7).</text>
+    </svg>
+  </figure>
+</section>
+
+<!-- ───────────────────────────── 3 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">3</span>ACID</h2>
+  <p class="lead">Quatre garanties. On pense à la première ; c'est la troisième qui mord.</p>
+  <div class="grid4">
+    <div class="card" style="background:var(--a-bg);border-color:#bfdbfe"><h3><span style="color:var(--a)">A</span>tomicity</h3>
+      <p>Atomicité : toutes les instructions ont lieu, ou aucune.</p><p style="color:var(--muted)">La catégorie saisie dans la modale et la dépense : les deux ou aucune.</p></div>
+    <div class="card" style="background:var(--ok-bg);border-color:#a7f3d0"><h3><span style="color:var(--ok)">C</span>onsistency</h3>
+      <p>Cohérence : chaque commit passe d'un état valide à un autre ; clés étrangères, clés uniques, <code>NOT NULL</code> tiennent à chaque commit.</p>
+      <p style="color:var(--muted)">Supprimer une catégorie : détacher ses dépenses et ses récurrences, puis supprimer — vu de l'extérieur, les clés ne cassent jamais.</p></div>
+    <div class="card" style="background:var(--b-bg);border-color:#fde68a"><h3><span style="color:var(--b)">I</span>solation</h3>
+      <p>Isolation : des transactions concurrentes ne voient pas le travail inachevé des autres. <i>Ce qu'elles</i> en voient, c'est le niveau d'isolation.</p>
+      <p style="color:var(--muted)">Deux onglets qui modifient un groupe travaillent chacun sur leur propre vue jusqu'au commit.</p></div>
+    <div class="card" style="background:var(--db-bg);border-color:#ddd6fe"><h3><span style="color:var(--db)">D</span>urability</h3>
+      <p>Durabilité : une fois que <code>COMMIT</code> a répondu, les données survivent à un crash : le redo log est sur disque d'abord.</p>
+      <p style="color:var(--muted)">Un 201 sur <code>POST /spendings</code> veut dire que la ligne existe même si le serveur meurt la seconde suivante.</p></div>
+  </div>
+  <div class="callout warn">L'atomicité règle complètement l'échec 1 du §1. Elle ne fait <b>rien</b> pour l'échec 2 : les deux onglets étaient
+    déjà, en un sens, dans des transactions — chaque enregistrement était atomique — et l'un a quand même écrasé l'autre. C'est l'objet des §4–5.</div>
+</section>
+
+<!-- ───────────────────────────── 4 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">4</span>Isolation : anomalies et niveaux</h2>
+  <p class="lead">Ce qui peut mal tourner quand des transactions se chevauchent, et ce que chaque niveau interdit.</p>
+  <table>
+    <tr><th>Anomalie</th><th>Ce qui se passe</th><th>Exemple PFA</th></tr>
+    <tr><td>Lecture sale (<i>dirty read</i>)</td><td>On lit une ligne qu'une autre transaction a écrite sans l'avoir validée — et qu'elle peut annuler.</td><td>Un total de budget qui compte une dépense ensuite annulée.</td></tr>
+    <tr><td>Lecture non répétable (<i>non-repeatable read</i>)</td><td>La même ligne, lue deux fois, a deux valeurs.</td><td>Le budget d'un mois lu au début et à la fin d'un calcul.</td></tr>
+    <tr><td>Fantôme (<i>phantom</i>)</td><td>La même requête, lancée deux fois, renvoie de nouvelles lignes.</td><td><code>COUNT(*)</code> des dépenses d'un utilisateur : 4, puis 5.</td></tr>
+    <tr><td><b>Lost update</b></td><td>Les deux lisent une valeur, les deux écrivent une valeur calculée à partir d'elle ; une écriture efface l'autre.</td><td>Deux onglets sur un groupe ; deux <code>+10</code> qui finissent à <code>+10</code>.</td></tr>
+    <tr><td><b>Write skew</b></td><td>Les deux lisent le même ensemble ; chacun écrit quelque chose de correct seul ; ensemble, ils cassent une règle.</td><td>Quota démo (PFA-338) : les deux voient 2 sur 3 utilisés, les deux insèrent — 4 sur 3.</td></tr>
+  </table>
+
+  <figure>
+    <svg viewBox="0 0 760 236" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <g font-size="11">
+        <text x="200" y="24" text-anchor="middle" font-weight="700" fill="#475569">Lecture sale</text>
+        <text x="330" y="24" text-anchor="middle" font-weight="700" fill="#475569">Non répétable</text>
+        <text x="460" y="24" text-anchor="middle" font-weight="700" fill="#475569">Fantôme</text>
+        <text x="600" y="24" text-anchor="middle" font-weight="700" fill="#475569">Lost update / skew</text>
+      </g>
+      <g font-size="11.5" font-weight="600">
+        <text x="10" y="62">READ UNCOMMITTED</text><text x="10" y="106">READ COMMITTED</text>
+        <text x="10" y="150" fill="#4f46e5">REPEATABLE READ</text><text x="10" y="194">SERIALIZABLE</text>
+      </g>
+      <text x="10" y="164" font-size="9.5" fill="#4f46e5">défaut InnoDB · PFA</text>
+      <rect x="138" y="128" width="614" height="44" rx="8" fill="none" stroke="#4f46e5" stroke-width="2"/>
+      <g font-size="10.5" text-anchor="middle" font-weight="600">
+        <!-- RU -->
+        <rect x="145" y="42" width="110" height="32" rx="6" fill="#fee2e2"/><text x="200" y="62" fill="#991b1b">possible</text>
+        <rect x="275" y="42" width="110" height="32" rx="6" fill="#fee2e2"/><text x="330" y="62" fill="#991b1b">possible</text>
+        <rect x="405" y="42" width="110" height="32" rx="6" fill="#fee2e2"/><text x="460" y="62" fill="#991b1b">possible</text>
+        <rect x="535" y="42" width="130" height="32" rx="6" fill="#fee2e2"/><text x="600" y="62" fill="#991b1b">possible</text>
+        <!-- RC -->
+        <rect x="145" y="86" width="110" height="32" rx="6" fill="#d1fae5"/><text x="200" y="106" fill="#065f46">empêché</text>
+        <rect x="275" y="86" width="110" height="32" rx="6" fill="#fee2e2"/><text x="330" y="106" fill="#991b1b">possible</text>
+        <rect x="405" y="86" width="110" height="32" rx="6" fill="#fee2e2"/><text x="460" y="106" fill="#991b1b">possible</text>
+        <rect x="535" y="86" width="130" height="32" rx="6" fill="#fee2e2"/><text x="600" y="106" fill="#991b1b">possible</text>
+        <!-- RR -->
+        <rect x="145" y="134" width="110" height="32" rx="6" fill="#d1fae5"/><text x="200" y="154" fill="#065f46">empêché</text>
+        <rect x="275" y="134" width="110" height="32" rx="6" fill="#d1fae5"/><text x="330" y="154" fill="#065f46">empêché</text>
+        <rect x="405" y="134" width="110" height="32" rx="6" fill="#d1fae5"/><text x="460" y="154" fill="#065f46">non (snapshot)</text>
+        <rect x="535" y="134" width="130" height="32" rx="6" fill="#fef3c7"/><text x="600" y="150" fill="#92400e">possible —</text><text x="600" y="162" fill="#92400e" font-size="9.5">il faut FOR UPDATE</text>
+        <!-- S -->
+        <rect x="145" y="178" width="110" height="32" rx="6" fill="#d1fae5"/><text x="200" y="198" fill="#065f46">empêché</text>
+        <rect x="275" y="178" width="110" height="32" rx="6" fill="#d1fae5"/><text x="330" y="198" fill="#065f46">empêché</text>
+        <rect x="405" y="178" width="110" height="32" rx="6" fill="#d1fae5"/><text x="460" y="198" fill="#065f46">empêché</text>
+        <rect x="535" y="178" width="130" height="32" rx="6" fill="#d1fae5"/><text x="600" y="194" fill="#065f46">empêché,</text><text x="600" y="206" fill="#065f46" font-size="9.5">en verrouillant tout</text>
+      </g>
+      <text x="688" y="154" font-size="9.5" fill="#4f46e5">← §5</text>
+      <text x="380" y="230" font-size="9.5" text-anchor="middle" fill="#64748b">Sur InnoDB, SERIALIZABLE change chaque SELECT simple en SELECT … FOR SHARE : bien plus de verrous, d'attentes et de deadlocks.</text>
+    </svg>
+    <figcaption>Les quatre niveaux. READ COMMITTED est le défaut de Postgres et d'Oracle ; REPEATABLE READ celui d'InnoDB.</figcaption>
+  </figure>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Comment marche REPEATABLE READ : MVCC</h3>
+  <p>InnoDB garde les anciennes versions de chaque ligne dans l'undo log. Au <b>premier <code>SELECT</code> simple</b> d'une transaction, il prend une
+    <b>read view</b> — ce qui était validé à cet instant — et toutes les lectures simples suivantes de la transaction voient les lignes
+    <i>telles qu'à cette read view</i>, en reconstruisant les anciennes versions si besoin. Les lecteurs ne bloquent jamais les écrivains ; les écrivains ne bloquent jamais les lecteurs.</p>
+  <figure>
+    <svg viewBox="0 0 760 190" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="mv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#7c3aed"/></marker></defs>
+      <text x="10" y="24" font-size="12" font-weight="700" fill="#6d28d9">ligne Dashboards · initialAmount</text>
+      <rect x="10" y="40" width="160" height="48" rx="9" fill="#f5f3ff" stroke="#c4b5fd"/><text x="90" y="60" font-size="11" text-anchor="middle" font-weight="600">version 1 : 0</text><text x="90" y="77" font-size="9.5" text-anchor="middle" fill="#6d28d9">undo log</text>
+      <rect x="200" y="40" width="160" height="48" rx="9" fill="#f5f3ff" stroke="#c4b5fd"/><text x="280" y="60" font-size="11" text-anchor="middle" font-weight="600">version 2 : 10</text><text x="280" y="77" font-size="9.5" text-anchor="middle" fill="#6d28d9">undo log</text>
+      <rect x="390" y="40" width="160" height="48" rx="9" fill="#7c3aed"/><text x="470" y="60" font-size="11" text-anchor="middle" fill="#fff" font-weight="700">version 3 : 20</text><text x="470" y="77" font-size="9.5" text-anchor="middle" fill="#ddd6fe">dernière validée</text>
+      <path d="M200 64 L172 64" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#mv)"/>
+      <path d="M390 64 L362 64" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#mv)"/>
+      <rect x="10" y="118" width="260" height="56" rx="10" fill="#eff6ff" stroke="#2563eb"/>
+      <text x="140" y="140" font-size="11" text-anchor="middle" font-weight="600" fill="#1e3a8a">transaction A — read view prise à v1</text>
+      <text x="140" y="160" font-size="10.5" text-anchor="middle" fill="#1e40af">SELECT simple → 0, à chaque fois</text>
+      <path d="M90 118 L90 90" stroke="#2563eb" stroke-width="1.6" marker-end="url(#mv)"/>
+      <rect x="400" y="118" width="350" height="56" rx="10" fill="#fffbeb" stroke="#d97706"/>
+      <text x="575" y="140" font-size="11" text-anchor="middle" font-weight="600" fill="#78350f">SELECT … FOR UPDATE, UPDATE, DELETE (toute transaction)</text>
+      <text x="575" y="160" font-size="10.5" text-anchor="middle" fill="#92400e">lisent la dernière version validée → 20</text>
+      <path d="M470 118 L470 90" stroke="#d97706" stroke-width="1.6" marker-end="url(#mv)"/>
+      <text x="600" y="58" font-size="10" fill="#64748b">← versions plus anciennes</text>
+    </svg>
+    <figcaption>Les lectures simples sont <b>stables</b> (le snapshot) ; les lectures verrouillantes et les écritures sont <b>à jour</b> (le dernier commit). C'est dans l'écart entre les deux que vivent les lost updates.</figcaption>
+  </figure>
+
+  <h3>Ce que REPEATABLE READ ne protège pas : le lost update</h3>
+  <figure>
+    <svg viewBox="0 0 760 196" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="lu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#94a3b8"/></marker></defs>
+      <text x="10" y="46" font-size="12" font-weight="700" fill="#2563eb">A  (+10)</text>
+      <text x="10" y="122" font-size="12" font-weight="700" fill="#d97706">B  (+10)</text>
+      <rect x="90" y="26" width="140" height="32" rx="8" fill="#eff6ff" stroke="#2563eb"/><text x="160" y="47" font-size="11" text-anchor="middle">BEGIN · lit → 0</text>
+      <rect x="380" y="26" width="190" height="32" rx="8" fill="#2563eb"/><text x="475" y="47" font-size="11" text-anchor="middle" fill="#fff">écrit 0+10 = 10 · COMMIT</text>
+      <rect x="240" y="102" width="140" height="32" rx="8" fill="#fffbeb" stroke="#d97706"/><text x="310" y="123" font-size="11" text-anchor="middle">BEGIN · lit → 0</text>
+      <rect x="560" y="102" width="190" height="32" rx="8" fill="#d97706"/><text x="655" y="123" font-size="11" text-anchor="middle" fill="#fff">écrit 0+10 = 10 · COMMIT</text>
+      <path d="M90 80 L748 80" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#lu)"/>
+      <rect x="440" y="150" width="310" height="36" rx="8" fill="#fef2f2" stroke="#dc2626"/>
+      <text x="595" y="173" font-size="12" text-anchor="middle" font-weight="700" fill="#991b1b">total final 10, pas 20 — +10 de A perdu</text>
+      <text x="90" y="174" font-size="10.5" fill="#64748b">B a lu le snapshot, pas le dernier commit.</text>
+    </svg>
+    <figcaption>Test d'intégration « lose one update without a lock » : il finit vraiment à 10 sur MySQL 8.4.</figcaption>
+  </figure>
+</section>
+
+<!-- ───────────────────────────── 5 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">5</span>Lectures verrouillantes</h2>
+  <p class="lead">Lire la dernière ligne validée et la garder verrouillée jusqu'au COMMIT : la seconde requête attend son tour.</p>
+  <figure>
+    <svg viewBox="0 0 760 210" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="lk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#94a3b8"/></marker>
+        <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fffbeb"/><line x1="0" y1="0" x2="0" y2="8" stroke="#fcd34d" stroke-width="3"/></pattern></defs>
+      <text x="10" y="46" font-size="12" font-weight="700" fill="#2563eb">A  (+10)</text>
+      <text x="10" y="122" font-size="12" font-weight="700" fill="#d97706">B  (+10)</text>
+      <rect x="90" y="26" width="170" height="32" rx="8" fill="#2563eb"/><text x="175" y="47" font-size="11" text-anchor="middle" fill="#fff">FOR UPDATE → 0 🔒</text>
+      <rect x="270" y="26" width="190" height="32" rx="8" fill="#eff6ff" stroke="#2563eb"/><text x="365" y="47" font-size="11" text-anchor="middle">écrit 10 · COMMIT</text>
+      <rect x="150" y="102" width="320" height="32" rx="8" fill="url(#hatch)" stroke="#d97706" stroke-dasharray="5 4"/><text x="310" y="123" font-size="11" text-anchor="middle" fill="#92400e" font-weight="600">FOR UPDATE … attend le verrou de A</text>
+      <rect x="480" y="102" width="130" height="32" rx="8" fill="#d97706"/><text x="545" y="123" font-size="11" text-anchor="middle" fill="#fff">→ lit 10 🔒</text>
+      <rect x="620" y="102" width="130" height="32" rx="8" fill="#fffbeb" stroke="#d97706"/><text x="685" y="123" font-size="11" text-anchor="middle">écrit 20 · COMMIT</text>
+      <path d="M460 50 C 475 70, 478 90, 480 100" stroke="#059669" stroke-width="2" fill="none" stroke-dasharray="4 3"/>
+      <text x="486" y="78" font-size="10" fill="#047857">verrou libéré au COMMIT</text>
+      <path d="M90 80 L748 80" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#lk)"/>
+      <rect x="440" y="160" width="310" height="36" rx="8" fill="#ecfdf5" stroke="#059669"/>
+      <text x="595" y="183" font-size="12" text-anchor="middle" font-weight="700" fill="#065f46">total final 20 — rien de perdu</text>
+    </svg>
+    <figcaption>Test d'intégration « take turns with SELECT … FOR UPDATE » : il finit à 20.</figcaption>
+  </figure>
+
+  <div class="grid2">
+    <div class="card" style="background:var(--db-bg);border-color:#ddd6fe">
+      <h3><code>SELECT … FOR UPDATE</code> — exclusif (X)</h3>
+      <p>On lit une ligne <b>pour la modifier</b>, ou pour décider d'une écriture : compteurs, quotas, « est-ce encore libre ? », un agrégat chargé pour être enregistré.</p>
+    </div>
+    <div class="card">
+      <h3><code>SELECT … FOR SHARE</code> — partagé (S)</h3>
+      <p>La ligne doit <b>rester telle quelle</b> pendant qu'on écrit ailleurs, et d'autres peuvent avoir besoin de la même : « le parent existe toujours pendant que j'insère l'enfant ». Ancienne syntaxe : <code>LOCK IN SHARE MODE</code>.</p>
+    </div>
+  </div>
+  <figure>
+    <svg viewBox="0 0 760 150" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <text x="120" y="20" font-size="11" font-weight="700" fill="#475569" text-anchor="middle">détenu \ voulu →</text>
+      <g font-size="11" font-weight="600" text-anchor="middle">
+        <text x="300" y="20">SELECT simple</text><text x="440" y="20">FOR SHARE (S)</text><text x="580" y="20">FOR UPDATE · UPDATE (X)</text>
+        <text x="120" y="58">aucun</text><text x="120" y="96">verrou S</text><text x="120" y="134">verrou X</text>
+      </g>
+      <g font-size="10.5" text-anchor="middle" font-weight="600">
+        <rect x="235" y="36" width="130" height="32" rx="6" fill="#d1fae5"/><text x="300" y="56" fill="#065f46">passe</text>
+        <rect x="375" y="36" width="130" height="32" rx="6" fill="#d1fae5"/><text x="440" y="56" fill="#065f46">passe</text>
+        <rect x="515" y="36" width="130" height="32" rx="6" fill="#d1fae5"/><text x="580" y="56" fill="#065f46">passe</text>
+        <rect x="235" y="74" width="130" height="32" rx="6" fill="#d1fae5"/><text x="300" y="94" fill="#065f46">passe (snapshot)</text>
+        <rect x="375" y="74" width="130" height="32" rx="6" fill="#d1fae5"/><text x="440" y="94" fill="#065f46">passe</text>
+        <rect x="515" y="74" width="130" height="32" rx="6" fill="#fef3c7"/><text x="580" y="94" fill="#92400e">attend</text>
+        <rect x="235" y="112" width="130" height="32" rx="6" fill="#d1fae5"/><text x="300" y="132" fill="#065f46">passe (snapshot)</text>
+        <rect x="375" y="112" width="130" height="32" rx="6" fill="#fef3c7"/><text x="440" y="132" fill="#92400e">attend</text>
+        <rect x="515" y="112" width="130" height="32" rx="6" fill="#fef3c7"/><text x="580" y="132" fill="#92400e">attend</text>
+      </g>
+      <text x="660" y="96" font-size="9" fill="#64748b">MVCC : une lecture</text><text x="660" y="110" font-size="9" fill="#64748b">simple n'attend pas</text>
+    </svg>
+    <figcaption>Compatibilité des verrous sur une ligne. Seules les lectures verrouillantes et les écritures font la queue.</figcaption>
+  </figure>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Bon à savoir</h3>
+  <ul>
+    <li><b>Un verrou dure jusqu'au COMMIT ou au ROLLBACK.</b> En autocommit, un <code>FOR UPDATE</code> est relâché aussitôt — inutile.
+      C'est pourquoi <code>uow.lock()</code> de PFA ne fait rien hors d'une transaction.</li>
+    <li><b>InnoDB verrouille des enregistrements d'index.</b> <code>WHERE ID = ?</code> verrouille un enregistrement ; un <code>WHERE</code> sans index utilisable parcourt — et verrouille — toute la table. Toujours verrouiller par clé.</li>
+    <li><b>Gap locks et next-key locks.</b> En REPEATABLE READ, une lecture verrouillante sur une plage verrouille aussi les trous entre les enregistrements, pour que personne n'y insère. On ne peut pas verrouiller une ligne qui n'existe pas encore — seulement le trou où elle irait, si un index couvre ces colonnes.</li>
+    <li><b>L'attente a une limite :</b> <code>innodb_lock_wait_timeout</code>, 50 s par défaut, puis l'erreur <b>1205</b>. Par défaut, seule cette instruction est annulée ; PFA annule toute la transaction et la rejoue une fois.</li>
+  </ul>
+
+  <h3>Pas de ligne à verrouiller ? Verrouiller le parent</h3>
+  <p><code>Categories</code> n'a pas de clé unique sur <code>(userID, name)</code> : deux onglets qui saisissent la même nouvelle catégorie
+    n'ont donc aucun enregistrement à se disputer. <code>findOrCreate</code> verrouille à la place <b>la ligne <code>Users</code> du propriétaire</b>.</p>
+  <figure>
+    <svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="lp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#7c3aed"/></marker></defs>
+      <rect x="300" y="14" width="160" height="46" rx="10" fill="#7c3aed"/><text x="380" y="34" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">Users · u1</text><text x="380" y="51" font-size="10" text-anchor="middle" fill="#ddd6fe">FOR UPDATE : un à la fois</text>
+      <rect x="20" y="96" width="290" height="88" rx="10" fill="#eff6ff" stroke="#2563eb"/>
+      <text x="165" y="116" font-size="11.5" text-anchor="middle" font-weight="700" fill="#1e3a8a">onglet A · findOrCreate « Courses »</text>
+      <text x="165" y="136" font-size="10.5" text-anchor="middle">1. verrouille la ligne Users ✓</text>
+      <text x="165" y="153" font-size="10.5" text-anchor="middle">2. cherche par nom → rien</text>
+      <text x="165" y="170" font-size="10.5" text-anchor="middle">3. INSERT · COMMIT</text>
+      <rect x="450" y="96" width="290" height="88" rx="10" fill="#fffbeb" stroke="#d97706"/>
+      <text x="595" y="116" font-size="11.5" text-anchor="middle" font-weight="700" fill="#78350f">onglet B · findOrCreate « Courses »</text>
+      <text x="595" y="136" font-size="10.5" text-anchor="middle">1. verrouille Users … attend A</text>
+      <text x="595" y="153" font-size="10.5" text-anchor="middle">2. cherche par nom → <tspan font-weight="700" fill="#047857">la catégorie de A</tspan></text>
+      <text x="595" y="170" font-size="10.5" text-anchor="middle">3. rien à insérer · COMMIT</text>
+      <path d="M200 96 L330 62" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#lp)"/>
+      <path d="M560 96 L430 62" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#lp)"/>
+    </svg>
+    <figcaption>La première lecture simple de B a lieu après qu'il a obtenu le verrou : son snapshot contient donc déjà le commit de A. Test d'intégration : une seule catégorie.</figcaption>
+  </figure>
+
+  <h3>Les autres façons de sortir du « lire puis écrire »</h3>
+  <table>
+    <tr><th>Technique</th><th>Comment</th><th>Quand</th></tr>
+    <tr><td>Mise à jour atomique</td><td><code>UPDATE … SET n = n + 1</code> — aucune lecture</td><td>Un compteur, rien d'autre à décider.</td></tr>
+    <tr><td>Contrainte d'unicité</td><td>Laisser la base refuser le doublon</td><td>« Un seul par clé » (magasins, types de produit, emails).</td></tr>
+    <tr><td>Verrouillage optimiste</td><td>Colonne <code>version</code> ; <code>UPDATE … WHERE ID = ? AND version = ?</code> ; 0 ligne = quelqu'un a été plus rapide</td><td>Éditions longues (un formulaire ouvert des minutes) où l'on ne peut pas tenir un verrou.</td></tr>
+    <tr><td><b>Verrouillage pessimiste</b></td><td><code>SELECT … FOR UPDATE</code> dans la transaction</td><td><b>PFA</b> : des requêtes courtes qui lisent, décident, écrivent.</td></tr>
+  </table>
+</section>
+
+<!-- ───────────────────────────── 6 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">6</span>Deadlocks et rejeux</h2>
+  <p class="lead">Deux transactions tiennent chacune ce que l'autre attend. InnoDB casse le cycle ; la victime réessaie.</p>
+  <figure>
+    <svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs>
+        <marker id="dA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2563eb"/></marker>
+        <marker id="dB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#d97706"/></marker>
+      </defs>
+      <!-- cycle -->
+      <rect x="20" y="20" width="130" height="50" rx="10" fill="#2563eb"/><text x="85" y="50" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">requête A</text>
+      <rect x="20" y="170" width="130" height="50" rx="10" fill="#d97706"/><text x="85" y="200" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">requête B</text>
+      <rect x="250" y="20" width="110" height="50" rx="10" fill="#7c3aed"/><text x="305" y="50" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">ligne x</text>
+      <rect x="250" y="170" width="110" height="50" rx="10" fill="#7c3aed"/><text x="305" y="200" font-size="13" text-anchor="middle" fill="#fff" font-weight="700">ligne y</text>
+      <path d="M248 45 L152 45" stroke="#2563eb" stroke-width="2.5" marker-end="url(#dA)"/><text x="200" y="38" font-size="10" text-anchor="middle" fill="#1e40af">tenue par</text>
+      <path d="M248 195 L152 195" stroke="#d97706" stroke-width="2.5" marker-end="url(#dB)"/><text x="200" y="214" font-size="10" text-anchor="middle" fill="#92400e">tenue par</text>
+      <path d="M100 72 C 160 120, 200 150, 250 182" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="6 4" fill="none" marker-end="url(#dA)"/>
+      <text x="138" y="128" font-size="10" fill="#1e40af">A attend y</text>
+      <path d="M100 168 C 160 120, 200 90, 250 60" stroke="#d97706" stroke-width="2.5" stroke-dasharray="6 4" fill="none" marker-end="url(#dB)"/>
+      <text x="186" y="108" font-size="10" fill="#92400e">B attend x</text>
+      <circle cx="305" cy="120" r="20" fill="#fff" stroke="#dc2626" stroke-width="2"/><text x="305" y="126" font-size="17" text-anchor="middle" fill="#dc2626" font-weight="700">⟲</text>
+      <!-- resolution -->
+      <rect x="400" y="20" width="350" height="200" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="575" y="44" font-size="12.5" text-anchor="middle" font-weight="700">Ce qui se passe ensuite</text>
+      <g font-size="11">
+        <circle cx="424" cy="72" r="10" fill="#7c3aed"/><text x="424" y="76" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">1</text>
+        <text x="442" y="76">le détecteur d'InnoDB voit le cycle aussitôt</text>
+        <circle cx="424" cy="104" r="10" fill="#dc2626"/><text x="424" y="108" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">2</text>
+        <text x="442" y="108">annule la moins coûteuse — B : erreur <tspan font-weight="700">1213</tspan></text>
+        <circle cx="424" cy="136" r="10" fill="#2563eb"/><text x="424" y="140" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">3</text>
+        <text x="442" y="140">A obtient y, termine, fait son COMMIT</text>
+        <circle cx="424" cy="168" r="10" fill="#d97706"/><text x="424" y="172" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">4</text>
+        <text x="442" y="172">PFA rejoue toute la transaction de B, une fois</text>
+        <circle cx="424" cy="200" r="10" fill="#059669"/><text x="424" y="204" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">5</text>
+        <text x="442" y="204">B passe : les deux validées, un <tspan font-family="Menlo" font-size="10">warn</tspan> loggé</text>
+      </g>
+    </svg>
+    <figcaption>Le test d'intégration « retries the deadlock victim once » construit exactement ce cycle sur deux lignes de catégories.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card"><h3>Rejouer — mais avec soin</h3>
+      <ul><li>Un deadlock sous concurrence est <b>normal</b>, pas un bug.</li>
+        <li>Rejouer <b>toute</b> la transaction, jamais une seule instruction : tout ce qu'elle a lu a pu changer.</li>
+        <li><b>Une fois.</b> Un second deadlock d'affilée, c'est une vraie contention : prévenir l'utilisateur.</li></ul></div>
+    <div class="card"><h3>Les rendre rares</h3>
+      <ul><li>Verrouiller dans le <b>même ordre</b> partout (fusions du catalogue : source, puis cible).</li>
+        <li>Garder les transactions <b>courtes</b> : pas de HTTP, d'OCR ni d'I/O fichier dedans.</li>
+        <li>Verrouiller <b>par clé primaire</b>. <code>SHOW ENGINE INNODB STATUS</code> montre le dernier deadlock.</li></ul></div>
+  </div>
+</section>
+
+<!-- ───────────────────────────── 7 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">7</span>Prisma : trois façons d'ouvrir une transaction</h2>
+  <p class="lead">Prisma ne montre jamais BEGIN. Il est pourtant là — parfois là où personne ne le remarque.</p>
+  <table>
+    <tr><th>Forme</th><th>Code</th><th>Une lecture peut-elle décider de l'écriture suivante ?</th></tr>
+    <tr><td>Écriture imbriquée</td><td><code>spendingGroups.create({ data: { spendings: { create: […] } } })</code></td><td>Non — un seul appel, transaction implicite</td></tr>
+    <tr><td>Batch</td><td><code>$transaction([ q1, q2, q3 ])</code></td><td>Non — chaque requête est construite avant que la première ne s'exécute</td></tr>
+    <tr><td><b>Interactive</b></td><td><code>$transaction(async (tx) =&gt; { … })</code></td><td><b>Oui</b> — et elle peut verrouiller avec <code>tx.$queryRaw</code></td></tr>
+  </table>
+<pre><span class="k">await</span> prisma.<span class="t">$transaction</span>(<span class="k">async</span> (tx) =&gt; {
+  <span class="k">const</span> [row] = <span class="k">await</span> tx.<span class="t">$queryRaw</span>`
+    SELECT initialAmount FROM Dashboards WHERE ID = ${id} FOR UPDATE`;     <span class="c">// verrouillée</span>
+  <span class="k">await</span> tx.dashboards.<span class="t">update</span>({
+    where: { ID: id },
+    data: { initialAmount: row.initialAmount + <span class="s">10</span> },
+  });
+}, { isolationLevel: <span class="s">RepeatableRead</span>, maxWait: <span class="s">5_000</span>, timeout: <span class="s">15_000</span> });</pre>
+  <figure>
+    <svg viewBox="0 0 760 230" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="pq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
+      <g font-size="11.5" font-weight="700" text-anchor="middle">
+        <rect x="20" y="10" width="150" height="34" rx="8" fill="#eef2ff" stroke="#818cf8"/><text x="95" y="32" fill="#3730a3">le callback</text>
+        <rect x="305" y="10" width="150" height="34" rx="8" fill="#f1f5f9" stroke="#94a3b8"/><text x="380" y="32">Prisma</text>
+        <rect x="590" y="10" width="150" height="34" rx="8" fill="#7c3aed"/><text x="665" y="32" fill="#fff">MySQL · 1 connexion</text>
+      </g>
+      <g stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"><path d="M95 44 L95 222"/><path d="M380 44 L380 222"/><path d="M665 44 L665 222"/></g>
+      <g font-size="10.5" stroke-width="1.6">
+        <path d="M380 62 L663 62" stroke="#475569" marker-end="url(#pq)"/><text x="522" y="57" text-anchor="middle">prend une connexion du pool (≤ maxWait)</text>
+        <path d="M380 88 L663 88" stroke="#475569" marker-end="url(#pq)"/><text x="522" y="83" text-anchor="middle">SET TRANSACTION ISOLATION LEVEL … · BEGIN</text>
+        <path d="M380 114 L97 114" stroke="#475569" marker-end="url(#pq)"/><text x="238" y="109" text-anchor="middle">appelle le callback avec tx (lié à elle)</text>
+        <path d="M95 140 L663 140" stroke="#2563eb" marker-end="url(#pq)"/><text x="380" y="135" text-anchor="middle" fill="#1e40af">tx.$queryRaw … FOR UPDATE · tx.dashboards.update …</text>
+        <path d="M95 166 L378 166" stroke="#475569" marker-end="url(#pq)"/><text x="238" y="161" text-anchor="middle">se résout / lève</text>
+        <path d="M380 192 L663 192" stroke="#059669" marker-end="url(#pq)"/><text x="522" y="187" text-anchor="middle" fill="#047857">COMMIT — ou ROLLBACK (throw, ou timeout : P2028)</text>
+      </g>
+    </svg>
+    <figcaption>La transaction interactive, déroulée.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card" style="background:var(--bad-bg);border-color:#fecaca"><h3>Piège 1 — <code>prisma</code> au lieu de <code>tx</code></h3>
+      <p>Dans le callback, <code>prisma.x.create()</code> prend une autre connexion du pool : hors de la transaction, aveugle à ses lignes, jamais annulé avec elle (§2). PFA supprime le piège (§8).</p></div>
+    <div class="card" style="background:var(--b-bg);border-color:#fde68a"><h3>Piège 2 — pas de <code>findMany({ lock })</code></h3>
+      <p>Une lecture verrouillante, c'est du SQL brut : <code>tx.$queryRaw</code> avec le tag <code>Prisma.sql</code>. Ses valeurs <code>${}</code> sont des paramètres liés, jamais concaténés : pas d'injection.</p></div>
+  </div>
+</section>
+
+<!-- ───────────────────────────── 8 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">8</span>PFA avant et après PFA-341</h2>
+  <p class="lead">Chaque <code>save()</code> était atomique. Le cas d'usage autour, c'était trois transactions.</p>
+  <figure>
+    <svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <text x="185" y="22" font-size="13" text-anchor="middle" font-weight="700" fill="#991b1b">Avant — EditSpendingGroup</text>
+      <text x="575" y="22" font-size="13" text-anchor="middle" font-weight="700" fill="#065f46">Après</text>
+      <g font-size="11" text-anchor="middle">
+        <rect x="20" y="40" width="330" height="40" rx="9" fill="#fef2f2" stroke="#fca5a5"/><text x="185" y="58" font-weight="600">groups.byId()</text><text x="185" y="73" fill="#991b1b" font-size="10">autocommit · sans verrou</text>
+        <rect x="20" y="92" width="330" height="40" rx="9" fill="#fef2f2" stroke="#fca5a5"/><text x="185" y="110" font-weight="600">resolveLineCategories() — INSERT possible</text><text x="185" y="125" fill="#991b1b" font-size="10">autocommit · reste si le save échoue</text>
+        <rect x="20" y="144" width="330" height="40" rx="9" fill="#fef2f2" stroke="#fca5a5"/><text x="185" y="162" font-weight="600">groups.save() — $transaction([…])</text><text x="185" y="177" fill="#991b1b" font-size="10">sa propre transaction</text>
+        <rect x="20" y="196" width="330" height="36" rx="9" fill="#fff" stroke="#cbd5e1"/><text x="185" y="219">events.publish()</text>
+      </g>
+      <rect x="400" y="34" width="350" height="160" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+      <text x="415" y="52" font-size="10" fill="#047857" font-weight="700">uow.run — BEGIN … COMMIT, rejoué 1 fois sur 1213/1205</text>
+      <g font-size="11" text-anchor="middle">
+        <rect x="420" y="62" width="310" height="36" rx="8" fill="#fff" stroke="#6ee7b7"/><text x="575" y="79" font-weight="600">groups.byId()</text><text x="575" y="92" font-size="9.5" fill="#6d28d9">🔒 groupe + lignes FOR UPDATE</text>
+        <rect x="420" y="104" width="310" height="36" rx="8" fill="#fff" stroke="#6ee7b7"/><text x="575" y="121" font-weight="600">resolveLineCategories()</text><text x="575" y="134" font-size="9.5" fill="#6d28d9">🔒 ligne Users · rejoint la transaction</text>
+        <rect x="420" y="146" width="310" height="36" rx="8" fill="#fff" stroke="#6ee7b7"/><text x="575" y="163" font-weight="600">groups.save()</text><text x="575" y="176" font-size="9.5" fill="#047857">rejoint la transaction</text>
+        <rect x="420" y="200" width="310" height="36" rx="9" fill="#fff" stroke="#cbd5e1"/><text x="575" y="223">events.publish() — seulement après COMMIT</text>
+      </g>
+    </svg>
+  </figure>
+<pre><span class="c">// edit-spending-group.use-case.ts — après</span>
+<span class="k">async</span> execute(command: EditSpendingGroupCommand) {
+  <span class="c">// BEGIN … COMMIT autour de l'ancien corps, inchangé</span>
+  <span class="k">const</span> group = <span class="k">await this</span>.uow.<span class="t">run</span>(() =&gt; <span class="k">this</span>.edited(command));
+  <span class="c">// seulement après le commit : un handler ne voit jamais de rollback</span>
+  <span class="k">await this</span>.events.<span class="t">publish</span>(group.pullEvents());
+  <span class="k">return</span> { success: <span class="s">true</span> };
+}
+
+<span class="c">// prisma-spending-group.repository.ts — après</span>
+<span class="k">async</span> byId(id: <span class="t">string</span>, ownerId: <span class="t">string</span>) {
+  <span class="k">await this</span>.uow.<span class="t">lock</span>(Prisma.sql`
+    SELECT ID FROM SpendingGroups WHERE ID = ${id} AND userID = ${ownerId} FOR UPDATE`);
+  <span class="k">await this</span>.uow.<span class="t">lock</span>(Prisma.sql`
+    SELECT ID FROM Spendings WHERE groupID = ${id} AND userID = ${ownerId} FOR UPDATE`);
+  <span class="c">// lecture après le verrou : les dernières données validées</span>
+  <span class="k">const</span> row = <span class="k">await this</span>.db.spendingGroups.<span class="t">findFirst</span>(…);
+  …
+}</pre>
+</section>
+
+<section class="page">
+  <div class="keep"><h3 style="margin-top:0">L'adapter : une transaction, transportée sans paramètre</h3>
+<pre><span class="k">export class</span> <span class="t">PrismaUnitOfWork</span> <span class="k">extends</span> <span class="t">UnitOfWork</span> {
+  <span class="k">private readonly</span> open = <span class="k">new</span> <span class="t">AsyncLocalStorage</span>&lt;Db&gt;();
+
+  <span class="c">// tx dans une unit of work, le client simple en dehors</span>
+  <span class="k">get</span> db(): Db { <span class="k">return this</span>.open.getStore() ?? <span class="k">this</span>.prisma; }
+
+  <span class="k">async</span> run&lt;T&gt;(work: () =&gt; Promise&lt;T&gt;) {
+    <span class="k">if</span> (<span class="k">this</span>.open.getStore()) <span class="k">return</span> work();                       <span class="c">// imbriqué : rejoint</span>
+    <span class="k">try</span> {
+      <span class="k">return await</span> <span class="t">retryOnLockConflict</span>(() =&gt; <span class="k">this</span>.transaction(work), logRetry);
+    } <span class="k">catch</span> (error) {
+      <span class="k">if</span> (!<span class="t">isDatabaseError</span>(error)) <span class="k">throw</span> error;     <span class="c">// erreur de domaine, bug : tel quel</span>
+      <span class="k">this</span>.logger.error({ err: error, <span class="s">"error.code"</span>: <span class="s">"TRANSACTION_ABORTED"</span> },
+        <span class="s">"transaction rolled back"</span>);
+      <span class="k">throw new</span> <span class="t">TransactionAborted</span>();               <span class="c">// → 409 { code: "TRANSACTION_ABORTED" }</span>
+    }
+  }
+
+  <span class="k">private</span> transaction&lt;T&gt;(work: () =&gt; Promise&lt;T&gt;) {
+    <span class="k">return this</span>.prisma.<span class="t">$transaction</span>((tx) =&gt; <span class="k">this</span>.open.<span class="t">run</span>(tx, work), {
+      isolationLevel: <span class="s">RepeatableRead</span>, maxWait: <span class="s">5_000</span>, timeout: <span class="s">15_000</span>,
+    });
+  }
+}</pre></div>
+  <figure>
+    <svg viewBox="0 0 760 170" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="al" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
+      <rect x="10" y="10" width="740" height="150" rx="12" fill="#f5f3ff" stroke="#c4b5fd"/>
+      <text x="26" y="32" font-size="11" font-weight="700" fill="#6d28d9">AsyncLocalStorage — garde tx pour chaque await de la chaîne d'appels de cette requête</text>
+      <g font-size="11" text-anchor="middle">
+        <rect x="30" y="56" width="150" height="40" rx="8" fill="#eef2ff" stroke="#818cf8"/><text x="105" y="74" font-weight="600">cas d'usage</text><text x="105" y="88" font-size="9.5" fill="#4338ca">uow.run(…)</text>
+        <rect x="220" y="56" width="150" height="40" rx="8" fill="#fff" stroke="#cbd5e1"/><text x="295" y="74" font-weight="600">CategoryLookup</text><text x="295" y="88" font-size="9.5" fill="#64748b">un autre contexte</text>
+        <rect x="410" y="56" width="150" height="40" rx="8" fill="#fff" stroke="#cbd5e1"/><text x="485" y="74" font-weight="600">repositories</text><text x="485" y="88" font-size="9.5" fill="#64748b">this.db → tx</text>
+        <rect x="600" y="56" width="130" height="40" rx="8" fill="#7c3aed"/><text x="665" y="80" fill="#fff" font-weight="700">une connexion</text>
+      </g>
+      <g stroke="#475569" stroke-width="1.6"><path d="M180 76 L218 76" marker-end="url(#al)"/><path d="M370 76 L408 76" marker-end="url(#al)"/><path d="M560 76 L598 76" marker-end="url(#al)"/></g>
+      <text x="380" y="126" font-size="10.5" text-anchor="middle" fill="#334155">Aucun repository ne reçoit tx en paramètre, aucun ne peut prendre le mauvais client : le piège du §7 est impossible.</text>
+      <text x="380" y="144" font-size="10.5" text-anchor="middle" fill="#334155">Un run imbriqué (findOrCreate dans RecordSpending) rejoint la même transaction au lieu d'en ouvrir une seconde.</text>
+    </svg>
+  </figure>
+  <div class="callout ok"><b>Et l'utilisateur ?</b> Le hook d'erreur de mutation global du front reconnaît <code>code: "TRANSACTION_ABORTED"</code>
+    sur n'importe quelle mutation et affiche un seul toast : « Opération non effectuée, rien n'a été modifié. Réessayer. »</div>
+</section>
+
+<!-- ───────────────────────────── PART II ───────────────────────────── -->
+<section class="page" style="break-before:page;margin-top:0">
+  <div class="eyebrow" style="font-size:8.5pt;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:2mm">Partie II — Référence</div>
+  <h2><span class="num">9</span>Le mécanisme</h2>
+  <p class="lead">Qui fait quoi, et où ça vit.</p>
+  <figure>
+    <svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="me" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
+      <g font-size="11" text-anchor="middle">
+        <rect x="20" y="20" width="170" height="48" rx="9" fill="#eef2ff" stroke="#818cf8"/><text x="105" y="40" font-weight="700" fill="#3730a3">cas d'usage</text><text x="105" y="57" font-size="9.5" fill="#4338ca">couche application</text>
+        <rect x="250" y="20" width="200" height="48" rx="9" fill="#f1f5f9" stroke="#334155"/><text x="350" y="40" font-weight="700">UnitOfWork (port)</text><text x="350" y="57" font-size="9.5" fill="#475569">shared-kernel · run(work)</text>
+        <rect x="510" y="20" width="230" height="48" rx="9" fill="#7c3aed"/><text x="625" y="40" font-weight="700" fill="#fff">PrismaUnitOfWork</text><text x="625" y="57" font-size="9.5" fill="#ddd6fe">platform/prisma · db · lock() · retry</text>
+        <rect x="510" y="110" width="230" height="44" rx="9" fill="#fff" stroke="#cbd5e1"/><text x="625" y="130" font-weight="600">repositories</text><text x="625" y="146" font-size="9.5" fill="#64748b">requêtent via uow.db</text>
+        <rect x="510" y="196" width="230" height="44" rx="9" fill="#f5f3ff" stroke="#c4b5fd"/><text x="625" y="216" font-weight="600" fill="#6d28d9">MySQL · InnoDB</text><text x="625" y="232" font-size="9.5" fill="#6d28d9">REPEATABLE READ · FOR UPDATE</text>
+        <rect x="250" y="110" width="200" height="44" rx="9" fill="#fef2f2" stroke="#dc2626"/><text x="350" y="130" font-weight="600" fill="#991b1b">TransactionAborted</text><text x="350" y="146" font-size="9.5" fill="#b91c1c">409 · code TRANSACTION_ABORTED</text>
+        <rect x="250" y="196" width="200" height="44" rx="9" fill="#fff" stroke="#cbd5e1"/><text x="350" y="216" font-weight="600">AllExceptionsFilter</text><text x="350" y="232" font-size="9.5" fill="#64748b">erreur de domaine → HTTP</text>
+        <rect x="20" y="196" width="170" height="44" rx="9" fill="#ecfdf5" stroke="#059669"/><text x="105" y="216" font-weight="600" fill="#065f46">front · toast</text><text x="105" y="232" font-size="9.5" fill="#047857">isTransactionAborted()</text>
+        <rect x="20" y="110" width="170" height="44" rx="9" fill="#fff" stroke="#cbd5e1"/><text x="105" y="130" font-weight="600">événements de domaine</text><text x="105" y="146" font-size="9.5" fill="#64748b">publiés après COMMIT</text>
+      </g>
+      <g stroke="#475569" stroke-width="1.6" fill="none">
+        <path d="M190 44 L248 44" marker-end="url(#me)"/>
+        <path d="M450 44 L508 44" marker-end="url(#me)"/>
+        <path d="M625 68 L625 108" marker-end="url(#me)"/>
+        <path d="M625 154 L625 194" marker-end="url(#me)"/>
+        <path d="M560 68 L420 108" stroke="#dc2626" marker-end="url(#me)"/>
+        <path d="M350 154 L350 194" stroke="#dc2626" marker-end="url(#me)"/>
+        <path d="M250 218 L192 218" stroke="#dc2626" marker-end="url(#me)"/>
+        <path d="M105 68 L105 108" marker-end="url(#me)"/>
+      </g>
+      <text x="479" y="14" font-size="9.5" text-anchor="middle" fill="#64748b">implémente</text>
+      <text x="634" y="92" font-size="9.5" fill="#64748b">tx via AsyncLocalStorage</text>
+      <text x="452" y="96" font-size="9.5" fill="#b91c1c" text-anchor="end">échoue après le rejeu</text>
+      <text x="380" y="280" font-size="10.5" text-anchor="middle" fill="#334155">Règles : run imbriqué rejoint · événements après run · repositories via uow.db · lire pour modifier ⇒ verrou d'abord.</text>
+    </svg>
+  </figure>
+  <table class="small">
+    <tr><th>Pièce</th><th>Où</th><th>Rôle</th></tr>
+    <tr><td><code>UnitOfWork</code></td><td><code>src/shared-kernel/unit-of-work.ts</code></td><td>Port : <code>run(work)</code>.</td></tr>
+    <tr><td><code>PrismaUnitOfWork</code></td><td><code>src/platform/prisma/prisma-unit-of-work.ts</code></td><td>REPEATABLE READ, <code>maxWait</code> 5 s, <code>timeout</code> 15 s ; <code>db</code>, <code>lock()</code>, rejeu, mapping. Global via <code>PrismaModule</code>.</td></tr>
+    <tr><td><code>transaction-errors.ts</code></td><td><code>src/platform/prisma/</code></td><td>Pur : <code>isLockConflict</code>, <code>isDatabaseError</code>, <code>retryOnLockConflict</code>.</td></tr>
+    <tr><td><code>TransactionAborted</code>, <code>ERROR_CODE</code></td><td><code>src/shared-kernel/transaction-aborted.ts</code></td><td>Le 409 que reçoit le client.</td></tr>
+    <tr><td><code>InlineUnitOfWork</code></td><td><code>src/shared-kernel/testing/</code></td><td>Tests unitaires : exécute le travail, compte les exécutions.</td></tr>
+    <tr><td><code>isTransactionAborted</code></td><td><code>front/src/lib/apiErrorCode.ts</code></td><td>Reconnaissance côté front ; texte dans <code>front/src/text/*/common.ts</code>.</td></tr>
+  </table>
+</section>
+
+<!-- ───────────────────────────── 10 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">10</span>Audit des écritures multi-étapes de PFA</h2>
+  <p class="lead">Toute écriture de plus d'une instruction, ou dont l'écriture dépend d'une lecture.</p>
+  <table class="small">
+    <tr><th>Opération</th><th>Étapes</th><th>Pourquoi</th><th>Verrous</th></tr>
+    <tr><td><code>RecordSpending</code></td><td>trouver ou créer la catégorie → insérer la dépense</td><td>Pas de catégorie orpheline.</td><td>ligne <code>Users</code> du propriétaire</td></tr>
+    <tr><td><code>ReviseSpending</code></td><td>charger → éventuellement une catégorie → mettre à jour</td><td>La lecture décide.</td><td>ligne <code>Spendings</code></td></tr>
+    <tr><td><code>DeleteSpending</code></td><td>supprimer la ligne → supprimer le groupe si c'était la dernière</td><td>Deux suppressions de la dernière ligne laisseraient un groupe vide.</td><td><code>Spendings</code>, puis ligne <code>SpendingGroups</code></td></tr>
+    <tr><td><code>CreateSpendingGroup</code></td><td>catégories → groupe → lignes</td><td>Tout ou rien.</td><td>ligne <code>Users</code> si une catégorie est créée</td></tr>
+    <tr><td><code>EditSpendingGroup</code></td><td>charger → catégories → mettre à jour / supprimer / insérer des lignes</td><td>Deux onglets s'écraseraient.</td><td>groupe + ses lignes</td></tr>
+    <tr><td><code>MergeSpendingsIntoGroup</code></td><td>charger les dépenses → créer le groupe → déplacer → supprimer les groupes vidés</td><td>Deux fusions prendraient la même dépense.</td><td>les lignes <code>Spendings</code> choisies</td></tr>
+    <tr><td><code>Ungroup…</code>, <code>DeleteSpendingGroup</code></td><td>charger → mettre à jour ou supprimer les lignes → supprimer le groupe</td><td>Tout ou rien ; la lecture décide.</td><td>groupe + ses lignes</td></tr>
+    <tr><td><code>CategoriesService.remove</code></td><td>propriété → détacher dépenses, récurrences → supprimer</td><td>Les clés tiennent au commit.</td><td>— (le DELETE verrouille)</td></tr>
+    <tr><td><code>CategoriesService.findOrCreate</code></td><td>chercher par nom → insérer si absent</td><td>Un même nom saisi dans deux onglets.</td><td>ligne <code>Users</code> du propriétaire</td></tr>
+    <tr><td><code>RecurringsService</code> add, edit, copy</td><td>catégorie → insert/update ; lire le mois précédent → insert</td><td>Tout ou rien.</td><td>ligne <code>Users</code> si une catégorie est créée</td></tr>
+    <tr><td><code>MonthlyBudgetService.revise</code></td><td>charger → mettre à jour</td><td>La lecture décide.</td><td>ligne <code>Dashboards</code></td></tr>
+    <tr><td><code>StoresService</code>, <code>ProductTypesService</code> rename, merge, remove</td><td>propriété, « utilisé ? » → mettre à jour / déplacer / supprimer</td><td>Un achat pourrait être rattaché entre la vérification et la suppression ; le contrôle de FK d'un enfant attend le verrou X du parent.</td><td><code>Stores</code> / <code>ProductTypes</code>, source puis cible</td></tr>
+    <tr><td><code>ProductTypesService.resolve</code></td><td>upsert de chaque nom</td><td>Tous ou aucun.</td><td>— (clé unique)</td></tr>
+    <tr><td><code>ReceiptLinesService.save</code></td><td>vérifier la dépense → types → magasin → retirer la proposition → remplacer les lignes → fixer le magasin</td><td>Cinq tables ; deux enregistrements s'entrelaceraient.</td><td>ligne <code>Spendings</code></td></tr>
+    <tr><td><code>purgeSyntheticAccounts</code></td><td>sept <code>deleteMany</code></td><td>Tout ou rien.</td><td>batch <code>$transaction([…])</code>, inchangé</td></tr>
+  </table>
+  <div class="keep"><h3>Laissés de côté, exprès</h3>
+  <table class="small">
+    <tr><th>Opération</th><th>Pourquoi pas</th></tr>
+    <tr><td>Écritures en une instruction (exceptionnels, inscription, langue…)</td><td>Une instruction est atomique. La course de l'inscription est fermée par la clé unique sur <code>Users.email</code>.</td></tr>
+    <tr><td>Fichiers de reçus</td><td>Un système de fichiers ne sait pas faire de rollback. L'ordre suffit : écrire le fichier, y faire pointer les lignes, libérer l'ancien seulement s'il n'est plus référencé.</td></tr>
+    <tr><td>File de lecture de reçus en masse</td><td><code>createMany({ skipDuplicates })</code> sur une clé unique ; l'OCR ne tourne jamais dans une transaction.</td></tr>
+    <tr><td>Analytics, recherche, listes</td><td>Lectures seules.</td></tr>
+  </table></div>
+</section>
+
+<!-- ───────────────────────────── 11 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">11</span>Erreurs et politique de rejeu</h2>
+  <p class="lead">Une question par échec : la base l'a-t-elle annulé, et le même travail pourrait-il passer maintenant ?</p>
+  <figure>
+    <svg viewBox="0 0 760 270" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="er" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
+      <rect x="20" y="110" width="140" height="48" rx="10" fill="#7c3aed"/><text x="90" y="130" font-size="11.5" text-anchor="middle" fill="#fff" font-weight="700">work a levé</text><text x="90" y="147" font-size="9.5" text-anchor="middle" fill="#ddd6fe">ROLLBACK déjà fait</text>
+      <polygon points="265,94 335,134 265,174 195,134" fill="#fff" stroke="#475569" stroke-width="1.5"/>
+      <text x="265" y="131" font-size="10" text-anchor="middle" font-weight="600">conflit</text><text x="265" y="144" font-size="10" text-anchor="middle" font-weight="600">de verrou ?</text>
+      <path d="M160 134 L193 134" stroke="#475569" stroke-width="1.6" marker-end="url(#er)"/>
+      <text x="350" y="20" font-size="9.5" fill="#64748b">1213 · 1205 · P2034 n'importe où dans la chaîne de causes</text>
+      <path d="M300 114 L380 60" stroke="#d97706" stroke-width="1.8" marker-end="url(#er)"/><text x="326" y="76" font-size="10" fill="#b45309" font-weight="600">oui</text>
+      <rect x="382" y="34" width="170" height="48" rx="10" fill="#fffbeb" stroke="#d97706"/><text x="467" y="54" font-size="11" text-anchor="middle" font-weight="700" fill="#78350f">rejoue tout le travail</text><text x="467" y="71" font-size="9.5" text-anchor="middle" fill="#92400e">une fois · warn loggé</text>
+      <path d="M552 58 L600 58" stroke="#059669" stroke-width="1.8" marker-end="url(#er)"/><text x="575" y="52" font-size="9.5" text-anchor="middle" fill="#047857">passe</text>
+      <rect x="602" y="34" width="140" height="48" rx="10" fill="#ecfdf5" stroke="#059669"/><text x="672" y="62" font-size="11.5" text-anchor="middle" font-weight="700" fill="#065f46">200 · validé</text>
+      <path d="M467 82 L467 150 L560 150" stroke="#dc2626" stroke-width="1.8" fill="none" marker-end="url(#er)"/><text x="474" y="122" font-size="9.5" fill="#b91c1c">échoue encore</text>
+      <polygon points="265,190 335,230 265,270 195,230" fill="#fff" stroke="#475569" stroke-width="1.5" transform="translate(0,-8)"/>
+      <text x="265" y="219" font-size="10" text-anchor="middle" font-weight="600">erreur</text><text x="265" y="232" font-size="10" text-anchor="middle" font-weight="600">de la base ?</text>
+      <path d="M265 174 L265 186" stroke="#475569" stroke-width="1.6" marker-end="url(#er)"/><text x="272" y="184" font-size="9.5" fill="#64748b">non</text>
+      <path d="M300 222 L560 172" stroke="#dc2626" stroke-width="1.8" marker-end="url(#er)"/><text x="440" y="222" font-size="10" fill="#b91c1c" font-weight="600">oui : P2003, P2028…</text>
+      <rect x="562" y="130" width="180" height="56" rx="10" fill="#fef2f2" stroke="#dc2626"/><text x="652" y="152" font-size="11" text-anchor="middle" font-weight="700" fill="#991b1b">409 TRANSACTION_ABORTED</text><text x="652" y="170" font-size="9.5" text-anchor="middle" fill="#b91c1c">erreur loggée · toast dans l'app</text>
+      <path d="M230 222 L172 222" stroke="#475569" stroke-width="1.8" marker-end="url(#er)"/><text x="200" y="214" font-size="10" fill="#475569" font-weight="600">non</text>
+      <rect x="6" y="192" width="164" height="60" rx="10" fill="#f1f5f9" stroke="#334155"/><text x="88" y="212" font-size="11" text-anchor="middle" font-weight="700">relancée telle quelle</text><text x="88" y="229" font-size="9.5" text-anchor="middle" fill="#475569">erreur de domaine → 404 / 409</text><text x="88" y="243" font-size="9.5" text-anchor="middle" fill="#475569">bug → 500</text>
+    </svg>
+  </figure>
+  <table class="small">
+    <tr><th>Erreur de base</th><th>Comment Prisma 7 (adapter MariaDB) la remonte</th><th>PFA</th></tr>
+    <tr><td>1213 deadlock, requête normale</td><td><code>PrismaClientKnownRequestError</code> P2034</td><td>rejouée une fois</td></tr>
+    <tr><td>1213 / 1205 dans <code>$queryRaw</code></td><td>P2010, numéro dans <code>meta.driverAdapterError.cause.originalCode</code></td><td>rejouée une fois</td></tr>
+    <tr><td>1205 lock wait timeout, requête normale</td><td>pas de code P : « Database error », ou le <code>DriverAdapterError</code> brut, 1205 dans sa cause</td><td>rejouée une fois</td></tr>
+    <tr><td>timeout de transaction / transaction fermée</td><td>P2028</td><td>409 <code>TRANSACTION_ABORTED</code></td></tr>
+    <tr><td>clé étrangère, clé unique… (P2003, P2002…)</td><td>known request error</td><td>409 <code>TRANSACTION_ABORTED</code></td></tr>
+    <tr><td>erreur de domaine / bug levé par le travail</td><td>elle-même</td><td>son propre statut — annulée quand même</td></tr>
+  </table>
+  <p>Corps : <code>{ "message": "Operation not completed, nothing was changed. Please try again.", "code": "TRANSACTION_ABORTED" }</code>.
+    Rejeu : <b>tout</b> le travail, <b>une fois</b>, par le <code>run</code> <b>le plus externe</b> seulement. Sans risque, car une tentative annulée n'a rien laissé,
+    les IDs sont régénérés, et les événements sont publiés après le commit.</p>
+</section>
+
+<!-- ───────────────────────────── 12 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">12</span>Écrire une nouvelle écriture multi-étapes</h2>
+  <p class="lead">La recette, sur les quotas démo de PFA-338 : compter, puis créer — le write skew classique.</p>
+<pre><span class="k">execute</span>(command: AddSpendingCommand) {
+  <span class="k">return this</span>.uow.<span class="t">run</span>(<span class="k">async</span> () =&gt; {
+    <span class="c">// adapter : verrouille la ligne Users du propriétaire FOR UPDATE, puis COUNT</span>
+    <span class="k">await this</span>.quotas.<span class="t">reserve</span>(command.ownerId);
+    …   <span class="c">// les écritures</span>
+  });
+}</pre>
+  <ol>
+    <li>Envelopper le corps du cas d'usage dans <code>this.uow.run(…)</code> ; publier les événements de domaine <b>après</b> son retour.</li>
+    <li>Dans le repository, requêter via <code>this.uow.db</code> — jamais un <code>PrismaService</code> à lui.</li>
+    <li>Une lecture décide de l'écriture ? Verrouiller d'abord, par clé primaire, dans un ordre fixe :
+      <code>this.uow.lock(Prisma.sql`SELECT ID FROM &lt;Table&gt; WHERE ID = ${id} FOR UPDATE`)</code>. Pas de ligne ? Verrouiller le parent — en général la ligne <code>Users</code> du propriétaire.</li>
+    <li>Rester court : pas de HTTP, d'OCR ni d'I/O fichier dans <code>run</code>.</li>
+    <li>Refuser avec une erreur de domaine : tout est annulé, et le client reçoit la vraie raison.</li>
+    <li>Le tester : un test unitaire avec <code>InlineUnitOfWork</code> ; un cas dans <code>test/transactions.e2e-spec.ts</code> si la concurrence compte.</li>
+  </ol>
+</section>
+
+<!-- ───────────────────────────── 13 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">13</span>Tests et base de CI</h2>
+  <p class="lead">Les mocks prouvent les décisions ; seul un vrai MySQL prouve les verrous.</p>
+  <table class="small">
+    <tr><th>Test</th><th>Où</th><th>Prouve</th></tr>
+    <tr><td>Classification, rejeu</td><td><code>src/platform/prisma/transaction-errors.spec.ts</code></td><td>1213 / 1205 / P2034 sous toutes leurs formes rejoués, une fois ; rien d'autre.</td></tr>
+    <tr><td>Adapter</td><td><code>src/platform/prisma/prisma-unit-of-work.spec.ts</code></td><td>REPEATABLE READ ; l'imbriqué rejoint ; lock sans effet hors transaction ; mapping et log ; les erreurs de domaine passent.</td></tr>
+    <tr><td>HTTP</td><td><code>…/http/domain-error-http.spec.ts</code></td><td>409 avec le code.</td></tr>
+    <tr><td>Front</td><td><code>front/src/lib/__tests__/apiErrorCode.test.ts</code></td><td>Le code est reconnu ; les autres 409 non.</td></tr>
+    <tr><td>Vraie base</td><td><code>test/transactions.e2e-spec.ts</code></td><td>Tout validé ; rollback sur exception et sur refus de la base ; lost update sans verrou, aucun avec ; deadlock rejoué ; une seule catégorie depuis deux onglets. Ignoré sans <code>TEST_DATABASE_URL</code>.</td></tr>
+  </table>
+
+  <h3>Décision (2026-12-20) : une base jetable sur le MySQL de ks-b</h3>
+  <p>Ni conteneur ni installation MariaDB — le disque de ks-b est juste. Un utilisateur MySQL dédié n'a de droits que sur les bases
+    <code>pfa\_ci\_%</code>, jamais sur celles de la prod ; le helper refuse aussi tout nom sans le préfixe.
+    L'étape ne tourne que quand <code>nest-api/**</code> change.</p>
+  <figure>
+    <svg viewBox="0 0 760 150" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <defs><marker id="ci" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
+      <g font-size="11" text-anchor="middle">
+        <rect x="10" y="20" width="130" height="50" rx="9" fill="#f5f3ff" stroke="#7c3aed"/><text x="75" y="41" font-weight="700" fill="#6d28d9">créer</text><text x="75" y="58" font-size="9.5" fill="#6d28d9">pfa_ci_&lt;run id&gt;</text>
+        <rect x="160" y="20" width="140" height="50" rx="9" fill="#f5f3ff" stroke="#7c3aed"/><text x="230" y="41" font-weight="700" fill="#6d28d9">migrations</text><text x="230" y="58" font-size="9.5" fill="#6d28d9">par ordre numérique</text>
+        <rect x="320" y="20" width="130" height="50" rx="9" fill="#eef2ff" stroke="#818cf8"/><text x="385" y="41" font-weight="700" fill="#3730a3">migrate diff</text><text x="385" y="58" font-size="9.5" fill="#4338ca">= schema.prisma ?</text>
+        <rect x="470" y="20" width="130" height="50" rx="9" fill="#ecfdf5" stroke="#059669"/><text x="535" y="41" font-weight="700" fill="#065f46">tests</text><text x="535" y="58" font-size="9.5" fill="#047857">transactions e2e</text>
+        <rect x="620" y="20" width="130" height="50" rx="9" fill="#fef2f2" stroke="#dc2626"/><text x="685" y="41" font-weight="700" fill="#991b1b">supprimer</text><text x="685" y="58" font-size="9.5" fill="#b91c1c">trap … EXIT</text>
+      </g>
+      <g stroke="#475569" stroke-width="1.6"><path d="M140 45 L158 45" marker-end="url(#ci)"/><path d="M300 45 L318 45" marker-end="url(#ci)"/><path d="M450 45 L468 45" marker-end="url(#ci)"/><path d="M600 45 L618 45" marker-end="url(#ci)"/></g>
+      <g stroke="#dc2626" stroke-width="1.6" fill="none" stroke-dasharray="5 4">
+        <path d="M75 70 L75 104"/><path d="M230 70 L230 104"/><path d="M385 70 L385 104"/><path d="M535 70 L535 104"/>
+        <path d="M75 104 L685 104 L685 74" marker-end="url(#ci)"/>
+      </g>
+      <text x="380" y="126" font-size="10.5" text-anchor="middle" fill="#b91c1c">un échec à n'importe quelle étape atteint quand même la suppression</text>
+    </svg>
+    <figcaption><code>scripts/ci-test-database.mjs create | drop</code>, enveloppé dans un <code>trap</code> shell.</figcaption>
+  </figure>
+  <h3>Pourquoi pas <code>prisma migrate deploy</code></h3>
+  <figure>
+    <svg viewBox="0 0 760 120" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      <text x="10" y="24" font-size="11" font-weight="700" fill="#991b1b">Prisma (par nom)</text>
+      <text x="10" y="84" font-size="11" font-weight="700" fill="#065f46">helper (par n°)</text>
+      <g font-size="10" text-anchor="middle">
+        <rect x="130" y="10" width="44" height="24" rx="5" fill="#fff" stroke="#cbd5e1"/><text x="152" y="26">0</text>
+        <rect x="180" y="10" width="44" height="24" rx="5" fill="#fff" stroke="#cbd5e1"/><text x="202" y="26">1</text>
+        <rect x="230" y="10" width="44" height="24" rx="5" fill="#fff" stroke="#cbd5e1"/><text x="252" y="26">10</text>
+        <rect x="280" y="10" width="44" height="24" rx="5" fill="#dc2626"/><text x="302" y="26" fill="#fff" font-weight="700">11 ✗</text>
+        <rect x="330" y="10" width="44" height="24" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="352" y="26" fill="#94a3b8">2</text>
+        <rect x="380" y="10" width="44" height="24" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="402" y="26" fill="#94a3b8">…</text>
+        <rect x="430" y="10" width="44" height="24" rx="5" fill="#f1f5f9" stroke="#cbd5e1"/><text x="452" y="26" fill="#94a3b8">6</text>
+        <text x="610" y="20" font-size="10" fill="#991b1b">11 modifie ReceiptLines,</text><text x="610" y="33" font-size="10" fill="#991b1b">que 6 n'a pas encore créée</text>
+        <rect x="130" y="70" width="44" height="24" rx="5" fill="#ecfdf5" stroke="#059669"/><text x="152" y="86">0</text>
+        <rect x="180" y="70" width="44" height="24" rx="5" fill="#ecfdf5" stroke="#059669"/><text x="202" y="86">1</text>
+        <rect x="230" y="70" width="44" height="24" rx="5" fill="#ecfdf5" stroke="#059669"/><text x="252" y="86">2</text>
+        <rect x="280" y="70" width="44" height="24" rx="5" fill="#ecfdf5" stroke="#059669"/><text x="302" y="86">…</text>
+        <rect x="330" y="70" width="44" height="24" rx="5" fill="#ecfdf5" stroke="#059669"/><text x="352" y="86">6</text>
+        <rect x="380" y="70" width="44" height="24" rx="5" fill="#ecfdf5" stroke="#059669"/><text x="402" y="86">…</text>
+        <rect x="430" y="70" width="44" height="24" rx="5" fill="#ecfdf5" stroke="#059669"/><text x="452" y="86">11</text>
+        <text x="610" y="80" font-size="10" fill="#065f46">l'ordre dans lequel elles ont été écrites —</text><text x="610" y="93" font-size="10" fill="#065f46">migrate diff ne trouve alors aucun écart</text>
+      </g>
+    </svg>
+  </figure>
+  <p style="font-size:9pt;color:var(--muted)">La prod n'a rien remarqué : elle a appliqué chaque migration au moment où elle a été écrite. Renommer les dossiers réparerait
+    <code>migrate deploy</code>, mais change ce que <code>_prisma_migrations</code> enregistre en prod — une décision remise à plus tard.
+    Le <code>CREATE USER</code> / <code>GRANT</code> à faire une fois et l'étape de CI exacte sont dans <code>transactions.md</code> §15.</p>
+</section>
+
+<!-- ───────────────────────────── 14 ───────────────────────────── -->
+<section class="page">
+  <h2><span class="num">14</span>Antisèche d'entretien</h2>
+  <p class="lead">Les questions, et une réponse qui finit sur un exemple réel.</p>
+  <table>
+    <tr><th style="width:32%">Question</th><th>Réponse</th></tr>
+    <tr><td>Qu'est-ce qu'une transaction ?</td><td>Une unité de travail atomique, cohérente, isolée, durable. Une dépense et la catégorie saisie avec elle, ce sont deux inserts ; l'atomicité garantit qu'une dépense en échec ne laisse jamais de catégorie orpheline.</td></tr>
+    <tr><td>Une transaction empêche-t-elle les race conditions ?</td><td>Pas à elle seule. En REPEATABLE READ, deux transactions peuvent lire la même valeur et écrire toutes deux à partir d'elle (lost update), ou passer toutes deux un contrôle « count &lt; limite » (write skew). Il faut une lecture verrouillante, un <code>UPDATE … SET x = x + 1</code> atomique, une contrainte d'unicité, ou un versioning optimiste.</td></tr>
+    <tr><td><code>FOR UPDATE</code> ou <code>FOR SHARE</code> ?</td><td>Exclusif contre partagé. <code>FOR UPDATE</code> pour modifier la ligne ou décider d'une écriture à partir d'elle ; <code>FOR SHARE</code> quand elle doit seulement rester telle quelle, et que d'autres peuvent la tenir aussi.</td></tr>
+    <tr><td>Qu'est-ce qu'un deadlock ?</td><td>Un cycle d'attentes de verrous (une impasse). InnoDB le détecte et en annule une (1213). Rejouer la victime une fois ; les rendre rares par un ordre de verrouillage constant, des transactions courtes, des verrous par clé ; lire <code>SHOW ENGINE INNODB STATUS</code>.</td></tr>
+    <tr><td>Quel niveau d'isolation ?</td><td>Le REPEATABLE READ d'InnoDB, fixé explicitement : snapshots MVCC pour les lectures, verrous explicites là où une lecture décide d'une écriture. SERIALIZABLE verrouillerait chaque lecture ; READ COMMITTED abandonne les gap locks et laisse les lectures d'une même transaction se contredire.</td></tr>
+    <tr><td>Et avec un ORM ?</td><td>La <code>$transaction(async tx =&gt; …)</code> interactive de Prisma. Le piège, c'est le client global dans le callback ; PFA transporte <code>tx</code> dans <code>AsyncLocalStorage</code> derrière un port <code>UnitOfWork</code>, si bien que les repositories ne peuvent pas se tromper et que le domaine ne voit jamais Prisma.</td></tr>
+    <tr><td>Que voit l'utilisateur ?</td><td>Rien d'à moitié fait. Un rejeu silencieux, puis un 409 <code>TRANSACTION_ABORTED</code>, et l'app dit que l'opération n'a pas été effectuée, que rien n'a été modifié, et qu'il faut réessayer.</td></tr>
+  </table>
+</section>
+
+</body>
+</html>

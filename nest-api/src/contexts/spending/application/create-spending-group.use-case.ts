@@ -6,16 +6,22 @@ import { SpendingGroupRepository } from "@contexts/spending/domain/ports/spendin
 import { SpendingGroup } from "@contexts/spending/domain/spending-group";
 import { Injectable } from "@nestjs/common";
 import { CalendarDay } from "@shared-kernel/calendar-day";
+import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 @Injectable()
 export class CreateSpendingGroup {
   constructor(
     private readonly groups: SpendingGroupRepository,
     private readonly categories: CategoryLookup,
+    private readonly uow: UnitOfWork,
   ) {}
 
   /** The IDs let the front chain the group's receipt upload (POST /spendings/receipts). */
-  async execute(command: CreateSpendingGroupCommand): Promise<{ ID: string; spendingIDs: string[] }> {
+  execute(command: CreateSpendingGroupCommand): Promise<{ ID: string; spendingIDs: string[] }> {
+    return this.uow.run(() => this.create(command));
+  }
+
+  private async create(command: CreateSpendingGroupCommand): Promise<{ ID: string; spendingIDs: string[] }> {
     const categoryIds = await resolveLineCategories(command.lines, command.ownerId, this.categories);
     const group = SpendingGroup.create({
       id: randomUUID(),

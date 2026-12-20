@@ -24,6 +24,8 @@ const common = {
   },
   // Generic toast for a failed mutation that has no dedicated message (PFA-242).
   mutationFailed: "L'opération a échoué. Réessayer.",
+  // The API rolled its transaction back: nothing was saved, the same action may pass now (PFA-341).
+  transactionAborted: "Opération non effectuée, rien n'a été modifié. Réessayer.",
   datePicker: {
     prevWeek: "Semaine précédente",
     nextWeek: "Semaine suivante",

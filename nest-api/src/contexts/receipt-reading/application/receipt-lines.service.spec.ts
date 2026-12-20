@@ -6,6 +6,7 @@ import {
   FakeStoreDirectory,
   InMemoryReceiptLinesRepository,
 } from "@contexts/receipt-reading/infrastructure/testing/receipt-reading-fakes";
+import { InlineUnitOfWork } from "@shared-kernel/testing/inline-unit-of-work";
 
 /** PFA-214/218 — a spending's receipt lines and store: owned, replaced as a set, proposed by OCR. */
 describe("ReceiptLinesService", () => {
@@ -23,7 +24,13 @@ describe("ReceiptLinesService", () => {
     const lines = new InMemoryReceiptLinesRepository(receipt === undefined ? null : { receipt, store: known }, [bread]);
     const reader = new FakeReceiptTextReader(readings);
     const stores = new FakeStoreDirectory(known);
-    const service = new ReceiptLinesService(lines, reader, stores, new FakeProductTypeCatalog("Pain"));
+    const service = new ReceiptLinesService(
+      lines,
+      reader,
+      stores,
+      new FakeProductTypeCatalog("Pain"),
+      new InlineUnitOfWork(),
+    );
     return { service, lines, reader, stores };
   };
 

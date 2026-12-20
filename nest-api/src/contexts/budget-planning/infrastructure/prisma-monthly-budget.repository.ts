@@ -7,8 +7,8 @@ import type {
   StoredMonthlyBudget,
 } from "@contexts/budget-planning/domain/interfaces/budgetPlanningTypes";
 import { MonthlyBudgetRepository } from "@contexts/budget-planning/domain/ports/monthly-budget.repository";
-import { PrismaService } from "@db/prisma.service";
-import type { Prisma } from "@generated/prisma/client";
+import { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
+import { Prisma } from "@generated/prisma/client";
 import { Injectable } from "@nestjs/common";
 
 type BudgetRow = Prisma.DashboardsGetPayload<object>;
@@ -25,12 +25,16 @@ const stored = (row: BudgetRow): StoredMonthlyBudget => ({
 
 @Injectable()
 export class PrismaMonthlyBudgetRepository extends MonthlyBudgetRepository {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(private readonly uow: PrismaUnitOfWork) {
     super();
   }
 
+  private get db() {
+    return this.uow.db;
+  }
+
   async forMonth(start: Date, ownerId: string): Promise<DashboardItem | null> {
-    const dashboard = await this.prisma.dashboards.findFirst({
+    const dashboard = await this.db.dashboards.findFirst({
       where: { userID: ownerId, dateFrom: start },
       // Listed, never the whole row: a new column stays out of the response until asked for (PFA-257).
       select: { ID: true, dateFrom: true, dateTo: true, initialAmount: true, initialCeiling: true },
@@ -45,18 +49,22 @@ export class PrismaMonthlyBudgetRepository extends MonthlyBudgetRepository {
 
   async add(budget: NewMonthlyBudget, ownerId: string): Promise<string> {
     const ID = randomUUID();
-    await this.prisma.dashboards.create({
+    await this.db.dashboards.create({
       data: { ID, dateFrom: budget.start, dateTo: budget.end, initialAmount: budget.amount, userID: ownerId },
     });
     return ID;
   }
 
+  /** Inside a unit of work, the row stays locked until the commit: it is read to be revised. */
   async byId(budget: OwnedRecord): Promise<StoredMonthlyBudget | null> {
-    const row = await this.prisma.dashboards.findFirst({ where: { ID: budget.id, userID: budget.ownerId } });
+    await this.uow.lock(
+      Prisma.sql`SELECT ID FROM Dashboards WHERE ID = ${budget.id} AND userID = ${budget.ownerId} FOR UPDATE`,
+    );
+    const row = await this.db.dashboards.findFirst({ where: { ID: budget.id, userID: budget.ownerId } });
     return row && stored(row);
   }
 
   async revise(budgetId: string, revision: BudgetRevision): Promise<StoredMonthlyBudget> {
-    return stored(await this.prisma.dashboards.update({ where: { ID: budgetId }, data: revision }));
+    return stored(await this.db.dashboards.update({ where: { ID: budgetId }, data: revision }));
   }
 }
