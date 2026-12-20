@@ -150,14 +150,28 @@ const SpendingSearchModal = () => {
             type="search"
             data-testid="search-input"
             autoFocus
+            aria-label={spendingSearch.title}
             value={q}
             onChange={(e) => onQueryChange(e.target.value)}
             placeholder={spendingSearch.placeholder}
             className="min-w-0 flex-1 bg-transparent p-0 text-base text-ink outline-none placeholder:text-ink-4"
           />
           {hasQuery && !isSearching && (
-            <span className="shrink-0 text-xs text-ink-4">{spendingSearch.resultsCount(total)}</span>
+            <span
+              aria-hidden
+              className="shrink-0 text-xs text-ink-4"
+            >
+              {spendingSearch.resultsCount(total)}
+            </span>
           )}
+          {/* Always mounted, so the result count (or the reason there is none) is
+              announced as it changes while typing (PFA-325). */}
+          <span
+            role="status"
+            className="sr-only"
+          >
+            {hasQuery && !isSearching && total > 0 ? spendingSearch.resultsCount(total) : (emptyMessage ?? "")}
+          </span>
         </div>
 
         {years.length > 0 && (

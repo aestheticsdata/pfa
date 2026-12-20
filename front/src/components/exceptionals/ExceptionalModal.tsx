@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@components/ui/popover"
 import { zodResolver } from "@hookform/resolvers/zod";
 import useTranslations from "@i18n/useTranslations";
 import evaluateAmountExpression from "@lib/amountExpression";
+import { describedByError, fieldLabelId } from "@lib/fieldIds";
 import { FIELD_LIMITS } from "@src/schemas/fieldLimits";
 import { format } from "date-fns";
 import { Check, ChevronsUpDown } from "lucide-react";
@@ -35,6 +36,12 @@ interface ExceptionalModalProps {
 }
 
 const FALLBACK_COLOR = CATEGORY_FALLBACK;
+
+// Ids the fields' screen-reader wiring points at (PFA-325). The inputs carry no
+// `aria-invalid`: the shadcn Input paints a red border off it, a visible change
+// this modal never had; `aria-describedby` alone has the error read on focus.
+const DATE_AMOUNT_ERROR_ID = "exceptional-date-amount-error";
+const CATEGORY_TRIGGER_ID = "exceptional-category";
 
 const getRandomHexColor = () => {
   const r = Math.floor(Math.random() * 255)
@@ -150,6 +157,7 @@ const ExceptionalModal = ({ closeModal: closeModalProp, item, existingCategories
                 id="exceptional-date"
                 type="date"
                 className="num [color-scheme:dark]"
+                aria-describedby={errors.date ? DATE_AMOUNT_ERROR_ID : undefined}
                 {...register("date")}
               />
             </FieldShell>
@@ -162,6 +170,7 @@ const ExceptionalModal = ({ closeModal: closeModalProp, item, existingCategories
                 inputMode="decimal"
                 placeholder="0,00"
                 className="num"
+                aria-describedby={errors.amount ? DATE_AMOUNT_ERROR_ID : undefined}
                 {...register("amount")}
               />
             </FieldShell>
@@ -170,7 +179,12 @@ const ExceptionalModal = ({ closeModal: closeModalProp, item, existingCategories
               below the row rather than inside either FieldShell — otherwise the
               two columns stop lining up (same pattern as COS-164). */}
           {(errors.date || errors.amount) && (
-            <p className="-mt-3 text-xs text-neg">{errors.date?.message ?? errors.amount?.message}</p>
+            <p
+              id={DATE_AMOUNT_ERROR_ID}
+              className="-mt-3 text-xs text-neg"
+            >
+              {errors.date?.message ?? errors.amount?.message}
+            </p>
           )}
 
           <FieldShell
@@ -181,6 +195,7 @@ const ExceptionalModal = ({ closeModal: closeModalProp, item, existingCategories
             <TextInput
               id="exceptional-label"
               placeholder={modal.fields.labelPlaceholder}
+              aria-describedby={describedByError("exceptional-label", errors.label?.message)}
               {...register("label")}
             />
           </FieldShell>
@@ -197,11 +212,15 @@ const ExceptionalModal = ({ closeModal: closeModalProp, item, existingCategories
             <TextInput
               id="exceptional-description"
               placeholder={modal.fields.descriptionPlaceholder}
+              aria-describedby={describedByError("exceptional-description", errors.description?.message)}
               {...register("description")}
             />
           </FieldShell>
 
-          <FieldShell label={modal.fields.category}>
+          <FieldShell
+            label={modal.fields.category}
+            labelId={fieldLabelId(CATEGORY_TRIGGER_ID)}
+          >
             <Popover
               open={comboboxOpen}
               onOpenChange={setComboboxOpen}
@@ -209,8 +228,10 @@ const ExceptionalModal = ({ closeModal: closeModalProp, item, existingCategories
             >
               <PopoverTrigger asChild>
                 <button
+                  id={CATEGORY_TRIGGER_ID}
                   type="button"
                   role="combobox"
+                  aria-labelledby={`${fieldLabelId(CATEGORY_TRIGGER_ID)} ${CATEGORY_TRIGGER_ID}`}
                   aria-expanded={comboboxOpen}
                   className={comboboxTriggerClass(comboboxOpen)}
                 >
@@ -234,6 +255,7 @@ const ExceptionalModal = ({ closeModal: closeModalProp, item, existingCategories
               >
                 <Command className="bg-transparent">
                   <CommandInput
+                    aria-label={modal.category.searchPlaceholder}
                     placeholder={modal.category.searchPlaceholder}
                     value={comboboxQuery}
                     onValueChange={setComboboxQuery}

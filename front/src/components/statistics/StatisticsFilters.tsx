@@ -200,6 +200,7 @@ const StatisticsFilters = ({
           <div className="relative mb-1.5">
             <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-4" />
             <Input
+              aria-label={common.searchPlaceholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={common.searchPlaceholder}

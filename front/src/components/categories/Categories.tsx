@@ -95,6 +95,7 @@ const Categories = () => {
         <div className="relative order-10 w-full sm:order-none sm:w-[260px]">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-4" />
           <input
+            aria-label={list.searchPlaceholder}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

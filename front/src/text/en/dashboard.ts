@@ -113,6 +113,7 @@ const dashboard: typeof frDashboard = {
     ceilingAmount: (amount: string) => `Ceiling ${amount} €`,
     /** The ceiling on the card's header, the button that edits it. */
     perWeek: (amount: string) => `${amount} €/week`,
+    perWeekSpoken: (amount: string) => `${amount} € per week`,
     withinBudget: "within budget",
     overrun: "overrun",
   },

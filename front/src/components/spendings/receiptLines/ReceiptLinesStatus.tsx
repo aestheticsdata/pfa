@@ -15,8 +15,21 @@ const ReceiptLinesStatus = ({ message, onRetry, isError = false }: ReceiptLinesS
   const { receiptLines: t } = useTranslations("spendings");
 
   return (
-    <div className="grid min-h-60 place-items-center content-center gap-3 text-center text-sm text-ink-3">
-      {isError ? <p className="text-neg">{t.readFailed}</p> : <Spinner />}
+    // Polite while the OCR runs, assertive once it failed (PFA-325).
+    <div
+      role={isError ? undefined : "status"}
+      className="grid min-h-60 place-items-center content-center gap-3 text-center text-sm text-ink-3"
+    >
+      {isError ? (
+        <p
+          role="alert"
+          className="text-neg"
+        >
+          {t.readFailed}
+        </p>
+      ) : (
+        <Spinner />
+      )}
       {!isError && message}
       {isError && onRetry && (
         <Button

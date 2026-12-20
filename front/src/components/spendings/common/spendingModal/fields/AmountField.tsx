@@ -1,5 +1,6 @@
 import { FieldShell } from "@components/shared/FieldShell";
 import useTranslations from "@i18n/useTranslations";
+import { describedByError } from "@lib/fieldIds";
 
 import type { SpendingForm } from "@components/spendings/common/spendingModal/schema";
 import type { UseFormRegister } from "react-hook-form";
@@ -25,10 +26,17 @@ const AmountField = ({ register, error }: AmountFieldProps) => {
           data-testid="spending-amount"
           inputMode="decimal"
           placeholder="0,00"
+          aria-invalid={!!error}
+          aria-describedby={describedByError("spendingAmount", error)}
           className="num min-w-0 flex-1 bg-transparent text-sm font-medium tracking-tight text-ink outline-none placeholder:text-ink-5"
           {...register("spendingAmount")}
         />
-        <span className="num text-sm text-ink-3">€</span>
+        <span
+          aria-hidden
+          className="num text-sm text-ink-3"
+        >
+          €
+        </span>
       </div>
     </FieldShell>
   );

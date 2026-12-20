@@ -41,15 +41,15 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           <LocaleProvider>
             <MutationErrorToaster />
             {children}
+            <Toaster
+              richColors
+              closeButton
+              position="top-right"
+            />
           </LocaleProvider>
           <ReactQueryDevtools initialIsOpen={false} />
         </QueryClientProvider>
       </NuqsAdapter>
-      <Toaster
-        richColors
-        closeButton
-        position="top-right"
-      />
     </ThemeProvider>
   );
 }

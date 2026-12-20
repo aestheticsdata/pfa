@@ -36,6 +36,7 @@ const CategoryCommand = ({
   return (
     <Command className="bg-transparent">
       <CommandInput
+        aria-label={t.category.searchPlaceholder}
         data-testid="spending-category-search"
         placeholder={t.category.searchPlaceholder}
         value={query}

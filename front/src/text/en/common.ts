@@ -41,6 +41,12 @@ const common: typeof frCommon = {
     amountTooLarge: "Amount too large",
   },
   loading: "Loading…",
+  // Screen-reader only names (PFA-325).
+  a11y: {
+    closeDialog: "Close",
+    notifications: "Notifications",
+    closeNotification: "Close notification",
+  },
   searchPlaceholder: "Search…",
   optional: "(optional)",
 };
