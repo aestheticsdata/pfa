@@ -5,6 +5,7 @@ import { DemoQuotasService } from "@contexts/identity/application/demo-quotas.se
 import { SignInFlowService } from "@contexts/identity/application/sign-in-flow.service";
 import { SyntheticAccountsService } from "@contexts/identity/application/synthetic-accounts.service";
 import { AccountRepository } from "@contexts/identity/domain/ports/account.repository";
+import { AccountFiles } from "@contexts/identity/domain/ports/account-files";
 import { AccountPurger } from "@contexts/identity/domain/ports/account-purger";
 import { AdminDesignation } from "@contexts/identity/domain/ports/admin-designation";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
@@ -21,6 +22,7 @@ import {
   PrismaAccountPurger,
   RedisSessionRegistry,
 } from "@contexts/identity/infrastructure/identity-adapters";
+import { LocalAccountFiles } from "@contexts/identity/infrastructure/local-account-files";
 import { PrismaAccountRepository } from "@contexts/identity/infrastructure/prisma-account.repository";
 import { PrismaDemoAccountRepository } from "@contexts/identity/infrastructure/prisma-demo-account.repository";
 import { PrismaDemoQuotaLedger } from "@contexts/identity/infrastructure/prisma-demo-quota-ledger";
@@ -29,6 +31,7 @@ import { RedisSignInThrottle } from "@contexts/identity/infrastructure/redis-sig
 import { AdminController } from "@contexts/identity/interface/admin.controller";
 import { AdminDemoAccountsController } from "@contexts/identity/interface/admin-demo-accounts.controller";
 import { DemoController } from "@contexts/identity/interface/demo.controller";
+import { DemoCleanupCron } from "@contexts/identity/interface/demo-cleanup.cron";
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
 import { SyntheticIpGuard } from "@contexts/identity/interface/guards/synthetic-ip.guard";
 import { DemoQuotaInterceptor } from "@contexts/identity/interface/interceptors/demo-quota.interceptor";
@@ -57,6 +60,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
     AdminGuard,
     DemoAccountsService,
     DemoQuotasService,
+    DemoCleanupCron,
     { provide: AdminDesignation, useClass: EnvAdminDesignation },
     { provide: AccountRepository, useClass: PrismaAccountRepository },
     { provide: PasswordHasher, useClass: BcryptPasswordHasher },
@@ -67,6 +71,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
     { provide: DemoSecrets, useClass: CryptoDemoSecrets },
     { provide: DemoLinkThrottle, useClass: RedisDemoLinkThrottle },
     { provide: DemoQuotaLedger, useClass: PrismaDemoQuotaLedger },
+    { provide: AccountFiles, useClass: LocalAccountFiles },
     // Global: a bot session must be refused on every route, not only the ones under /users.
     { provide: APP_GUARD, useClass: SyntheticIpGuard },
     // Global, so it runs before a route's own interceptors (multer): demo quotas, PFA-338.

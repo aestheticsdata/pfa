@@ -4,6 +4,7 @@ import {
 } from "@contexts/identity/infrastructure/prisma-demo-account.repository";
 import { dateOf } from "@contexts/identity/infrastructure/sample-data/demo-sample-data";
 import type { PrismaService } from "@db/prisma.service";
+import type { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
 
 const WRITTEN_TABLES = ["categories", "dashboards", "recurrings", "exceptionals", "spendings"];
 
@@ -20,7 +21,7 @@ function fakePrisma(user: { ID: string } | null, seededThrough: Date) {
     tx[table] = { findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 0 }) };
   }
   const prisma = { $transaction: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)) };
-  return { tx, repository: new PrismaDemoAccountRepository(prisma as never as PrismaService) };
+  return { tx, repository: new PrismaDemoAccountRepository(prisma as never as PrismaService, {} as PrismaUnitOfWork) };
 }
 
 const writes = (tx: Record<string, Record<string, jest.Mock>>) =>

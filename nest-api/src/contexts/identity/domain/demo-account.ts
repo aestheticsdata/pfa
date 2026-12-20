@@ -110,6 +110,16 @@ export class DemoAccount {
     return status === DEMO_STATUS.pending || status === DEMO_STATUS.active;
   }
 
+  /** Its lifetime is over and it is not deleted yet: the cleanup job's to delete (PFA-340). */
+  isExpired(now: Date): boolean {
+    return this.status(now) === DEMO_STATUS.expired;
+  }
+
+  /** The account and its data are gone (PFA-340): the row stays, without its account, for the list. */
+  markDeleted(at: Date): void {
+    this.state = { ...this.state, userId: null, deletedAt: this.state.deletedAt ?? at };
+  }
+
   /** The first sign-in starts the lifetime; later ones change nothing. True when this one was the first. */
   recordSignIn(now: Date): boolean {
     if (this.state.firstUsedAt) return false;

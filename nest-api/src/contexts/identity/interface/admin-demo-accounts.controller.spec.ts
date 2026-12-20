@@ -15,6 +15,7 @@ describe("AdminDemoAccountsController", () => {
     const prototype = AdminDemoAccountsController.prototype;
     expect(guardsOf(prototype.generate)).toEqual([CsrfGuard]);
     expect(guardsOf(prototype.update)).toEqual([CsrfGuard]);
+    expect(guardsOf(prototype.remove)).toEqual([CsrfGuard]);
   });
 
   it("returns the link as the front's /demo page, and logs the creation without the password or token", async () => {

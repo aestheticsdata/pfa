@@ -18,8 +18,8 @@ interface DemoAccountEdit {
 }
 
 /**
- * The admin's demo accounts (PFA-337): the list, generating one, editing one, and the same link
- * again. Failures are shown in the dialog that asked, never as the app-wide toast.
+ * The admin's demo accounts (PFA-337): the list, generating one, editing one, deleting one
+ * (PFA-340), and the same link again. Failures are shown in the dialog that asked, never as the app-wide toast.
  */
 const useDemoAccounts = () => {
   const { privateRequest } = useRequestHelper();
@@ -46,12 +46,22 @@ const useDemoAccounts = () => {
     onError: () => {},
   });
 
+  /** The account and all its data (PFA-340); the row stays in the list as deleted. */
+  const remove = useMutation<DemoAccount, ApiError, string>({
+    mutationFn: async (id) => {
+      const response = await privateRequest(`/admin/demo-accounts/${id}`, { method: "DELETE" });
+      return parseResponse(DemoAccountSchema, response.data, "/admin/demo-accounts/:id");
+    },
+    onSuccess: invalidate,
+    onError: () => {},
+  });
+
   const fetchLink = async (id: string): Promise<string> => {
     const response = await privateRequest(`/admin/demo-accounts/${id}/link`);
     return demoLinkUrl(parseResponse(DemoLinkSchema, response.data, "/admin/demo-accounts/:id/link").path);
   };
 
-  return { list, generate, update, fetchLink };
+  return { list, generate, update, remove, fetchLink };
 };
 
 export default useDemoAccounts;

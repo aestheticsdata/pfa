@@ -2,6 +2,7 @@
 
 import { DEMO_STATUS } from "@components/admin/config/demoAccounts";
 import useCopyToClipboard from "@components/admin/hooks/useCopyToClipboard";
+import DeleteDemoAccountButton from "@components/admin/list/DeleteDemoAccountButton";
 import useDemoAccounts from "@components/admin/services/useDemoAccounts";
 import { IconButton } from "@components/shared/IconButton";
 import useTranslations from "@i18n/useTranslations";
@@ -10,7 +11,10 @@ import { toast } from "sonner";
 
 import type { DemoAccountRowProps } from "@components/admin/interfaces/demoAccountTypes";
 
-/** Copy the same link again (while the account can be used) and edit the recipient info and lifetime. */
+/**
+ * Copy the same link again (while the account can be used), edit the recipient info and lifetime,
+ * and delete the account (PFA-340) until it is deleted.
+ */
 const DemoAccountActions = ({ account, name, onEdit }: DemoAccountRowProps) => {
   const text = useTranslations("admin");
   const { fetchLink } = useDemoAccounts();
@@ -44,6 +48,12 @@ const DemoAccountActions = ({ account, name, onEdit }: DemoAccountRowProps) => {
       >
         <Pencil />
       </IconButton>
+      {account.status !== DEMO_STATUS.deleted && (
+        <DeleteDemoAccountButton
+          account={account}
+          name={name}
+        />
+      )}
     </div>
   );
 };

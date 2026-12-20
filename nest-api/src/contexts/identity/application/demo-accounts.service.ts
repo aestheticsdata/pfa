@@ -12,15 +12,20 @@ import type {
   DemoAccountListing,
   DemoAccountPatch,
   DemoAccountView,
+  DemoCleanupReport,
   DemoSelfStatus,
+  DemoSelfView,
   GeneratedDemoAccount,
 } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type { SignInResponse } from "@contexts/identity/domain/interfaces/identityTypes";
 import { AccountRepository } from "@contexts/identity/domain/ports/account.repository";
+import { AccountFiles } from "@contexts/identity/domain/ports/account-files";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
 import { DemoQuotaLedger } from "@contexts/identity/domain/ports/demo-quota-ledger";
 import { DemoSecrets } from "@contexts/identity/domain/ports/demo-secrets";
 import { PasswordHasher } from "@contexts/identity/domain/ports/password-hasher";
+import { SessionRegistry } from "@contexts/identity/domain/ports/session-registry";
+import { ROLE } from "@contexts/identity/domain/role";
 import { Injectable } from "@nestjs/common";
 
 /** The name every demo account carries: the recipient's own stays in the admin's list. */
@@ -44,6 +49,8 @@ export class DemoAccountsService {
     private readonly secrets: DemoSecrets,
     private readonly passwords: PasswordHasher,
     private readonly quotas: DemoQuotaLedger,
+    private readonly sessions: SessionRegistry,
+    private readonly files: AccountFiles,
   ) {}
 
   /** The only answer that ever carries the plain password and token: neither is kept in clear. */
@@ -97,6 +104,48 @@ export class DemoAccountsService {
     demo.update(patch);
     await this.demos.save(demo);
     return demo.view(new Date());
+  }
+
+  /**
+   * Deletes the demo account and everything it owns (PFA-340), at any time, used or not: its rows,
+   * its receipt files and their backup copies, its sessions, its link. The row stays in the list
+   * as deleted. Reached by the demo row's id only, and refused for any account not flagged demo or
+   * holding the admin role, here and again in the deletion's own transaction. Idempotent.
+   */
+  async remove(id: string): Promise<DemoAccountView> {
+    const demo = await this.find(id);
+    const now = new Date();
+    const userId = demo.userId;
+    if (userId) {
+      const account = (await this.accounts.byId(userId))?.snapshot();
+      if (account && (!account.isDemo || account.role !== ROLE.user)) throw new UnknownDemoAccount();
+      await this.demos.erase(demo.id, now);
+      await this.sessions.revokeAll(userId);
+      await this.files.removeAll(userId);
+    } else {
+      await this.demos.erase(demo.id, now);
+    }
+    demo.markDeleted(now);
+    return demo.view(now);
+  }
+
+  /**
+   * The cleanup job (PFA-340): every demo account past its own lifetime is deleted; unused links
+   * and accounts still within their lifetime are kept. One failure does not keep the others: it
+   * is reported, and the next run tries it again.
+   */
+  async removeExpired(now: Date): Promise<DemoCleanupReport> {
+    const expired = (await this.demos.all()).filter((demo) => demo.isExpired(now));
+    const report: DemoCleanupReport = { deleted: 0, failed: [] };
+    for (const demo of expired) {
+      try {
+        await this.remove(demo.id);
+        report.deleted++;
+      } catch (error) {
+        report.failed.push({ id: demo.id, reason: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return report;
   }
 
   /** The same link again, for the admin to copy: only while the account can still be used. */

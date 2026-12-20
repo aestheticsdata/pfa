@@ -41,9 +41,13 @@ export interface DemoAccountFormValues {
   lifetimeHours: number;
 }
 
-/** One row of the admin list, with the name it is shown under. */
-export interface DemoAccountRowProps {
+/** One demo account, with the name it is shown under. */
+export interface DemoAccountTarget {
   account: DemoAccount;
   name: string;
+}
+
+/** One row of the admin list, with the name it is shown under. */
+export interface DemoAccountRowProps extends DemoAccountTarget {
   onEdit: (account: DemoAccount) => void;
 }
