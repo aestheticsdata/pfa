@@ -24,20 +24,19 @@ const DemoBannerContent = () => {
   return (
     <div
       role="note"
-      className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 border-b border-exc/25 bg-exc-bg px-4 py-2 text-xs text-ink-2"
+      className="pfa-demo-banner sticky top-0 z-45 flex items-center justify-center gap-x-2 overflow-hidden border-b border-exc/25 px-4 text-xs whitespace-nowrap text-ink-2"
     >
       <Info className="size-3.5 shrink-0 text-exc" />
       <span className="font-medium text-ink">{text.banner.title}</span>
       {deletesAt ? (
         <>
-          <span>
-            {text.banner.deletesOn}
-            <span className="num text-ink">{format(deletesAt, "d MMM yyyy", { locale })}</span>
+          <span className="hidden sm:inline">
+            {text.banner.deletesOn} <span className="num text-ink">{format(deletesAt, "d MMM yyyy", { locale })}</span>
           </span>
           <span className="num text-exc">· {text.banner.left(formatTimeLeft(deletesAt, now, admin.duration))}</span>
         </>
       ) : (
-        <span>{text.banner.pending}</span>
+        <span className="truncate">{text.banner.pending}</span>
       )}
     </div>
   );
@@ -45,7 +44,8 @@ const DemoBannerContent = () => {
 
 /**
  * The slim, always-on banner of a recruiter demo account (PFA-337, screens 08 / 13): when its
- * data is deleted, from its own lifetime. Not dismissible.
+ * data is deleted, from its own lifetime. Not dismissible. Sticks at the top, one line high: the
+ * header and its mask sit below it (PFA-345, `.pfa-demo-banner`).
  */
 const DemoBanner = () => {
   const { user } = useAuth();

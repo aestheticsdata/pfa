@@ -13,8 +13,8 @@ interface DemoQuotaMeterRowProps {
 const DemoQuotaMeterRow = ({ label, meter }: DemoQuotaMeterRowProps) => {
   const full = isQuotaFull(meter);
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-3 text-sm">
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-3 text-xs">
         <span className="text-ink-2">{label}</span>
         <span className={cn("num", full ? "text-exc" : "text-ink")}>
           {meter.used}/{meter.max}
@@ -22,7 +22,7 @@ const DemoQuotaMeterRow = ({ label, meter }: DemoQuotaMeterRowProps) => {
       </div>
       <MeterBar
         value={quotaPercent(meter)}
-        height={4}
+        height={3}
         fill={full ? "var(--exc)" : undefined}
       />
     </div>
