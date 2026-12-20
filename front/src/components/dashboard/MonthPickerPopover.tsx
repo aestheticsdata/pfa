@@ -95,6 +95,7 @@ const MonthPickerPopover = ({ month, currentMonthStart, onSelectMonth }: MonthPi
         // Marks this panel as a navbar overlay: raises the page blur (COS-161).
         data-nav-overlay
         onOpenAutoFocus={focusSelectedMonth}
+        aria-label={text.panelLabel}
         className="w-auto border-0 bg-transparent p-0 shadow-none"
       >
         <div className="pfa-card w-[248px] p-3">

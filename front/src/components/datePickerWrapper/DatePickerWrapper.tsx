@@ -108,6 +108,7 @@ const DatePickerWrapper = () => {
           // Marks this panel as a navbar overlay: raises the page blur (COS-161).
           data-nav-overlay
           onOpenAutoFocus={focusSelectedDay}
+          aria-label={common.datePicker.panelLabel}
           className="w-auto border-0 bg-transparent p-0 shadow-none"
         >
           <WeekPickerCalendar

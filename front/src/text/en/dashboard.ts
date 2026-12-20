@@ -16,6 +16,8 @@ const dashboard: typeof frDashboard = {
     prevYear: "Previous year",
     nextYear: "Next year",
     goToMonth: (month: string) => `Go to ${month}`,
+    /** Accessible name of the month grid panel (PFA-322). */
+    panelLabel: "Choose a month",
   },
   budgetHero: {
     remainingLabel: (month: string) => `${month} — remaining budget`,

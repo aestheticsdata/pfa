@@ -31,6 +31,8 @@ const common: typeof frCommon = {
     prevMonth: "Previous month",
     nextMonth: "Next month",
     placeholder: "Select a period",
+    /** Accessible name of the calendar panel (PFA-322). */
+    panelLabel: "Choose a week",
   },
   category: {
     uncategorized: "uncategorized",

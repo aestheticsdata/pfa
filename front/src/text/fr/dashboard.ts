@@ -14,6 +14,8 @@ const dashboard = {
     prevYear: "Année précédente",
     nextYear: "Année suivante",
     goToMonth: (month: string) => `Aller à ${month}`,
+    /** Accessible name of the month grid panel (PFA-322). */
+    panelLabel: "Choisir un mois",
   },
   budgetHero: {
     remainingLabel: (month: string) => `${month} — budget restant`,
