@@ -83,6 +83,10 @@ export const env = {
   get syntheticAdminToken(): string | undefined {
     return process.env.SYNTHETIC_ADMIN_TOKEN;
   },
+  /** The one account given the `admin` role at every boot (PFA-336); unset = no admin. */
+  get adminEmail(): string | undefined {
+    return process.env.ADMIN_EMAIL;
+  },
   get dbBackup() {
     return {
       dbUser: process.env.DB_USER ?? "",

@@ -10,6 +10,7 @@ const navBar: typeof frNavBar = {
     categories: "Categories",
     statistics: "Statistics",
     prices: "Prices",
+    admin: "Admin",
     about: "About",
   },
   aria: {

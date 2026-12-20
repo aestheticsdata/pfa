@@ -1,5 +1,6 @@
 "use client";
 
+import { ROLE } from "@auth/config/roles";
 import { useAuth } from "@auth/context/AuthContext";
 import MonthSelector from "@components/dashboard/MonthSelector";
 import DatePickerWrapper from "@components/datePickerWrapper/DatePickerWrapper";
@@ -28,7 +29,7 @@ import {
 import useTranslations from "@i18n/useTranslations";
 import { cn } from "@lib/utils";
 import { parseISO, startOfMonth } from "date-fns";
-import { BarChart3, LayoutDashboard, Menu, Receipt, Scale, Sparkles, Tag, X } from "lucide-react";
+import { BarChart3, LayoutDashboard, Menu, Receipt, Scale, ShieldCheck, Sparkles, Tag, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
@@ -55,6 +56,7 @@ const ROUTE_ICONS: Record<string, LucideIcon> = {
   [ROUTES.categories.path]: Tag,
   [ROUTES.statistics.path]: BarChart3,
   [ROUTES.prices.path]: Scale,
+  [ROUTES.admin.path]: ShieldCheck,
 };
 
 const ACTIVE_BG = "bg-[oklch(0.26_0.010_248)]";
@@ -173,6 +175,9 @@ const NavBar = () => {
 
   if (!user) return null;
 
+  // Shown to the admin only (PFA-336); the API answers 403 on /admin/* to anyone else regardless.
+  const navRoutes = user.role === ROLE.admin ? [...NAV_ROUTES, ROUTES.admin] : NAV_ROUTES;
+
   // Wordmark is hidden on mobile in the top bar (icon only there); the drawer
   // keeps it, so mobile users still see it in the open sidebar.
   const renderBrand = (wordmarkClassName?: string) => (
@@ -208,7 +213,7 @@ const NavBar = () => {
           aria-label={mainNav}
           className="ml-1.5 hidden gap-0.5 lg:flex"
         >
-          {NAV_ROUTES.map((route) => (
+          {navRoutes.map((route) => (
             <Link
               key={route.path}
               href={hrefFor(route)}
@@ -323,7 +328,7 @@ const NavBar = () => {
           aria-label={mainNav}
           className="flex flex-col gap-0.5"
         >
-          {NAV_ROUTES.map((route) => {
+          {navRoutes.map((route) => {
             const Icon = ROUTE_ICONS[route.path];
             return (
               <Link

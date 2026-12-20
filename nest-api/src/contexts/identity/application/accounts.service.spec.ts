@@ -6,6 +6,7 @@ import {
   InvalidCredentials,
   UnknownAccount,
 } from "@contexts/identity/domain/identity-errors";
+import { ROLE } from "@contexts/identity/domain/role";
 import { BcryptPasswordHasher } from "@contexts/identity/infrastructure/identity-adapters";
 import { InMemoryAccountRepository } from "@contexts/identity/infrastructure/testing/in-memory-accounts";
 import * as bcrypt from "bcryptjs";
@@ -28,6 +29,7 @@ describe("AccountsService", () => {
       registerDate: new Date("2026-01-01"),
       isSynthetic: false,
       disabledAt,
+      role: ROLE.user,
     });
 
   const makeService = (accounts: Account[] = []) => {
@@ -50,7 +52,14 @@ describe("AccountsService", () => {
 
     it("returns the public profile without the password hash", async () => {
       await expect(makeService([stored()]).service.signIn("ada@example.com", PASSWORD)).resolves.toEqual({
-        user: { id: "user-1", name: "Ada", email: "ada@example.com", baseCurrency: "EUR", language: "fr" },
+        user: {
+          id: "user-1",
+          name: "Ada",
+          email: "ada@example.com",
+          baseCurrency: "EUR",
+          language: "fr",
+          role: ROLE.user,
+        },
       });
     });
   });
