@@ -66,6 +66,7 @@ const normalizePath = (path: string): string => {
 
 const NavBar = () => {
   const text = useTranslations("navBar");
+  const { mainNav } = useTranslations("layout");
   const { user } = useAuth();
   const isCalendarVisible = useGlobalStore((state) => state.isCalendarVisible);
   const selectedDateIso = useDatePickerWrapperStore((state) => state.selectedDateIso);
@@ -194,7 +195,10 @@ const NavBar = () => {
 
         {renderBrand("hidden lg:inline")}
 
-        <nav className="ml-1.5 hidden gap-0.5 lg:flex">
+        <nav
+          aria-label={mainNav}
+          className="ml-1.5 hidden gap-0.5 lg:flex"
+        >
           {NAV_ROUTES.map((route) => (
             <Link
               key={route.path}
@@ -303,7 +307,10 @@ const NavBar = () => {
             <X />
           </IconButton>
         </div>
-        <nav className="flex flex-col gap-0.5">
+        <nav
+          aria-label={mainNav}
+          className="flex flex-col gap-0.5"
+        >
           {NAV_ROUTES.map((route) => {
             const Icon = ROUTE_ICONS[route.path];
             return (

@@ -1,0 +1,23 @@
+import type frLayout from "@text/fr/layout";
+
+const layout: typeof frLayout = {
+  siteName: "PFA",
+  skipLink: "Skip to main content",
+  mainNav: "Main navigation",
+  authNav: "Account navigation",
+  titles: {
+    dashboard: "Dashboard",
+    spendings: "Spendings",
+    exceptionals: "Exceptional spendings",
+    categories: "Categories",
+    statistics: "Statistics",
+    prices: "Prices",
+    login: "Log in",
+    signup: "Sign up",
+    forgotPassword: "Forgot password",
+    about: "About",
+    accessibility: "Accessibility",
+  },
+};
+
+export default layout;

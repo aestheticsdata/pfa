@@ -1,7 +1,10 @@
 import "@styles/globals.css";
 import Providers from "@app/providers";
 import { WebVitals } from "@components/shared/WebVitals";
+import layoutText from "@text/fr/layout";
 import { Geist, Geist_Mono, Keania_One } from "next/font/google";
+
+import type { Metadata } from "next";
 
 const geistSans = Geist({
   subsets: ["latin"],
@@ -22,6 +25,11 @@ const keania = Keania_One({
   variable: "--font-keania",
   display: "swap",
 });
+
+// Server-rendered, so the French values: the locale is only known in the browser.
+export const metadata: Metadata = {
+  title: { template: `%s · ${layoutText.siteName}`, default: layoutText.siteName },
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
