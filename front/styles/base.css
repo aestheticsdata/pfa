@@ -84,3 +84,43 @@
 input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, input:-webkit-autofill:active {
   -webkit-transition-delay: 9999s;
 }
+
+/*
+  Keyboard focus (PFA-324). `:focus-visible` only: a click never draws the
+  ring, a Tab always does. Components that paint their own focus state (shadcn's
+  `focus-visible:ring-*` + `outline-none`) keep it — utilities beat the base layer.
+*/
+@layer base {
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  /*
+    A focused element never lands under the sticky header or the sticky page
+    bands (WCAG 2.4.11). `--sticky-offset` is measured on the first Tab press by
+    useStickyFocusOffset (NavBar); until then it is unset, the calc is invalid
+    and the property stays `auto` — scrolling for a mouse user is untouched.
+  */
+  html {
+    scroll-padding-top: calc(var(--sticky-offset) + var(--focus-scroll-gap));
+  }
+}
+
+/* Every clickable control shows the pointer (Tailwind v4 dropped it on buttons). */
+@layer base {
+  :is(
+    button,
+    [role="button"],
+    summary,
+    label[for],
+    label:has(input:is([type="checkbox"], [type="radio"])),
+    select,
+    input:is([type="checkbox"], [type="radio"], [type="file"])
+  ):not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: not-allowed;
+  }
+}

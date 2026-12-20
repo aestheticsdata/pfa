@@ -49,7 +49,6 @@ const PasswordField = ({ id, label, autoComplete, invalid, registration, disable
           type="button"
           onClick={() => setShow((p) => !p)}
           className="absolute right-[7px] top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-ink-4 transition-colors hover:bg-white/[0.06] hover:text-ink-2"
-          tabIndex={-1}
           aria-label={show ? login.password.hide : login.password.show}
         >
           {show ? <EyeOff className="size-[15px]" /> : <Eye className="size-[15px]" />}

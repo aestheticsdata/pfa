@@ -1,0 +1,14 @@
+/* Focus — the keyboard focus ring and the room kept around a focused element
+ * (PFA-324). Read by the base layer with `var(--…)`; only `:focus-visible`
+ * uses them, so a mouse user never sees any of it. */
+@theme {
+  /* Ring drawn around the focused control: the theme's ring colour, solid,
+     held off the control so it never merges with its border. */
+  --color-focus-ring: var(--ring);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* Air left between a focused element and the sticky bars over the page
+     (WCAG 2.4.11), added to the bars' measured height. */
+  --focus-scroll-gap: 0.75rem;
+}

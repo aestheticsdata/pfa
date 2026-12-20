@@ -3,16 +3,22 @@
 import { monthWeeks } from "@components/datePickerWrapper/helpers";
 import useDateLocale from "@i18n/useDateLocale";
 import useTranslations from "@i18n/useTranslations";
+import { gridStep } from "@lib/focus";
 import { cn } from "@lib/utils";
-import { addMonths, format, isSameDay, isSameMonth, isToday, startOfMonth } from "date-fns";
+import { addDays, addMonths, format, isSameDay, isSameMonth, isToday, parseISO, startOfMonth } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import type { KeyboardEvent } from "react";
 
 interface WeekPickerCalendarProps {
   /** The selected week's days (Sunday→Saturday, truncated to its month). */
   selectedDays: Date[];
   onSelectDay: (day: Date) => void;
 }
+
+const DAY_FORMAT = "yyyy-MM-dd";
+const WEEK_LENGTH = 7;
 
 const NAV_BUTTON =
   "grid size-6.5 cursor-pointer place-items-center rounded-sm text-ink-3 transition-colors hover:bg-surface-hi hover:text-ink [&_svg]:size-3.5";
@@ -33,9 +39,40 @@ const WeekPickerCalendar = ({ selectedDays, onSelectDay }: WeekPickerCalendarPro
   const first = selectedDays[0];
   const last = selectedDays[selectedDays.length - 1];
   const isSelected = (day: Date) => selectedDays.some((selected) => isSameDay(selected, day));
+  const rootRef = useRef<HTMLDivElement>(null);
+  // A day the arrow keys reached in the neighbouring month: focused once that
+  // month has rendered.
+  const [pendingFocus, setPendingFocus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingFocus) return;
+    rootRef.current?.querySelector<HTMLElement>(`[data-date="${pendingFocus}"]`)?.focus();
+    setPendingFocus(null);
+  }, [pendingFocus]);
+
+  // Arrow keys move a day across and a week down or up, turning the month at
+  // its edges (PFA-324); Enter picks the week, Escape closes (Radix).
+  const onDaysKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = gridStep(event.key, WEEK_LENGTH);
+    const from = (event.target as HTMLElement).dataset.date;
+    if (step === null || !from) return;
+    event.preventDefault();
+    const target = addDays(parseISO(from), step);
+    const iso = format(target, DAY_FORMAT);
+    const cell = event.currentTarget.querySelector<HTMLElement>(`[data-date="${iso}"]`);
+    if (cell) {
+      cell.focus();
+      return;
+    }
+    setMonth(startOfMonth(target));
+    setPendingFocus(iso);
+  };
 
   return (
-    <div className="w-69 select-none rounded-xl border border-line bg-surface-elev p-3 pb-3.25 text-ink shadow-calendar">
+    <div
+      ref={rootRef}
+      className="w-69 select-none rounded-xl border border-line bg-surface-elev p-3 pb-3.25 text-ink shadow-calendar"
+    >
       <div className="mb-2 flex min-h-5.5 items-center justify-between px-0.5">
         <span className="text-compact font-medium capitalize tracking-snug">
           {format(month, "LLLL yyyy", { locale: dateLocale })}
@@ -74,7 +111,11 @@ const WeekPickerCalendar = ({ selectedDays, onSelectDay }: WeekPickerCalendarPro
         ))}
       </div>
 
-      <div className="grid gap-y-0.5">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrow keys bubble up from the day buttons; the grid itself takes no focus */}
+      <div
+        className="grid gap-y-0.5"
+        onKeyDown={onDaysKeyDown}
+      >
         {weeks.map((week) => (
           <div
             key={week[0].getTime()}
@@ -107,7 +148,7 @@ const WeekPickerCalendar = ({ selectedDays, onSelectDay }: WeekPickerCalendarPro
                   key={day.getTime()}
                   type="button"
                   data-testid="week-picker-day"
-                  data-date={format(day, "yyyy-MM-dd")}
+                  data-date={format(day, DAY_FORMAT)}
                   aria-label={format(day, "PPPP", { locale: dateLocale })}
                   aria-pressed={selected}
                   onClick={() => onSelectDay(day)}

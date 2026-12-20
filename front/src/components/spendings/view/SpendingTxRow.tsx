@@ -12,7 +12,7 @@ import useEntryRowState from "@components/spendings/view/hooks/useEntryRowState"
 import ReceiptLinesMark from "@components/spendings/view/rows/ReceiptLinesMark";
 import ReceiptMark from "@components/spendings/view/rows/ReceiptMark";
 import RowConfirm from "@components/spendings/view/rows/RowConfirm";
-import { rowStateClass, TX_ROW } from "@components/spendings/view/rows/rowClasses";
+import { ROW_ACTIONS, rowStateClass, TX_ROW } from "@components/spendings/view/rows/rowClasses";
 import SelectBox from "@components/spendings/view/rows/SelectBox";
 import SpotlightVeil from "@components/spendings/view/SpotlightVeil";
 import useFormat from "@i18n/useFormat";
@@ -129,7 +129,7 @@ const SpendingTxRow = ({ entry, dayIso, onEdit }: SpendingTxRowProps) => {
             )}
           </span>
 
-          <span className="relative z-10 justify-self-end md:group-hover:invisible max-md:col-start-1 max-md:row-start-2 max-md:justify-self-start">
+          <span className="relative z-10 justify-self-end md:group-hover:invisible md:group-has-[[data-row-controls]_:focus-visible]:invisible max-md:col-start-1 max-md:row-start-2 max-md:justify-self-start">
             {category && (
               <span
                 className={cn(TAG_CHIP, "max-md:border-transparent max-md:bg-transparent max-md:p-0")}
@@ -146,7 +146,10 @@ const SpendingTxRow = ({ entry, dayIso, onEdit }: SpendingTxRowProps) => {
           </span>
 
           {!row.isSelecting && (
-            <span className="absolute right-22 top-1/2 z-20 hidden -translate-y-1/2 items-center gap-1.5 bg-[linear-gradient(90deg,transparent,var(--surface-hi)_26px)] pl-7.5 group-hover:flex max-md:static max-md:col-start-2 max-md:row-start-2 max-md:flex max-md:translate-y-0 max-md:justify-self-end max-md:bg-none max-md:p-0">
+            <span
+              data-row-controls
+              className={ROW_ACTIONS}
+            >
               <IconButton
                 variant="bordered"
                 size={7}

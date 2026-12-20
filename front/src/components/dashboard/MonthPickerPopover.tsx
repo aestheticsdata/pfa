@@ -4,10 +4,15 @@ import { IconButton } from "@components/shared/IconButton";
 import { Popover, PopoverContent, PopoverTrigger } from "@components/ui/popover";
 import useDateLocale from "@i18n/useDateLocale";
 import useTranslations from "@i18n/useTranslations";
+import { gridStep } from "@lib/focus";
 import { cn } from "@lib/utils";
 import { format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
+
+import type { KeyboardEvent } from "react";
+
+const GRID_COLUMNS = 3;
 
 type MonthPickerPopoverProps = {
   /** First day of the currently viewed month, or `null` before hydration. */
@@ -45,6 +50,26 @@ const MonthPickerPopover = ({ month, currentMonthStart, onSelectMonth }: MonthPi
     setOpen(false);
   };
 
+  // Arrow keys walk the month grid (PFA-324); Enter picks, Escape closes (Radix).
+  const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = gridStep(event.key, GRID_COLUMNS);
+    if (step === null) return;
+    const cells = Array.from(event.currentTarget.querySelectorAll("button"));
+    const index = cells.indexOf(event.target as HTMLButtonElement);
+    const target = index === -1 ? undefined : cells[index + step];
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  };
+
+  // Open on the viewed month's cell rather than the year stepper.
+  const focusSelectedMonth = (event: Event) => {
+    const selected = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[aria-current="date"]');
+    if (!selected) return;
+    event.preventDefault();
+    selected.focus();
+  };
+
   return (
     <Popover
       open={open}
@@ -69,6 +94,7 @@ const MonthPickerPopover = ({ month, currentMonthStart, onSelectMonth }: MonthPi
         collisionPadding={8}
         // Marks this panel as a navbar overlay: raises the page blur (COS-161).
         data-nav-overlay
+        onOpenAutoFocus={focusSelectedMonth}
         className="w-auto border-0 bg-transparent p-0 shadow-none"
       >
         <div className="pfa-card w-[248px] p-3">
@@ -91,7 +117,11 @@ const MonthPickerPopover = ({ month, currentMonthStart, onSelectMonth }: MonthPi
               <ChevronRight />
             </IconButton>
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrow keys bubble up from the month buttons; the grid itself takes no focus */}
+          <div
+            className="grid grid-cols-3 gap-1.5"
+            onKeyDown={onGridKeyDown}
+          >
             {Array.from({ length: 12 }, (_, index) => {
               const cellDate = new Date(gridYear, index, 1);
               const isSelected = month != null && month.getFullYear() === gridYear && month.getMonth() === index;

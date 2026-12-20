@@ -174,7 +174,7 @@ const FixedExpenses = ({ month }: FixedExpensesProps) => {
                 </span>
               </span>
               <span className="flex items-center gap-2">
-                <span className="flex gap-1 opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
+                <span className="flex gap-1 opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:has-focus-visible:opacity-100">
                   <IconButton
                     variant="bordered"
                     size={6}

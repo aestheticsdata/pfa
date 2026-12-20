@@ -206,6 +206,9 @@ const statistics = {
       day: "1 barre = 1 jour",
       week: "1 barre = 1 semaine",
     },
+    bucketPicker:
+      "Périodes du graphique : flèches pour parcourir les périodes avec dépenses, Entrée pour les ouvrir dans Dépenses",
+    bucketValue: (period: string, detail: string) => `${period} : ${detail}`,
     latestTitle: "Dernières correspondances",
     chartAria: (term: string) => `Répartition dans le temps des dépenses correspondant à « ${term} »`,
   },

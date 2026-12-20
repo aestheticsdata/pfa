@@ -78,7 +78,7 @@ const ExceptionalItem = ({ item, onEdit, monthlyAverage }: ExceptionalItemProps)
           {amount} €
         </span>
 
-        <span className="flex gap-1.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 max-md:col-start-3 max-md:row-start-2 max-md:justify-self-end max-md:opacity-100 [@media(hover:none)]:opacity-100">
+        <span className="flex gap-1.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 has-focus-visible:opacity-100 max-md:col-start-3 max-md:row-start-2 max-md:justify-self-end max-md:opacity-100 [@media(hover:none)]:opacity-100">
           <IconButton
             variant="bordered"
             size={7}
