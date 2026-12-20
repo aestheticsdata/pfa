@@ -197,4 +197,35 @@ model Users {
   // `admin` for the account ADMIN_EMAIL names, `user` for every other (PFA-336): synced at every
   // API boot, never set by a route.
   role         String    @default("user") @db.VarChar(10)
+  // A recruiter demo account (PFA-337), created from the admin screen with its sample data. Its
+  // link, recipient and lifetime live in DemoAccounts.
+  isDemo       Boolean   @default(false)
+}
+
+// One recruiter demo account (PFA-337), as the admin generated it. The row outlives the account:
+// once its lifetime is over or the admin deletes it (PFA-340), `userID` goes null and `deletedAt`
+// is set, and the list keeps the line. No foreign key to Users: prod IDs keep a legacy collation.
+model DemoAccounts {
+  ID            String    @id @db.Char(36)
+  // Running number, for the fallback name of a row with no recipient info ("Démo n° 3").
+  number        Int       @unique
+  userID        String?   @unique @db.Char(36)
+  // SHA-256 of the link's token, hex: what a visit is looked up by.
+  tokenHash     String    @unique @db.Char(64)
+  // The token itself, AES-256-GCM encrypted, so the admin can copy the same link again.
+  tokenCipher   String    @db.VarChar(255)
+  // Recipient info: private to the admin, never shown in the demo account. All optional.
+  label         String?   @db.VarChar(80)
+  recipientName String?   @db.VarChar(80)
+  linkedinUrl   String?   @db.VarChar(255)
+  contactEmail  String?   @db.VarChar(250)
+  notes         String?   @db.VarChar(1000)
+  // Counted from the first sign-in, by link or by password (PFA-340 deletes at the end).
+  lifetimeHours Int
+  createdAt     DateTime  @default(now()) @db.DateTime(3)
+  firstUsedAt   DateTime? @db.DateTime(3)
+  deletedAt     DateTime? @db.DateTime(3)
+  // The last day the sample data covers: every demo sign-in tops it up to today, so no day a
+  // recruiter opens is empty. Seeded rows are written by the API itself, never through a use case.
+  seededThrough DateTime  @db.Date
 }

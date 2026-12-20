@@ -1,4 +1,5 @@
 import { AccountsService } from "@contexts/identity/application/accounts.service";
+import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
 import type {
   Credentials,
   Registration,
@@ -16,10 +17,12 @@ import { Injectable } from "@nestjs/common";
  */
 @Injectable()
 export class SignInFlowService {
+  // biome-ignore lint/complexity/useMaxParams: Nest injects each port as its own constructor parameter.
   constructor(
     private readonly accounts: AccountsService,
     private readonly throttle: SignInThrottle,
     private readonly sessions: SessionRegistry,
+    private readonly demos: DemoAccountsService,
   ) {}
 
   /** Seconds to wait before another try, or null — always null for an exempt client. */
@@ -37,6 +40,8 @@ export class SignInFlowService {
       throw error;
     }
     if (!credentials.exempt) await this.throttle.clear(credentials);
+    // A demo account past its lifetime is refused; its first sign-in starts the lifetime (PFA-337).
+    if (result.user.isDemo) await this.demos.checkPasswordSignIn(result.user.id);
     return result;
   }
 

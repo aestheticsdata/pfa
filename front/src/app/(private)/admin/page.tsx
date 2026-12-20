@@ -1,6 +1,6 @@
 import { ROLE } from "@auth/config/roles";
 import { getServerSession } from "@auth/server/getServerSession";
-import AdminPlaceholder from "@components/admin/AdminPlaceholder";
+import DemoAccounts from "@components/admin/DemoAccounts";
 import layoutText from "@text/fr/layout";
 import { notFound } from "next/navigation";
 
@@ -13,5 +13,5 @@ export default async function AdminPage() {
   const session = await getServerSession();
   if (session?.user.role !== ROLE.admin) notFound();
 
-  return <AdminPlaceholder />;
+  return <DemoAccounts />;
 }

@@ -9,6 +9,7 @@ import enCategories from "@text/en/categories";
 import enChartSummary from "@text/en/chartSummary";
 import enCommon from "@text/en/common";
 import enDashboard from "@text/en/dashboard";
+import enDemo from "@text/en/demo";
 import enExceptionals from "@text/en/exceptionals";
 import enLayout from "@text/en/layout";
 import enLogin from "@text/en/login";
@@ -23,6 +24,7 @@ import frCategories from "@text/fr/categories";
 import frChartSummary from "@text/fr/chartSummary";
 import frCommon from "@text/fr/common";
 import frDashboard from "@text/fr/dashboard";
+import frDemo from "@text/fr/demo";
 import frExceptionals from "@text/fr/exceptionals";
 import frLayout from "@text/fr/layout";
 import frLogin from "@text/fr/login";
@@ -42,6 +44,7 @@ export const fr = {
   chartSummary: frChartSummary,
   common: frCommon,
   dashboard: frDashboard,
+  demo: frDemo,
   exceptionals: frExceptionals,
   layout: frLayout,
   login: frLogin,
@@ -61,6 +64,7 @@ export const dictionaries: Record<LangKeys, Dictionary> = {
     chartSummary: enChartSummary,
     common: enCommon,
     dashboard: enDashboard,
+    demo: enDemo,
     exceptionals: enExceptionals,
     layout: enLayout,
     login: enLogin,

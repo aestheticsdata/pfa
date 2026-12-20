@@ -46,6 +46,8 @@ const useAccountActions = () => {
   const goToChangePassword = () => router.push(ROUTES.changePassword.path);
 
   return {
+    // A demo account changes no credentials (PFA-337): the menu leaves the entry out.
+    canChangePassword: !user?.isDemo,
     email: user?.email,
     initials: initialsFromEmail(user?.email),
     locale,

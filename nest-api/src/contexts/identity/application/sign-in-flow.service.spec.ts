@@ -1,4 +1,5 @@
 import type { AccountsService } from "@contexts/identity/application/accounts.service";
+import type { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
 import { SignInFlowService } from "@contexts/identity/application/sign-in-flow.service";
 import { InvalidCredentials } from "@contexts/identity/domain/identity-errors";
 import type { SignInAttempt } from "@contexts/identity/domain/interfaces/identityTypes";
@@ -28,6 +29,8 @@ class FakeSessions extends SessionRegistry {
   async revokeAll(): Promise<void> {}
 }
 
+const noDemos = { checkPasswordSignIn: jest.fn() } as unknown as DemoAccountsService;
+
 /** PFA-260/296 — the throttle around sign-in and sign-up; the bot runner is never counted. */
 describe("SignInFlowService", () => {
   const profile = { user: { id: "u1", name: "Ada", email: "ada@example.com", baseCurrency: "EUR", language: "fr" } };
@@ -41,16 +44,22 @@ describe("SignInFlowService", () => {
   it("counts a failure, and clears the count on success", async () => {
     const throttle = new FakeThrottle();
     await expect(
-      new SignInFlowService(accounts(true), throttle, new FakeSessions()).signIn({ ...attempt(), password: "x" }),
+      new SignInFlowService(accounts(true), throttle, new FakeSessions(), noDemos).signIn({
+        ...attempt(),
+        password: "x",
+      }),
     ).rejects.toBeInstanceOf(InvalidCredentials);
-    await new SignInFlowService(accounts(false), throttle, new FakeSessions()).signIn({ ...attempt(), password: "x" });
+    await new SignInFlowService(accounts(false), throttle, new FakeSessions(), noDemos).signIn({
+      ...attempt(),
+      password: "x",
+    });
 
     expect([throttle.recorded, throttle.cleared]).toEqual([["ada@example.com"], ["ada@example.com"]]);
   });
 
   it("never counts nor locks the exempt bot runner", async () => {
     const throttle = new FakeThrottle(900);
-    const flow = new SignInFlowService(accounts(true), throttle, new FakeSessions());
+    const flow = new SignInFlowService(accounts(true), throttle, new FakeSessions(), noDemos);
 
     await expect(flow.lockedFor(attempt(true))).resolves.toBeNull();
     await expect(flow.signIn({ ...attempt(true), password: "x" })).rejects.toBeInstanceOf(InvalidCredentials);
@@ -61,7 +70,7 @@ describe("SignInFlowService", () => {
 
   it("reports the lock, and counts every sign-up", async () => {
     const throttle = new FakeThrottle(900);
-    const flow = new SignInFlowService(accounts(false), throttle, new FakeSessions());
+    const flow = new SignInFlowService(accounts(false), throttle, new FakeSessions(), noDemos);
 
     await expect(flow.lockedFor(attempt())).resolves.toBe(900);
     await flow.signUp(attempt(), { name: "Ada", email: "ada@example.com", password: "x" });

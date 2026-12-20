@@ -19,6 +19,8 @@ export const AuthUserSchema = z.object({
   language: z.string().nullable(),
   // PFA-336. Anything else, or an API without the field, reads as a plain user: never admin by default.
   role: z.enum([ROLE.admin, ROLE.user]).catch(ROLE.user),
+  // PFA-337: a recruiter demo account (banner, no account settings). Missing reads as false.
+  isDemo: z.boolean().catch(false),
 });
 
 export const AuthResponseSchema = z.object({

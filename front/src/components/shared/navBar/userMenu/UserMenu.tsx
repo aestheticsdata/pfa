@@ -21,7 +21,8 @@ import { Check, ChevronDown, Globe, KeyRound, LogOut } from "lucide-react";
  * of the mobile drawer, where a nested submenu has no room to open (COS-163).
  */
 const UserMenu = () => {
-  const { email, initials, locale, updateLanguage, goToChangePassword, logout } = useAccountActions();
+  const { canChangePassword, email, initials, locale, updateLanguage, goToChangePassword, logout } =
+    useAccountActions();
   const text = useTranslations("navBar");
 
   return (
@@ -41,13 +42,15 @@ const UserMenu = () => {
         data-nav-overlay
         className="w-64 p-1"
       >
-        <DropdownMenuItem
-          onClick={goToChangePassword}
-          className="cursor-pointer gap-3 px-3 py-2.5 text-sm text-ink-2"
-        >
-          <KeyRound className="size-4 text-primary" />
-          {text.userMenu.changePassword}
-        </DropdownMenuItem>
+        {canChangePassword && (
+          <DropdownMenuItem
+            onClick={goToChangePassword}
+            className="cursor-pointer gap-3 px-3 py-2.5 text-sm text-ink-2"
+          >
+            <KeyRound className="size-4 text-primary" />
+            {text.userMenu.changePassword}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSub>
           <DropdownMenuSubTrigger
             data-testid="user-menu-language"

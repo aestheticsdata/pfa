@@ -22,6 +22,7 @@ const toAccount = (row: Users) =>
     isSynthetic: row.isSynthetic,
     disabledAt: row.disabledAt,
     role: toRole(row.role),
+    isDemo: row.isDemo,
   });
 
 @Injectable()
@@ -52,6 +53,7 @@ export class PrismaAccountRepository extends AccountRepository {
         language: state.language,
         registerDate: state.registerDate,
         isSynthetic: state.isSynthetic,
+        isDemo: state.isDemo,
       },
     });
   }

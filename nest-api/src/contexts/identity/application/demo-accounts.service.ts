@@ -1,0 +1,153 @@
+import { randomUUID } from "node:crypto";
+import { Account } from "@contexts/identity/domain/account";
+import { DEMO_EMAIL_DOMAIN, DemoAccount, MAX_LIVE_DEMO_ACCOUNTS } from "@contexts/identity/domain/demo-account";
+import {
+  DemoAccountExpired,
+  DemoLimitReached,
+  InvalidDemoLink,
+  UnknownDemoAccount,
+} from "@contexts/identity/domain/identity-errors";
+import type {
+  DemoAccountPatch,
+  DemoAccountView,
+  DemoSelfView,
+  GeneratedDemoAccount,
+} from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { SignInResponse } from "@contexts/identity/domain/interfaces/identityTypes";
+import { AccountRepository } from "@contexts/identity/domain/ports/account.repository";
+import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
+import { DemoSecrets } from "@contexts/identity/domain/ports/demo-secrets";
+import { PasswordHasher } from "@contexts/identity/domain/ports/password-hasher";
+import { Injectable } from "@nestjs/common";
+
+/** The name every demo account carries: the recipient's own stays in the admin's list. */
+const DEMO_ACCOUNT_NAME = "Demo";
+/** The demo is shown to French recruiters first; the visitor can switch language from the menu. */
+const DEMO_LANGUAGE = "fr";
+/** A clash on a random login tag is near impossible; a few tries settle it for good. */
+const LOGIN_TRIES = 5;
+
+/**
+ * Recruiter demo accounts (PFA-337): the admin generates one per recipient, with sample data, a
+ * link that signs the visitor straight in, and a login and password. Every lookup is by the demo
+ * row, so an account that is not a demo account is never reached from here.
+ */
+@Injectable()
+export class DemoAccountsService {
+  // biome-ignore lint/complexity/useMaxParams: Nest injects each port as its own constructor parameter.
+  constructor(
+    private readonly accounts: AccountRepository,
+    private readonly demos: DemoAccountRepository,
+    private readonly secrets: DemoSecrets,
+    private readonly passwords: PasswordHasher,
+  ) {}
+
+  /** The only answer that ever carries the plain password and token: neither is kept in clear. */
+  async generate(request: DemoAccountPatch): Promise<GeneratedDemoAccount> {
+    const now = new Date();
+    const all = await this.demos.all();
+    if (all.filter((demo) => demo.isUsable(now)).length >= MAX_LIVE_DEMO_ACCOUNTS) {
+      throw new DemoLimitReached(MAX_LIVE_DEMO_ACCOUNTS);
+    }
+
+    const number = Math.max(0, ...all.map((demo) => demo.snapshot().number)) + 1;
+    const login = await this.freeLogin(number);
+    const password = this.secrets.newPassword();
+    const link = this.secrets.newLink();
+    const account = Account.register(
+      { name: DEMO_ACCOUNT_NAME, email: login, password, language: DEMO_LANGUAGE, registerDate: now },
+      { id: randomUUID(), passwordHash: await this.passwords.hash(password), isDemo: true },
+    );
+    const demo = DemoAccount.create({
+      ...request,
+      id: randomUUID(),
+      number,
+      userId: account.profile().id,
+      tokenHash: link.tokenHash,
+      tokenCipher: link.tokenCipher,
+      createdAt: now,
+      firstUsedAt: null,
+      deletedAt: null,
+    });
+
+    await this.demos.provision(account, { demo: demo.snapshot(), today: now });
+    return { account: demo.view(now), token: link.token, login, password };
+  }
+
+  /** Newest first. */
+  async list(): Promise<DemoAccountView[]> {
+    const now = new Date();
+    return (await this.demos.all())
+      .map((demo) => demo.view(now))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async update(id: string, patch: DemoAccountPatch): Promise<DemoAccountView> {
+    const demo = await this.find(id);
+    demo.update(patch);
+    await this.demos.save(demo);
+    return demo.view(new Date());
+  }
+
+  /** The same link again, for the admin to copy: only while the account can still be used. */
+  async linkToken(id: string): Promise<string> {
+    const demo = await this.find(id);
+    const token = demo.isUsable(new Date()) ? this.secrets.revealToken(demo.snapshot().tokenCipher) : null;
+    if (!token) throw new UnknownDemoAccount();
+    return token;
+  }
+
+  /** A visit of the link: that account, and only that one, while it can still be used. */
+  async signInWithLink(token: string): Promise<SignInResponse> {
+    const now = new Date();
+    const demo = await this.demos.byTokenHash(this.secrets.hashToken(token));
+    if (!demo?.userId || !demo.isUsable(now)) throw new InvalidDemoLink();
+    const account = await this.accounts.byId(demo.userId);
+    if (!account?.snapshot().isDemo) throw new InvalidDemoLink();
+    await this.signedIn(demo, now);
+    return { user: account.profile() };
+  }
+
+  /**
+   * After a successful sign-in with a demo account's password: refused once its lifetime is over;
+   * otherwise its sample data is topped up and the first one starts the lifetime. Any other
+   * account passes untouched.
+   */
+  async checkPasswordSignIn(userId: string): Promise<void> {
+    const demo = await this.demos.byUserId(userId);
+    if (!demo) return;
+    const now = new Date();
+    if (!demo.isUsable(now)) throw new DemoAccountExpired();
+    await this.signedIn(demo, now);
+  }
+
+  /** What the demo account knows of itself: its lifetime, never who it was made for. */
+  async self(userId: string): Promise<DemoSelfView> {
+    const demo = await this.demos.byUserId(userId);
+    if (!demo) throw new UnknownDemoAccount();
+    return demo.selfView();
+  }
+
+  /**
+   * Every sign-in of a demo account: its sample data is topped up to today, so a recruiter who
+   * opens the link days later never lands on an empty day; the first one starts the lifetime.
+   */
+  private async signedIn(demo: DemoAccount, now: Date): Promise<void> {
+    await this.demos.topUpSampleData(demo.id, now);
+    if (demo.recordSignIn(now)) await this.demos.markFirstUse(demo.id, now);
+  }
+
+  private async find(id: string): Promise<DemoAccount> {
+    const demo = await this.demos.byId(id);
+    if (!demo) throw new UnknownDemoAccount();
+    return demo;
+  }
+
+  private async freeLogin(number: number): Promise<string> {
+    for (let attempt = 0; attempt < LOGIN_TRIES; attempt++) {
+      const login = `demo-${number}-${this.secrets.newLoginTag()}@${DEMO_EMAIL_DOMAIN}`;
+      if (!(await this.accounts.byEmail(login))) return login;
+    }
+    throw new Error("No free demo login after several tries");
+  }
+}

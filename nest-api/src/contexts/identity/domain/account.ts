@@ -31,6 +31,7 @@ export class Account {
       isSynthetic: isSyntheticEmail(registration.email),
       disabledAt: null,
       role: ROLE.user,
+      isDemo: account.isDemo ?? false,
     });
   }
 
@@ -48,8 +49,8 @@ export class Account {
   }
 
   profile(): Profile {
-    const { id, name, email, baseCurrency, language, role } = this.state;
-    return { id, name, email, baseCurrency, language, role };
+    const { id, name, email, baseCurrency, language, role, isDemo } = this.state;
+    return { id, name, email, baseCurrency, language, role, isDemo };
   }
 
   snapshot(): Readonly<AccountState> {

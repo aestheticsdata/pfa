@@ -1,5 +1,6 @@
 import { AuthProvider } from "@auth/context/AuthContext";
 import { getServerSession } from "@auth/server/getServerSession";
+import DemoBanner from "@components/demo/DemoBanner";
 import { MAIN_CONTENT_ID } from "@components/shared/config/pageStructure";
 import NavBar from "@components/shared/navBar/NavBar";
 import SkipLink from "@components/shared/pageStructure/SkipLink";
@@ -23,6 +24,7 @@ export default async function PrivateLayout({ children }: { children: React.Reac
       <SessionWatcher />
       <LocaleUserSync />
       <div className="min-h-screen w-full bg-surface-base">
+        <DemoBanner />
         <div className="pfa-shell mx-auto w-full max-w-[2000px] px-4 pt-4 pb-16 sm:px-6 lg:px-8">
           <NavBar />
           <main id={MAIN_CONTENT_ID}>{children}</main>

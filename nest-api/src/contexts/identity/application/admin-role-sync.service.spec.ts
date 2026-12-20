@@ -25,6 +25,7 @@ const account = (email: string, role: Role = ROLE.user) =>
     language: "fr",
     registerDate: new Date("2026-01-01"),
     isSynthetic: false,
+    isDemo: false,
     disabledAt: null,
     role,
   });

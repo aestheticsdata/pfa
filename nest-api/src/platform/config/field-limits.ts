@@ -46,4 +46,10 @@ export const FIELD_LIMITS = {
   currency: 3,
   /** `Users.language` — locale keys. */
   language: 3,
+  /** `DemoAccounts.label` and `.recipientName` — who a demo account was made for (PFA-337). */
+  demoLabel: 80,
+  /** `DemoAccounts.linkedinUrl`. */
+  url: 255,
+  /** `DemoAccounts.notes`. */
+  demoNotes: 1000,
 } as const;

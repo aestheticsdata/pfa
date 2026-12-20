@@ -1,0 +1,86 @@
+"use client";
+
+import { DEMO_STATUS } from "@components/admin/config/demoAccounts";
+import { demoDisplayName } from "@components/admin/helpers/demoAccountDisplay";
+import DemoAccountActions from "@components/admin/list/DemoAccountActions";
+import DemoDeletionCell from "@components/admin/list/DemoDeletionCell";
+import DemoRecipientCell from "@components/admin/list/DemoRecipientCell";
+import DemoStatusCell from "@components/admin/list/DemoStatusCell";
+import { overlineClass } from "@components/shared/Overline";
+import useDateLocale from "@i18n/useDateLocale";
+import useTranslations from "@i18n/useTranslations";
+import { cn } from "@lib/utils";
+import { format, parseISO } from "date-fns";
+
+import type { DemoAccount } from "@src/schemas/demoAccounts";
+
+interface DemoAccountsTableProps {
+  accounts: DemoAccount[];
+  now: Date;
+  onEdit: (account: DemoAccount) => void;
+}
+
+const HEAD = cn(overlineClass, "px-3 pb-3 text-left font-medium");
+
+/** The desktop list (PFA-337, screen 01): a real table, scrolling sideways on a narrow window. */
+const DemoAccountsTable = ({ accounts, now, onEdit }: DemoAccountsTableProps) => {
+  const text = useTranslations("admin");
+  const locale = useDateLocale();
+  const { columns } = text.list;
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-220 border-collapse">
+        <thead>
+          <tr className="border-b border-line-soft">
+            <th className={HEAD}>{columns.label}</th>
+            <th className={HEAD}>{columns.created}</th>
+            <th className={HEAD}>{columns.status}</th>
+            <th className={HEAD}>{columns.deletion}</th>
+            <th className={cn(HEAD, "text-right")}>{columns.actions}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {accounts.map((account) => {
+            const name = demoDisplayName(account, text.list.fallbackName);
+            const over = account.status === DEMO_STATUS.expired || account.status === DEMO_STATUS.deleted;
+            return (
+              <tr
+                key={account.id}
+                className={cn("border-b border-line-soft last:border-b-0", over && "opacity-60")}
+              >
+                <td className="max-w-64 px-3 py-4 align-middle">
+                  <DemoRecipientCell
+                    account={account}
+                    name={name}
+                  />
+                </td>
+                <td className="num px-3 py-4 align-middle text-sm text-ink-2">
+                  {format(parseISO(account.createdAt), "d MMM", { locale })}
+                </td>
+                <td className="px-3 py-4 align-middle">
+                  <DemoStatusCell account={account} />
+                </td>
+                <td className="px-3 py-4 align-middle">
+                  <DemoDeletionCell
+                    account={account}
+                    now={now}
+                  />
+                </td>
+                <td className="px-3 py-4 align-middle">
+                  <DemoAccountActions
+                    account={account}
+                    name={name}
+                    onEdit={onEdit}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+export default DemoAccountsTable;
