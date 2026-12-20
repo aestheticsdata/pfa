@@ -1,7 +1,7 @@
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
 import { SignInFlowService } from "@contexts/identity/application/sign-in-flow.service";
 import { InvalidDemoLink } from "@contexts/identity/domain/identity-errors";
-import type { DemoSelfView } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { DemoSelfStatus } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type { SessionUser, SignInResponse } from "@contexts/identity/domain/interfaces/identityTypes";
 import { DemoLinkThrottle } from "@contexts/identity/domain/ports/demo-link-throttle";
 import { rotateCsrfToken } from "@contexts/identity/interface/csrf-token";
@@ -70,7 +70,7 @@ export class DemoController {
   /** The banner's dates. 404 for an account that is not a demo account. */
   @Get("me")
   @UseGuards(SessionAuthGuard)
-  me(@Req() req: Request): Promise<DemoSelfView> {
+  me(@Req() req: Request): Promise<DemoSelfStatus> {
     return this.demos.self((req as Request & { user: SessionUser }).user.id);
   }
 }

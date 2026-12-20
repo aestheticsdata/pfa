@@ -229,3 +229,22 @@ model DemoAccounts {
   // recruiter opens is empty. Seeded rows are written by the API itself, never through a use case.
   seededThrough DateTime  @db.Date
 }
+
+// What a recruiter demo account has used of its quotas (PFA-338): one row per creation, edit,
+// setting change or image the API let through. Written by the demo quota interceptor before the
+// action runs, and removed again when the action fails, so a refused or failed request costs
+// nothing. Sample data never writes here. `itemID` is set for an edit only: the unique key is what
+// lets an item be edited once (NULLs never collide, so creations stack). No foreign key: prod IDs
+// keep a legacy collation.
+model DemoQuotaUsage {
+  ID        String   @id @db.Char(36)
+  userID    String   @db.Char(36)
+  // `create`, `edit`, `setting` or `image` (QUOTA_ACTION).
+  action    String   @db.VarChar(10)
+  // What it was done to: `spending`, `recurring`, `weeklyCeiling`… (QUOTA_ITEM).
+  item      String   @db.VarChar(20)
+  itemID    String?  @db.VarChar(36)
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  @@unique([userID, action, item, itemID])
+}

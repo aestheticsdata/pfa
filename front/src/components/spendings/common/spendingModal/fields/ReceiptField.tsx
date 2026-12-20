@@ -1,9 +1,12 @@
+import { isQuotaFull } from "@components/demo/helpers/demoQuotaMessage";
+import useDemoQuotas from "@components/demo/hooks/useDemoQuotas";
+import DemoQuotaNotice from "@components/demo/quota/DemoQuotaNotice";
 import { Dropzone } from "@components/shared/Dropzone";
 import { IconButton } from "@components/shared/IconButton";
 import { humanSize } from "@components/spendings/common/spendingModal/helpers";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
-import { Upload, X } from "lucide-react";
+import { ImageIcon, Upload, X } from "lucide-react";
 import Image from "next/image";
 
 interface ReceiptFieldProps {
@@ -15,7 +18,28 @@ interface ReceiptFieldProps {
 
 const ReceiptField = ({ receiptFile, receiptPreview, onReceiptFile, clearReceipt }: ReceiptFieldProps) => {
   const spendings = useTranslations("spendings");
+  const { quota } = useTranslations("demo");
   const { numberLocale } = useFormat();
+  const images = useDemoQuotas()?.images;
+
+  // A demo account with no image left (PFA-338, screen 09): the zone is off, the spending still saves.
+  if (images && isQuotaFull(images) && !receiptFile) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div
+          aria-disabled
+          className="flex items-center gap-3 rounded-md border border-line-soft px-4 py-3.5 text-sm text-ink-4"
+        >
+          <ImageIcon className="size-4 shrink-0" />
+          {quota.imageUnavailable}
+        </div>
+        <DemoQuotaNotice
+          title={quota.reached.image(quota.items.receipt, images.used, images.max)}
+          description={quota.rest.image}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2">

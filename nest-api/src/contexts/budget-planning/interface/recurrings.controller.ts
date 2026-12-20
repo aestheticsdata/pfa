@@ -4,6 +4,8 @@ import { CreateRecurringDto } from "@contexts/budget-planning/interface/dto/crea
 import { RecurringsDrawnQueryDto } from "@contexts/budget-planning/interface/dto/recurrings-drawn-query.dto";
 import { RecurringsQueryDto } from "@contexts/budget-planning/interface/dto/recurrings-query.dto";
 import { UpdateRecurringDto } from "@contexts/budget-planning/interface/dto/update-recurring.dto";
+import { QUOTA_ACTION, QUOTA_ITEM } from "@contexts/identity/domain/demo-quota";
+import { DemoQuota } from "@contexts/identity/interface/decorators/demo-quota.decorator";
 import { GetUserId } from "@contexts/identity/interface/decorators/get-user.decorator";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
@@ -39,6 +41,7 @@ export class RecurringsController {
   }
 
   @Post()
+  @DemoQuota({ action: QUOTA_ACTION.create, item: QUOTA_ITEM.recurring })
   async createRecurring(@Body() dto: CreateRecurringDto, @GetUserId() userID: string): Promise<{ message: string }> {
     return this.recurringsService.add({
       ownerId: userID,
@@ -52,11 +55,13 @@ export class RecurringsController {
   }
 
   @Put(":id")
+  @DemoQuota({ action: QUOTA_ACTION.edit, item: QUOTA_ITEM.recurring, itemParam: "id" })
   async updateRecurring(@Param("id") id: string, @Body() dto: UpdateRecurringDto, @GetUserId() userID: string) {
     return this.recurringsService.edit({ id, ownerId: userID }, dto);
   }
 
   @Post("copy")
+  @DemoQuota({ action: QUOTA_ACTION.create, item: QUOTA_ITEM.recurring })
   @HttpCode(HttpStatus.OK)
   async copyRecurrings(@Body() dto: CopyRecurringsDto, @GetUserId() userID: string) {
     return this.recurringsService.copy({ ...dto.dates, ownerId: userID });

@@ -1,3 +1,5 @@
+import { QUOTA_ACTION, QUOTA_ITEM } from "@contexts/identity/domain/demo-quota";
+import { DemoQuota } from "@contexts/identity/interface/decorators/demo-quota.decorator";
 import { GetUserId } from "@contexts/identity/interface/decorators/get-user.decorator";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
@@ -16,6 +18,7 @@ export class ReceiptLinesController {
   }
 
   @Put()
+  @DemoQuota({ action: QUOTA_ACTION.edit, item: QUOTA_ITEM.receiptLines, itemParam: "id" })
   async save(@Param("id") id: string, @Body() dto: SaveReceiptLinesDto, @GetUserId() userID: string) {
     return this.receiptLines.save({ spendingId: id, ownerId: userID }, { lines: dto.lines, store: dto.store });
   }

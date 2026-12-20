@@ -1,6 +1,7 @@
 import { AccountsService } from "@contexts/identity/application/accounts.service";
 import { AdminRoleSync } from "@contexts/identity/application/admin-role-sync.service";
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
+import { DemoQuotasService } from "@contexts/identity/application/demo-quotas.service";
 import { SignInFlowService } from "@contexts/identity/application/sign-in-flow.service";
 import { SyntheticAccountsService } from "@contexts/identity/application/synthetic-accounts.service";
 import { AccountRepository } from "@contexts/identity/domain/ports/account.repository";
@@ -8,6 +9,7 @@ import { AccountPurger } from "@contexts/identity/domain/ports/account-purger";
 import { AdminDesignation } from "@contexts/identity/domain/ports/admin-designation";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
 import { DemoLinkThrottle } from "@contexts/identity/domain/ports/demo-link-throttle";
+import { DemoQuotaLedger } from "@contexts/identity/domain/ports/demo-quota-ledger";
 import { DemoSecrets } from "@contexts/identity/domain/ports/demo-secrets";
 import { PasswordHasher } from "@contexts/identity/domain/ports/password-hasher";
 import { SessionRegistry } from "@contexts/identity/domain/ports/session-registry";
@@ -21,6 +23,7 @@ import {
 } from "@contexts/identity/infrastructure/identity-adapters";
 import { PrismaAccountRepository } from "@contexts/identity/infrastructure/prisma-account.repository";
 import { PrismaDemoAccountRepository } from "@contexts/identity/infrastructure/prisma-demo-account.repository";
+import { PrismaDemoQuotaLedger } from "@contexts/identity/infrastructure/prisma-demo-quota-ledger";
 import { RedisDemoLinkThrottle } from "@contexts/identity/infrastructure/redis-demo-link-throttle";
 import { RedisSignInThrottle } from "@contexts/identity/infrastructure/redis-sign-in-throttle";
 import { AdminController } from "@contexts/identity/interface/admin.controller";
@@ -28,10 +31,11 @@ import { AdminDemoAccountsController } from "@contexts/identity/interface/admin-
 import { DemoController } from "@contexts/identity/interface/demo.controller";
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
 import { SyntheticIpGuard } from "@contexts/identity/interface/guards/synthetic-ip.guard";
+import { DemoQuotaInterceptor } from "@contexts/identity/interface/interceptors/demo-quota.interceptor";
 import { SyntheticAccountsController } from "@contexts/identity/interface/synthetic-accounts.controller";
 import { UsersController } from "@contexts/identity/interface/users.controller";
 import { Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 
 /**
  * The identity and access context (PFA-279): accounts, sign-in, sessions, the bot accounts. A
@@ -52,6 +56,7 @@ import { APP_GUARD } from "@nestjs/core";
     AdminRoleSync,
     AdminGuard,
     DemoAccountsService,
+    DemoQuotasService,
     { provide: AdminDesignation, useClass: EnvAdminDesignation },
     { provide: AccountRepository, useClass: PrismaAccountRepository },
     { provide: PasswordHasher, useClass: BcryptPasswordHasher },
@@ -61,10 +66,14 @@ import { APP_GUARD } from "@nestjs/core";
     { provide: DemoAccountRepository, useClass: PrismaDemoAccountRepository },
     { provide: DemoSecrets, useClass: CryptoDemoSecrets },
     { provide: DemoLinkThrottle, useClass: RedisDemoLinkThrottle },
+    { provide: DemoQuotaLedger, useClass: PrismaDemoQuotaLedger },
     // Global: a bot session must be refused on every route, not only the ones under /users.
     { provide: APP_GUARD, useClass: SyntheticIpGuard },
+    // Global, so it runs before a route's own interceptors (multer): demo quotas, PFA-338.
+    { provide: APP_INTERCEPTOR, useClass: DemoQuotaInterceptor },
   ],
   // The admin screens of other contexts (PFA-337→340) put `AdminGuard` on their routes.
-  exports: [AccountRepository, AdminGuard],
+  // Budget planning claims a demo account's category creations through `DemoQuotasService` (PFA-338).
+  exports: [AccountRepository, AdminGuard, DemoQuotasService],
 })
 export class IdentityModule {}

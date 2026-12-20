@@ -8,8 +8,10 @@ import type { Request } from "express";
  * a bot's email with it, so an alert raised from a stolen bot cookie names the bot (PFA-127).
  */
 export function openSession(req: Request, result: SignInResponse): void {
-  const session = req.session as { userId?: string; isSynthetic?: boolean; syntheticEmail?: string };
+  const session = req.session as { userId?: string; isSynthetic?: boolean; syntheticEmail?: string; isDemo?: boolean };
   session.userId = result.user.id;
+  // Lets the demo quota interceptor skip the database for every other account (PFA-338).
+  session.isDemo = result.user.isDemo;
   session.isSynthetic = isSyntheticEmail(result.user.email);
   if (session.isSynthetic) {
     session.syntheticEmail = result.user.email;

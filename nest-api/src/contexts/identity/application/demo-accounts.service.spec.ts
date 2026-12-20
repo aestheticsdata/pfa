@@ -8,6 +8,7 @@ import {
   DemoAccount,
   MAX_LIVE_DEMO_ACCOUNTS,
 } from "@contexts/identity/domain/demo-account";
+import { QUOTA_ACTION, QUOTA_ITEM, withMax } from "@contexts/identity/domain/demo-quota";
 import {
   DemoAccountExpired,
   DemoLimitReached,
@@ -25,6 +26,7 @@ import {
   InMemoryDemoAccountRepository,
   SequentialDemoSecrets,
 } from "@contexts/identity/infrastructure/testing/in-memory-demo-accounts";
+import { InMemoryDemoQuotaLedger } from "@contexts/identity/infrastructure/testing/in-memory-demo-quota-ledger";
 
 class OpenThrottle extends SignInThrottle {
   async retryAfter(): Promise<number | null> {
@@ -68,14 +70,15 @@ const setup = () => {
   const accounts = new InMemoryAccountRepository([admin]);
   const demos = new InMemoryDemoAccountRepository(accounts);
   const passwords: PasswordHasher = new FastBcrypt();
-  const service = new DemoAccountsService(accounts, demos, new SequentialDemoSecrets(), passwords);
+  const quotas = new InMemoryDemoQuotaLedger(() => true);
+  const service = new DemoAccountsService(accounts, demos, new SequentialDemoSecrets(), passwords, quotas);
   const signInFlow = new SignInFlowService(
     new AccountsService(accounts, passwords),
     new OpenThrottle(),
     new NoSessions(),
     service,
   );
-  return { accounts, demos, service, signInFlow };
+  return { accounts, demos, service, signInFlow, quotas };
 };
 
 const attempt = (email: string): SignInAttempt => ({ email, ip: "203.0.113.1", exempt: false });
@@ -163,6 +166,20 @@ describe("DemoAccountsService", () => {
         [1, "First"],
       ]);
       expect(JSON.stringify(list)).not.toContain(admin.snapshot().email);
+    });
+
+    it("shows what each account used of its quotas (PFA-338)", async () => {
+      const { service, accounts, quotas } = setup();
+      const { login } = await service.generate({});
+      const userId = (await accounts.byEmail(login))?.snapshot().id ?? "";
+      await quotas.claim({
+        userId,
+        requests: [withMax({ action: QUOTA_ACTION.image, item: QUOTA_ITEM.receipt, itemId: null })],
+      });
+
+      const [row] = await service.list();
+      expect(row.quotas?.images).toEqual({ item: QUOTA_ITEM.receipt, used: 1, max: 3 });
+      expect(row.quotas?.creations.every((meter) => meter.used === 0 && meter.max === 4)).toBe(true);
     });
   });
 
@@ -328,8 +345,25 @@ describe("DemoAccountsService", () => {
       const id = (await accounts.byEmail(login))?.snapshot().id ?? "";
 
       const self = await service.self(id);
-      expect(self).toEqual({ lifetimeHours: 168, firstUsedAt: NOW, deletesAt: new Date(NOW.getTime() + 168 * HOUR) });
+      expect(self).toMatchObject({
+        lifetimeHours: 168,
+        firstUsedAt: NOW,
+        deletesAt: new Date(NOW.getTime() + 168 * HOUR),
+      });
       expect(JSON.stringify(self)).not.toMatch(/Acme|Ada|secret/);
+    });
+
+    it("carries the quota card, nothing used yet (PFA-338)", async () => {
+      const { service, accounts } = setup();
+      const { login } = await service.generate({});
+      const id = (await accounts.byEmail(login))?.snapshot().id ?? "";
+      const { quotas } = await service.self(id);
+      expect(quotas.images).toEqual({ item: QUOTA_ITEM.receipt, used: 0, max: 3 });
+      expect(quotas.settings.map((meter) => [meter.item, meter.max])).toEqual([
+        [QUOTA_ITEM.weeklyCeiling, 4],
+        [QUOTA_ITEM.budgetAmount, 4],
+      ]);
+      expect(quotas.edits).toEqual({ used: 0, perItem: 1 });
     });
 
     it("is not found for an account that is not a demo account", async () => {

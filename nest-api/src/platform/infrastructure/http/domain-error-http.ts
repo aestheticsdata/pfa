@@ -3,11 +3,19 @@ import {
   ConflictException,
   ForbiddenException,
   HttpException,
+  HttpStatus,
   NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { DOMAIN_ERROR_KIND, DomainError } from "@shared-kernel/domain-error";
 import type { DomainErrorKind } from "@shared-kernel/interfaces/sharedKernelTypes";
+
+/** 429, which Nest has no named exception for. Not 403: the front reads a 403 on a write as a stale CSRF token. */
+class LimitReachedException extends HttpException {
+  constructor(response: string | object) {
+    super(response, HttpStatus.TOO_MANY_REQUESTS);
+  }
+}
 
 const HTTP_EXCEPTION_BY_KIND: Record<DomainErrorKind, new (response: string | object) => HttpException> = {
   [DOMAIN_ERROR_KIND.notFound]: NotFoundException,
@@ -15,6 +23,7 @@ const HTTP_EXCEPTION_BY_KIND: Record<DomainErrorKind, new (response: string | ob
   [DOMAIN_ERROR_KIND.conflict]: ConflictException,
   [DOMAIN_ERROR_KIND.forbidden]: ForbiddenException,
   [DOMAIN_ERROR_KIND.unauthorized]: UnauthorizedException,
+  [DOMAIN_ERROR_KIND.limitReached]: LimitReachedException,
 };
 
 /**

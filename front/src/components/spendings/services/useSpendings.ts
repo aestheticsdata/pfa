@@ -1,4 +1,5 @@
 import useDatePickerWrapperStore from "@components/datePickerWrapper/store";
+import useDemoQuotaToast from "@components/demo/hooks/useDemoQuotaToast";
 import { buildInvoiceUploadFormData } from "@components/spendings/services/invoiceUploadFormData";
 import { spendingsByMonthQuery } from "@components/spendings/services/queries";
 import { formatIsoDate } from "@helpers/dateRoute";
@@ -23,6 +24,7 @@ interface DeletableSpending {
 }
 
 const useSpendings = () => {
+  const showDemoQuota = useDemoQuotaToast();
   const spendingsText = useTranslations("spendings");
   const { privateRequest } = useRequestHelper();
   const from = useDatePickerWrapperStore((state) => state.from);
@@ -123,8 +125,8 @@ const useSpendings = () => {
               receiptFile,
             ),
           });
-        } catch {
-          toast.error(spendingsText.toasts.receiptUploadFailed);
+        } catch (error) {
+          if (!showDemoQuota(error)) toast.error(spendingsText.toasts.receiptUploadFailed);
         }
       }
       return response;

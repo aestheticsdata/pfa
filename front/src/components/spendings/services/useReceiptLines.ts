@@ -1,3 +1,4 @@
+import { isDemoQuotaRefusal } from "@components/demo/helpers/demoQuotaMessage";
 import { receiptLinesQuery, receiptOcrQuery } from "@components/spendings/services/queries";
 import useRequestHelper from "@helpers/useRequestHelper";
 import useTranslations from "@i18n/useTranslations";
@@ -58,7 +59,7 @@ const useReceiptLines = (spendingID: string, queries: ReceiptLinesQueries) => {
     },
     // A rolled-back transaction has its own app-wide toast (PFA-341).
     onError: (error) => {
-      if (!isTransactionAborted(error)) toast.error(t.saveFailed);
+      if (!isTransactionAborted(error) && !isDemoQuotaRefusal(error)) toast.error(t.saveFailed);
     },
   });
 

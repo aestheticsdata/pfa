@@ -2,6 +2,7 @@
 
 import DemoAccountActions from "@components/admin/list/DemoAccountActions";
 import DemoDeletionCell from "@components/admin/list/DemoDeletionCell";
+import DemoQuotaChips from "@components/admin/list/DemoQuotaChips";
 import DemoRecipientCell from "@components/admin/list/DemoRecipientCell";
 import DemoStatusCell from "@components/admin/list/DemoStatusCell";
 import GlowCard from "@components/shared/GlowCard";
@@ -34,6 +35,7 @@ const DemoAccountCard = ({ account, name, onEdit, now }: DemoAccountCardProps) =
         account={account}
         now={now}
       />
+      <DemoQuotaChips quotas={account.quotas} />
       <DemoAccountActions
         account={account}
         name={name}

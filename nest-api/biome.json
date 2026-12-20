@@ -94,8 +94,8 @@
                     "message": "Dependencies point inwards (PFA-272): the domain never imports the layers around it."
                   },
                   {
-                    "group": ["@infrastructure/*", "@monitoring/*", "@redis/*", "@config/*", "!@config/field-limits"],
-                    "message": "The domain does not reach into the legacy feature modules (PFA-272): ask through a port. Field limits are plain constants and allowed."
+                    "group": ["@infrastructure/*", "@monitoring/*", "@redis/*", "@config/*", "!@config/field-limits", "!@config/demo-quotas"],
+                    "message": "The domain does not reach into the legacy feature modules (PFA-272): ask through a port. Field limits and demo quotas are plain constants and allowed."
                   }
                 ]
               }

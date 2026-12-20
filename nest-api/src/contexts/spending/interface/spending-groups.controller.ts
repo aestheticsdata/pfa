@@ -1,3 +1,5 @@
+import { QUOTA_ACTION, QUOTA_ITEM } from "@contexts/identity/domain/demo-quota";
+import { DemoQuota } from "@contexts/identity/interface/decorators/demo-quota.decorator";
 import { GetUserId } from "@contexts/identity/interface/decorators/get-user.decorator";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
@@ -28,6 +30,7 @@ export class SpendingGroupsController {
 
   /** Each line of a group is a spending, and counts as one (PFA-212). */
   @Post()
+  @DemoQuota({ action: QUOTA_ACTION.create, item: QUOTA_ITEM.group })
   async create(@Body() dto: CreateSpendingGroupDto, @GetUserId() userID: string, @GetUserKind() userKind: UserKind) {
     const created = await this.createGroup.execute({ ...dto, ownerId: userID });
     this.metrics.countSpendingsCreated(userKind, created.spendingIDs.length);
@@ -35,12 +38,14 @@ export class SpendingGroupsController {
   }
 
   @Post("merge")
+  @DemoQuota({ action: QUOTA_ACTION.create, item: QUOTA_ITEM.group })
   async merge(@Body() dto: MergeSpendingGroupDto, @GetUserId() userID: string) {
     return this.mergeSpendings.execute({ ...dto, ownerId: userID });
   }
 
   /** A line without an ID is added while editing: a new spending. */
   @Put(":id")
+  @DemoQuota({ action: QUOTA_ACTION.edit, item: QUOTA_ITEM.group, itemParam: "id" })
   async update(
     @Param("id") id: string,
     @Body() dto: UpdateSpendingGroupDto,

@@ -1,4 +1,5 @@
 import { useAuth } from "@auth/context/AuthContext";
+import useDemoQuotaToast from "@components/demo/hooks/useDemoQuotaToast";
 import {
   buildInvoiceUploadFormData,
   buildSharedReceiptFormData,
@@ -24,6 +25,7 @@ const asImageSource = (data: unknown) => (typeof data === "string" && data !== "
  * with progress, and deleting it.
  */
 const useInvoiceImage = ({ spending, uploadSpendingIDs, sharedLabel }: InvoiceImageTarget) => {
+  const showDemoQuota = useDemoQuotaToast();
   const isSharedUpload = (uploadSpendingIDs?.length ?? 0) > 1;
   const common = useTranslations("common");
   const { privateRequest } = useRequestHelper();
@@ -102,6 +104,7 @@ const useInvoiceImage = ({ spending, uploadSpendingIDs, sharedLabel }: InvoiceIm
       setIsLoading(false);
       // Reading the lines stays the user's call: no OCR on upload (PFA-226).
     } catch (e) {
+      showDemoQuota(e);
       const message = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
       if (message === "INVALID_IMAGE_FILE") {
         setIsInvalidFile(true);

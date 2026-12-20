@@ -1,7 +1,9 @@
+import type { QuotaRequest } from "@contexts/identity/domain/interfaces/demoQuotaTypes";
 import {
   ConflictError,
   ForbiddenError,
   InvalidInputError,
+  LimitReachedError,
   NotFoundError,
   UnauthorizedError,
 } from "@shared-kernel/domain-error";
@@ -76,5 +78,28 @@ export class InvalidDemoLifetime extends InvalidInputError {
 export class DemoLimitReached extends ConflictError {
   constructor(max: number) {
     super("Demo account limit reached", { code: "DEMO_LIMIT_REACHED", max });
+  }
+}
+
+/**
+ * A demo account used up one of its quotas (PFA-338). The body names it, so the front can say
+ * which limit: `{ code, action, item, used, max }`.
+ */
+export class DemoQuotaReached extends LimitReachedError {
+  constructor(request: QuotaRequest, used: number) {
+    super("Demo quota reached", {
+      code: "DEMO_QUOTA_REACHED",
+      action: request.action,
+      item: request.item,
+      used,
+      max: request.max,
+    });
+  }
+}
+
+/** A demo account's receipt image over its size limit. */
+export class DemoImageTooLarge extends InvalidInputError {
+  constructor(maxBytes: number) {
+    super("Demo image too large", { code: "DEMO_IMAGE_TOO_LARGE", maxBytes });
   }
 }

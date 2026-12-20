@@ -1,4 +1,5 @@
 import type { DEMO_SIGN_IN, DEMO_STATUS } from "@contexts/identity/domain/demo-account";
+import type { DemoQuotaView } from "@contexts/identity/domain/interfaces/demoQuotaTypes";
 
 export type DemoStatus = (typeof DEMO_STATUS)[keyof typeof DEMO_STATUS];
 export type DemoSignIn = (typeof DEMO_SIGN_IN)[keyof typeof DEMO_SIGN_IN];
@@ -49,6 +50,11 @@ export interface DemoAccountView extends DemoRecipient {
   deletedAt: Date | null;
 }
 
+/** A line of the admin's list: the account and what it used of its quotas (PFA-338), null once deleted. */
+export interface DemoAccountListing extends DemoAccountView {
+  quotas: DemoQuotaView | null;
+}
+
 /** A link's token, as the visitor holds it, and what is kept of it. */
 export interface DemoLinkSecret {
   token: string;
@@ -69,6 +75,11 @@ export interface DemoSelfView {
   lifetimeHours: number;
   firstUsedAt: Date | null;
   deletesAt: Date | null;
+}
+
+/** The banner's dates and the quota card (PFA-338), in one answer. */
+export interface DemoSelfStatus extends DemoSelfView {
+  quotas: DemoQuotaView;
 }
 
 /** What one demo account's creation hands to persistence, in one transaction. */

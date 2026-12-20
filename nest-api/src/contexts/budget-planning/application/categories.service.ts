@@ -8,6 +8,7 @@ import type {
   TypedCategory,
 } from "@contexts/budget-planning/domain/interfaces/budgetPlanningTypes";
 import { CategoryRepository } from "@contexts/budget-planning/domain/ports/category.repository";
+import { CategoryCreationQuota } from "@contexts/budget-planning/domain/ports/category-creation-quota";
 import { Injectable } from "@nestjs/common";
 import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
@@ -20,6 +21,7 @@ export class CategoriesService {
   constructor(
     private readonly categories: CategoryRepository,
     private readonly uow: UnitOfWork,
+    private readonly creationQuota: CategoryCreationQuota,
   ) {}
 
   list(ownerId: string): Promise<CategoryItem[]> {
@@ -30,12 +32,18 @@ export class CategoriesService {
     return this.categories.isUsable(category);
   }
 
-  /** The user's category of that name, created when there is none. */
+  /**
+   * The user's category of that name, created when there is none. Read, then write on what was
+   * read: one transaction, the owner's creations in single file. A creation counts against a demo
+   * account's quota (PFA-338); the claim joins the transaction, so a failed creation takes it back.
+   */
   findOrCreate(category: TypedCategory, ownerId: string): Promise<string> {
-    // Read, then write on what was read: one transaction, the owner's creations in single file.
     return this.uow.run(async () => {
       await this.categories.serializeCreations(ownerId);
-      return (await this.categories.findByName(category.name, ownerId)) ?? this.categories.create(category, ownerId);
+      const existing = await this.categories.findByName(category.name, ownerId);
+      if (existing) return existing;
+      await this.creationQuota.claim(ownerId);
+      return this.categories.create(category, ownerId);
     });
   }
 
