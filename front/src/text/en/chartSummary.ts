@@ -27,6 +27,8 @@ const chartSummary: typeof frChartSummary = {
   occurrences: (count: number) => `${count} ${count > 1 ? "occurrences" : "occurrence"}`,
   periodOf: (date: string) => `period of ${date}`,
   fromTo: (from: string, to: string) => `from ${from} to ${to}`,
+  amount: (amount: string) => `${amount} €`,
+  deltaVs: (delta: string, year: number, total: string) => `${delta} € compared with ${year} (${total} €)`,
   listItem: (label: string, amount: string) => `${label}: ${amount} €`,
   compareTotal: (year: number, amount: string) => `${year}: ${amount} €`,
   titles: {

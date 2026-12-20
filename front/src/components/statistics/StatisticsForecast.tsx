@@ -34,7 +34,7 @@ const StatisticsForecast = ({
   showExceptionals,
 }: StatisticsForecastProps) => {
   const { euro, euro0 } = useFormat();
-  const { text: summaryText, pct: summaryPct } = useSummaryFormat();
+  const { text: summaryText, amount: summaryAmount, pct: summaryPct } = useSummaryFormat();
   const statisticsText = useTranslations("statistics");
   const dateLocale = useDateLocale();
   const [now] = useState(() => new Date());
@@ -71,6 +71,24 @@ const StatisticsForecast = ({
   // Tell "loaded, no history" (show the reason) apart from "still loading" (stay
   // silent) — the empty-reference path resolves to null in both cases.
   const noHistory = projection === null && data !== undefined;
+
+  // The projection block is one image hosting the hover tooltip, so its label has
+  // to carry what it shows: the amount and its gap to the compare year, or why
+  // there is none, then the tooltip's explanation (PFA-330).
+  const projectionSummary = summarize(
+    t.projectionTitle,
+    projection === null
+      ? [noHistory && t.tooltip.noProjection]
+      : [
+          summaryText.amount(summaryAmount(projection)),
+          summaryText.deltaVs(
+            `${delta > 0 ? "+" : ""}${summaryAmount(delta)}`,
+            compareYear,
+            summaryAmount(compareTotal),
+          ),
+          isCurrent ? t.tooltip.projectionModel : t.tooltip.projectionActual,
+        ],
+  );
 
   return (
     <GlowCard
@@ -114,7 +132,7 @@ const StatisticsForecast = ({
       <div
         className="flex flex-col items-start gap-1 sm:items-end sm:text-right"
         role="img"
-        aria-label={t.projectionTitle}
+        aria-label={projectionSummary}
         onMouseMove={projectionTip.move()}
         onMouseLeave={projectionTip.clear}
       >
