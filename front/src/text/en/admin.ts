@@ -69,6 +69,8 @@ const admin: typeof frAdmin = {
     save: "Save",
     done: "Done",
     copyMessage: "Copy full message",
+    copyPassword: "Copy password",
+    newPassword: "Issue a new password",
     delete: "Delete this account",
   },
   deletion: {
@@ -86,6 +88,8 @@ const admin: typeof frAdmin = {
     linkUnavailable: "No link available for this account.",
     deleted: "Demo account deleted",
     deleteFailed: "Deletion failed. Try again.",
+    credentialsUnavailable: "No credentials available for this account.",
+    newPasswordFailed: "Could not issue a new password. Try again.",
   },
   form: {
     generateTitle: "Generate a demo link",
@@ -127,6 +131,12 @@ const admin: typeof frAdmin = {
       saveFailed: "Saving failed. Try again.",
     },
   },
+  credentials: {
+    title: "Credentials",
+    noPassword:
+      "This account was made before passwords were kept: issue a new one to share it. The link keeps working.",
+    renewed: "New password issued: the old one no longer works.",
+  },
   result: {
     ready: (name: string) => `Link ready for “${name}”`,
     validity: "Valid until the account is deleted",
@@ -134,7 +144,7 @@ const admin: typeof frAdmin = {
     credentials: "Or credentials to paste in a message",
     login: "Login",
     password: "Password",
-    passwordOnce: "The password is shown only once.",
+    passwordAgain: "The link and the credentials can be copied again from the list.",
     message: ({ url, login, password, duration }: DemoShareMessage) =>
       `Demo access to PFA: ${url}\nOr login ${login} / password ${password}.\nThe account is pre-filled with sample data and deleted ${duration} after the first sign-in.`,
   },

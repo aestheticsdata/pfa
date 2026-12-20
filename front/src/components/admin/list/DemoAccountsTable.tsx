@@ -46,33 +46,35 @@ const DemoAccountsTable = ({ accounts, now, onEdit }: DemoAccountsTableProps) =>
           {accounts.map((account) => {
             const name = demoDisplayName(account, text.list.fallbackName);
             const over = account.status === DEMO_STATUS.expired || account.status === DEMO_STATUS.deleted;
+            // Dimmed once over, except the status: a deleted account's badge has to stand out.
+            const dim = over && "opacity-60";
             return (
               <tr
                 key={account.id}
-                className={cn("border-b border-line-soft last:border-b-0", over && "opacity-60")}
+                className="border-b border-line-soft last:border-b-0"
               >
-                <td className="max-w-64 px-3 py-4 align-middle">
+                <td className={cn("max-w-64 px-3 py-4 align-middle", dim)}>
                   <DemoRecipientCell
                     account={account}
                     name={name}
                   />
                 </td>
-                <td className="num px-3 py-4 align-middle text-sm text-ink-2">
+                <td className={cn("num px-3 py-4 align-middle text-sm text-ink-2", dim)}>
                   {format(parseISO(account.createdAt), "d MMM", { locale })}
                 </td>
                 <td className="px-3 py-4 align-middle">
                   <DemoStatusCell account={account} />
                 </td>
-                <td className="px-3 py-4 align-middle">
+                <td className={cn("px-3 py-4 align-middle", dim)}>
                   <DemoDeletionCell
                     account={account}
                     now={now}
                   />
                 </td>
-                <td className="px-3 py-4 align-middle">
+                <td className={cn("px-3 py-4 align-middle", dim)}>
                   <DemoQuotaChips quotas={account.quotas} />
                 </td>
-                <td className="px-3 py-4 align-middle">
+                <td className={cn("px-3 py-4 align-middle", dim)}>
                   <DemoAccountActions
                     account={account}
                     name={name}

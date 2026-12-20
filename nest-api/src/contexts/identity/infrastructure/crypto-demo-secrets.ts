@@ -8,7 +8,7 @@ const TOKEN_BYTES = 32;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const CIPHER = "aes-256-gcm";
-/** Domain separation: the session secret signs cookies; this key, derived from it, only seals demo links. */
+/** Domain separation: the session secret signs cookies; this key, derived from it, only seals demo secrets. */
 const KEY_INFO = "pfa-demo-link-token";
 /** No 0/O, 1/l/I: a password read aloud or retyped from a message stays unambiguous. */
 const PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -35,11 +35,7 @@ export class CryptoDemoSecrets extends DemoSecrets {
 
   newLink(): DemoLinkSecret {
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
-    const iv = randomBytes(IV_BYTES);
-    const cipher = createCipheriv(CIPHER, this.key(), iv);
-    const sealed = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
-    const tokenCipher = Buffer.concat([iv, cipher.getAuthTag(), sealed]).toString("base64url");
-    return { token, tokenHash: this.hashToken(token), tokenCipher };
+    return { token, tokenHash: this.hashToken(token), tokenCipher: this.seal(token) };
   }
 
   hashToken(token: string): string {
@@ -47,8 +43,27 @@ export class CryptoDemoSecrets extends DemoSecrets {
   }
 
   revealToken(tokenCipher: string): string | null {
+    return this.open(tokenCipher);
+  }
+
+  sealPassword(password: string): string {
+    return this.seal(password);
+  }
+
+  revealPassword(passwordCipher: string): string | null {
+    return this.open(passwordCipher);
+  }
+
+  private seal(secret: string): string {
+    const iv = randomBytes(IV_BYTES);
+    const cipher = createCipheriv(CIPHER, this.key(), iv);
+    const sealed = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), sealed]).toString("base64url");
+  }
+
+  private open(sealed: string): string | null {
     try {
-      const raw = Buffer.from(tokenCipher, "base64url");
+      const raw = Buffer.from(sealed, "base64url");
       const decipher = createDecipheriv(CIPHER, this.key(), raw.subarray(0, IV_BYTES));
       decipher.setAuthTag(raw.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
       return Buffer.concat([decipher.update(raw.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]).toString("utf8");

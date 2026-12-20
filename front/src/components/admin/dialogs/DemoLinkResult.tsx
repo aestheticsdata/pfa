@@ -17,8 +17,8 @@ interface DemoLinkResultProps {
 }
 
 /**
- * The generated account (PFA-337, screen 03): the link in one click, the login and the password —
- * shown this once — each with its copy button, and the whole message ready to paste.
+ * The generated account (PFA-337, screen 03): the link in one click, the login and the password,
+ * each with its copy button, and the whole message ready to paste; all can be copied again later (PFA-343).
  */
 const DemoLinkResult = ({ generated, name, onDone }: DemoLinkResultProps) => {
   const text = useTranslations("admin");
@@ -77,7 +77,7 @@ const DemoLinkResult = ({ generated, name, onDone }: DemoLinkResultProps) => {
         <p className="flex items-start gap-2.5 rounded-md bg-surface-hi px-3.5 py-3 text-xs text-ink-3">
           <Info className="mt-px size-3.5 shrink-0 text-exc" />
           <span>
-            {text.form.info} {text.result.passwordOnce}
+            {text.form.info} {text.result.passwordAgain}
           </span>
         </p>
       </div>

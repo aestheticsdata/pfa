@@ -1,7 +1,11 @@
 import { randomBytes } from "node:crypto";
 import type { Account } from "@contexts/identity/domain/account";
 import { DemoAccount } from "@contexts/identity/domain/demo-account";
-import type { DemoAccountState, DemoProvisioning } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type {
+  DemoAccountState,
+  DemoPasswordSecret,
+  DemoProvisioning,
+} from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
 import { ROLE } from "@contexts/identity/domain/role";
 import {
@@ -31,6 +35,7 @@ const toDemo = (row: DemoAccounts) =>
     userId: row.userID,
     tokenHash: row.tokenHash,
     tokenCipher: row.tokenCipher,
+    passwordCipher: row.passwordCipher,
     label: row.label,
     recipientName: row.recipientName,
     linkedinUrl: row.linkedinUrl,
@@ -48,6 +53,7 @@ const toRow = (state: DemoAccountState) => ({
   userID: state.userId,
   tokenHash: state.tokenHash,
   tokenCipher: state.tokenCipher,
+  passwordCipher: state.passwordCipher,
   label: state.label,
   recipientName: state.recipientName,
   linkedinUrl: state.linkedinUrl,
@@ -259,10 +265,24 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
           userID: null,
           deletedAt: row.deletedAt ?? at,
           tokenCipher: "",
+          passwordCipher: null,
           tokenHash: randomBytes(32).toString("hex"),
         },
       });
       return userId;
+    });
+  }
+
+  async setPassword(id: string, { passwordHash, passwordCipher }: DemoPasswordSecret): Promise<void> {
+    await this.uow.run(async () => {
+      const tx = this.uow.db;
+      await this.uow.lock(Prisma.sql`SELECT ID FROM DemoAccounts WHERE ID = ${id} FOR UPDATE`);
+      const row = await tx.demoAccounts.findUnique({ where: { ID: id } });
+      if (!row?.userID) throw new NotADemoAccount(id);
+      // The hard check, as for a deletion: only a user flagged demo, and never the admin.
+      const updated = await tx.users.updateMany({ where: demoUserWhere(row.userID), data: { password: passwordHash } });
+      if (updated.count !== 1) throw new NotADemoAccount(row.userID);
+      await tx.demoAccounts.update({ where: { ID: id }, data: { passwordCipher } });
     });
   }
 

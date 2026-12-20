@@ -1,6 +1,10 @@
-import type { Account } from "@contexts/identity/domain/account";
+import { Account } from "@contexts/identity/domain/account";
 import { DemoAccount } from "@contexts/identity/domain/demo-account";
-import type { DemoLinkSecret, DemoProvisioning } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type {
+  DemoLinkSecret,
+  DemoPasswordSecret,
+  DemoProvisioning,
+} from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
 import { DemoSecrets } from "@contexts/identity/domain/ports/demo-secrets";
 import { ROLE } from "@contexts/identity/domain/role";
@@ -16,6 +20,8 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
   readonly topUps: { id: string; today: Date }[] = [];
   /** The user ids whose account and rows a deletion removed. */
   readonly erased: string[] = [];
+  /** The password hashes a new password set, by user id. */
+  readonly passwordHashes = new Map<string, string>();
 
   constructor(private readonly accounts: InMemoryAccountRepository) {
     super();
@@ -73,9 +79,25 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
       userId: null,
       deletedAt: state.deletedAt ?? at,
       tokenCipher: "",
+      passwordCipher: null,
       tokenHash: `erased:${id}`,
     });
     return userId;
+  }
+
+  /** Same guard as the Prisma adapter; the account's new hash goes to the in-memory accounts. */
+  async setPassword(id: string, { passwordHash, passwordCipher }: DemoPasswordSecret): Promise<void> {
+    const index = this.rows.findIndex((row) => row.id === id);
+    const state = this.rows[index]?.snapshot();
+    const user = state?.userId ? await this.accounts.byId(state.userId) : null;
+    if (!state || !user || !user.snapshot().isDemo || user.snapshot().role !== ROLE.user) {
+      throw new NotADemoAccount(id);
+    }
+    const userId = user.snapshot().id;
+    this.passwordHashes.set(userId, passwordHash);
+    const at = this.accounts.accounts.findIndex((account) => account.snapshot().id === userId);
+    this.accounts.accounts[at] = Account.restore({ ...user.snapshot(), passwordHash });
+    this.rows[index] = DemoAccount.restore({ ...state, passwordCipher });
   }
 
   async markFirstUse(id: string, at: Date): Promise<void> {
@@ -106,6 +128,14 @@ export class SequentialDemoSecrets extends DemoSecrets {
   newPassword(): string {
     this.next++;
     return `password-${this.next}`;
+  }
+
+  sealPassword(password: string): string {
+    return `sealed:${password}`;
+  }
+
+  revealPassword(passwordCipher: string): string | null {
+    return passwordCipher.startsWith("sealed:") ? passwordCipher.slice("sealed:".length) : null;
   }
 
   newLoginTag(): string {

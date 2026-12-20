@@ -71,6 +71,8 @@ const admin = {
     save: "Enregistrer",
     done: "Terminé",
     copyMessage: "Copier le message complet",
+    copyPassword: "Copier le mot de passe",
+    newPassword: "Générer un nouveau mot de passe",
     delete: "Supprimer ce compte",
   },
   deletion: {
@@ -88,6 +90,8 @@ const admin = {
     linkUnavailable: "Lien indisponible pour ce compte.",
     deleted: "Compte de démo supprimé",
     deleteFailed: "La suppression a échoué. Réessayer.",
+    credentialsUnavailable: "Identifiants indisponibles pour ce compte.",
+    newPasswordFailed: "Le nouveau mot de passe n'a pas pu être généré. Réessayer.",
   },
   form: {
     generateTitle: "Générer un lien de démo",
@@ -131,6 +135,12 @@ const admin = {
       saveFailed: "L'enregistrement a échoué. Réessayer.",
     },
   },
+  credentials: {
+    title: "Identifiants",
+    noPassword:
+      "Compte créé avant que le mot de passe soit conservé : en générer un nouveau pour pouvoir le partager. Le lien continue de fonctionner.",
+    renewed: "Nouveau mot de passe généré : l'ancien ne fonctionne plus.",
+  },
   result: {
     ready: (name: string) => `Lien prêt pour « ${name} »`,
     validity: "Valide jusqu'à la suppression du compte",
@@ -138,7 +148,7 @@ const admin = {
     credentials: "Ou identifiants à coller dans un message",
     login: "Identifiant",
     password: "Mot de passe",
-    passwordOnce: "Le mot de passe n'est affiché qu'une fois.",
+    passwordAgain: "Le lien et les identifiants restent copiables depuis la liste.",
     message: ({ url, login, password, duration }: DemoShareMessage) =>
       `Accès de démo à PFA : ${url}\nOu identifiant ${login} / mot de passe ${password}.\nLe compte est prérempli avec des données d'exemple et supprimé ${duration} après la première connexion.`,
   },

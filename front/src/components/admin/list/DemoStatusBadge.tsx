@@ -5,12 +5,12 @@ import { cn } from "@lib/utils";
 
 import type { DemoStatus } from "@components/admin/interfaces/demoAccountTypes";
 
-/** One look per status (PFA-337): outline while unused, the accent while active, muted once over. */
+/** One look per status (PFA-337): outline while unused, the accent while active, muted once expired, coral once deleted. */
 const LOOK: Record<DemoStatus, string> = {
   [DEMO_STATUS.pending]: "border-line text-ink-2",
   [DEMO_STATUS.active]: "border-transparent bg-accent-bg text-accent-strong",
   [DEMO_STATUS.expired]: "border-transparent bg-surface-hi text-ink-3",
-  [DEMO_STATUS.deleted]: "border-line text-ink-4",
+  [DEMO_STATUS.deleted]: "border-danger-border-soft bg-neg-bg text-neg",
 };
 
 interface DemoStatusBadgeProps {

@@ -1,6 +1,7 @@
 "use client";
 
 import DemoAccountFormFields from "@components/admin/dialogs/DemoAccountFormFields";
+import DemoCredentialsSection from "@components/admin/dialogs/DemoCredentialsSection";
 import DemoLinkResult from "@components/admin/dialogs/DemoLinkResult";
 import { demoDisplayName, toDemoFields, toFormValues } from "@components/admin/helpers/demoAccountDisplay";
 import { makeDemoAccountSchema } from "@components/admin/schema";
@@ -113,48 +114,56 @@ const DemoAccountDialog = ({ account, onClose }: DemoAccountDialogProps) => {
             onDone={close}
           />
         ) : (
-          <form
-            noValidate
-            onSubmit={handleSubmit(onSubmit)}
-          >
-            <div className="flex flex-col gap-4.5 px-5.5 py-5.5">
-              <DemoAccountFormFields
-                register={register}
-                control={control}
-                errors={errors}
+          <>
+            {isEditing && account.login && (
+              <DemoCredentialsSection
+                account={account}
+                login={account.login}
               />
-              {!isEditing && (
-                <p className="flex items-start gap-2.5 rounded-md bg-surface-hi px-3.5 py-3 text-xs text-ink-3">
-                  <Info className="mt-px size-3.5 shrink-0 text-exc" />
-                  {text.form.info}
-                </p>
-              )}
-              {failure && (
-                <p
-                  role="alert"
-                  className="rounded-md border border-danger-border-soft bg-danger-surface px-3.5 py-3 text-xs text-neg"
+            )}
+            <form
+              noValidate
+              onSubmit={handleSubmit(onSubmit)}
+            >
+              <div className="flex flex-col gap-4.5 px-5.5 py-5.5">
+                <DemoAccountFormFields
+                  register={register}
+                  control={control}
+                  errors={errors}
+                />
+                {!isEditing && (
+                  <p className="flex items-start gap-2.5 rounded-md bg-surface-hi px-3.5 py-3 text-xs text-ink-3">
+                    <Info className="mt-px size-3.5 shrink-0 text-exc" />
+                    {text.form.info}
+                  </p>
+                )}
+                {failure && (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-danger-border-soft bg-danger-surface px-3.5 py-3 text-xs text-neg"
+                  >
+                    {failure}
+                  </p>
+                )}
+              </div>
+              <DialogFooter className="border-t border-line-soft px-5.5 py-4">
+                <Button
+                  type="button"
+                  variant="muted"
+                  onClick={close}
                 >
-                  {failure}
-                </p>
-              )}
-            </div>
-            <DialogFooter className="border-t border-line-soft px-5.5 py-4">
-              <Button
-                type="button"
-                variant="muted"
-                onClick={close}
-              >
-                {text.actions.cancel}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={mutation.isPending}
-              >
-                {isEditing ? text.actions.save : text.form.submit}
-              </Button>
-            </DialogFooter>
-          </form>
+                  {text.actions.cancel}
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={mutation.isPending}
+                >
+                  {isEditing ? text.actions.save : text.form.submit}
+                </Button>
+              </DialogFooter>
+            </form>
+          </>
         )}
       </DialogContent>
     </Dialog>

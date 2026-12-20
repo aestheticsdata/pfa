@@ -50,6 +50,10 @@ export const DemoAccountSchema = z.object({
   deletedAt: z.string().nullable(),
   /** In the list only (not the creation's answer); null once the account is deleted. */
   quotas: DemoQuotasSchema.nullable().optional(),
+  /** In the list only (PFA-343): the login while the account can be used, else null. */
+  login: z.string().nullable().optional(),
+  /** In the list only (PFA-343): false for an older account whose password must be issued anew. */
+  hasPassword: z.boolean().optional(),
 });
 
 export const DemoAccountListSchema = z.array(DemoAccountSchema);
@@ -65,6 +69,9 @@ export const GeneratedDemoAccountSchema = z.object({
 
 export const DemoLinkSchema = z.object({ path: z.string() });
 
+/** The login and password again (PFA-343), or a newly issued password. */
+export const DemoCredentialsSchema = z.object({ login: z.string(), password: z.string() });
+
 export const DemoSelfSchema = z.object({
   lifetimeHours: z.number(),
   firstUsedAt: z.string().nullable(),
@@ -74,6 +81,7 @@ export const DemoSelfSchema = z.object({
 
 export type DemoAccount = z.infer<typeof DemoAccountSchema>;
 export type GeneratedDemoAccount = z.infer<typeof GeneratedDemoAccountSchema>;
+export type DemoCredentials = z.infer<typeof DemoCredentialsSchema>;
 export type DemoSelf = z.infer<typeof DemoSelfSchema>;
 export type DemoQuotas = z.infer<typeof DemoQuotasSchema>;
 export type DemoQuotaMeter = z.infer<typeof QuotaMeterSchema>;

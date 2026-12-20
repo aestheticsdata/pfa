@@ -138,7 +138,7 @@ export class DemoAccount {
   }
 
   view(now: Date): DemoAccountView {
-    const { tokenHash: _hash, tokenCipher: _cipher, userId: _user, ...rest } = this.state;
+    const { tokenHash: _hash, tokenCipher: _cipher, passwordCipher: _password, userId: _user, ...rest } = this.state;
     const status = this.status(now);
     return { ...rest, status, deletesAt: status === DEMO_STATUS.deleted ? null : this.deletesAt() };
   }

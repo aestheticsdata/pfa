@@ -1,6 +1,6 @@
 import type { Account } from "@contexts/identity/domain/account";
 import type { DemoAccount } from "@contexts/identity/domain/demo-account";
-import type { DemoProvisioning } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { DemoPasswordSecret, DemoProvisioning } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 
 /** The recruiter demo accounts (PFA-337): their rows, and the creation of one with its data. */
 export abstract class DemoAccountRepository {
@@ -30,6 +30,12 @@ export abstract class DemoAccountRepository {
    * the row was already deleted.
    */
   abstract erase(id: string, at: Date): Promise<string | null>;
+  /**
+   * A new password for the demo account (PFA-343): the user's hash and the row's cipher, in one
+   * transaction. Refuses with `NotADemoAccount`, writing nothing, when the user is not flagged demo
+   * or is the admin.
+   */
+  abstract setPassword(id: string, secret: DemoPasswordSecret): Promise<void>;
   /** Sets `firstUsedAt` only if it is still empty, so two first visits at once start one lifetime. */
   abstract markFirstUse(id: string, at: Date): Promise<void>;
 }

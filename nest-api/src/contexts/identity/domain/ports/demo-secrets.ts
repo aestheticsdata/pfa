@@ -10,6 +10,10 @@ export abstract class DemoSecrets {
   /** The token back from its cipher; null when it cannot be read (the key changed). */
   abstract revealToken(tokenCipher: string): string | null;
   abstract newPassword(): string;
+  /** The password sealed like the token (PFA-343), so the admin can copy it again. */
+  abstract sealPassword(password: string): string;
+  /** The password back from its cipher; null when it cannot be read (the key changed). */
+  abstract revealPassword(passwordCipher: string): string | null;
   /** A short random tag that makes each demo login unique. */
   abstract newLoginTag(): string;
 }

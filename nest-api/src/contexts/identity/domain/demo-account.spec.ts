@@ -13,6 +13,7 @@ const create = (fields: DemoAccountPatch = {}) =>
     userId: "user-1",
     tokenHash: "hash",
     tokenCipher: "cipher",
+    passwordCipher: "password-cipher",
     createdAt: CREATED,
     firstUsedAt: null,
     deletedAt: null,
@@ -98,7 +99,9 @@ describe("DemoAccount", () => {
 
   it("never shows the token's hash or cipher to the admin, nor anything of the recipient to the account", () => {
     const demo = create({ label: "Acme", contactEmail: "hr@acme.test" });
-    expect(Object.keys(demo.view(CREATED))).not.toEqual(expect.arrayContaining(["tokenHash", "tokenCipher"]));
+    expect(Object.keys(demo.view(CREATED))).not.toEqual(
+      expect.arrayContaining(["tokenHash", "tokenCipher", "passwordCipher"]),
+    );
     expect(demo.selfView()).toEqual({ lifetimeHours: 168, firstUsedAt: null, deletesAt: null });
   });
 });
