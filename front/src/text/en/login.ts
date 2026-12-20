@@ -7,6 +7,7 @@ const login: typeof frLogin = {
   },
   header: {
     aboutTab: "About",
+    accessibilityTab: "Accessibility",
   },
   actions: {
     signIn: "Sign in",

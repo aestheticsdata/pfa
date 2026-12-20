@@ -5,7 +5,7 @@ import Wordmark from "@components/shared/brand/Wordmark";
 import { ROUTES } from "@components/shared/config/constants";
 import useTranslations from "@i18n/useTranslations";
 import { cn } from "@lib/utils";
-import { Info, LogIn, UserPlus } from "lucide-react";
+import { Accessibility, Info, LogIn, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -18,11 +18,12 @@ const TABS: Tab[] = [
   { path: ROUTES.login.path, label: () => "Login", icon: LogIn },
   { path: ROUTES.signup.path, label: () => "Signup", icon: UserPlus },
   { path: ROUTES.about.path, label: (header) => header.aboutTab, icon: Info },
+  { path: ROUTES.accessibility.path, label: (header) => header.accessibilityTab, icon: Accessibility },
 ];
 
 const normalize = (p: string) => p.replace(/\/+$/, "") || "/";
 
-/** Dedicated auth-screen header: brand + Login / Signup / About tabs. */
+/** Dedicated auth-screen header: brand + Login / Signup / About / Accessibility tabs. */
 export default function AuthHeader() {
   const pathname = usePathname();
   const { header } = useTranslations("login");
