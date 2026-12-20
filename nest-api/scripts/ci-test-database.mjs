@@ -7,8 +7,8 @@
  *   node scripts/ci-test-database.mjs drop     → drops it; safe to run when it was never created
  *
  * Environment:
- *   CI_MYSQL_URL  mysql://pfa_ci:<password>@<host>:3306 — the CI user, whose privileges cover
- *                 `pfa\_ci\_%` databases only (see docs/transactions.md §13)
+ *   CI_MYSQL_URL  mysql://pfa_ci:<password>@127.0.0.1:3306 — the CI user of the MariaDB the step starts, whose privileges cover
+ *                 `pfa\_ci\_%` databases only (see docs/transactions.md §15)
  *   CI_RUN_ID     the pipeline's run id; the database is pfa_ci_<run id>
  *
  * Why not `prisma migrate deploy`: Prisma orders migration folders by name, so `10_…` and `11_…`

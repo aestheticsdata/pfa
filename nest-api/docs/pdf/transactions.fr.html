@@ -832,10 +832,11 @@
     <tr><td>Vraie base</td><td><code>test/transactions.e2e-spec.ts</code></td><td>Tout validé ; rollback sur exception et sur refus de la base ; lost update sans verrou, aucun avec ; deadlock rejoué ; une seule catégorie depuis deux onglets. Ignoré sans <code>TEST_DATABASE_URL</code>.</td></tr>
   </table>
 
-  <h3>Décision (2026-12-20) : une base jetable sur le MySQL de ks-b</h3>
-  <p>Ni conteneur ni installation MariaDB — le disque de ks-b est juste. Un utilisateur MySQL dédié n'a de droits que sur les bases
-    <code>pfa\_ci\_%</code>, jamais sur celles de la prod ; le helper refuse aussi tout nom sans le préfixe.
-    L'étape ne tourne que quand <code>nest-api/**</code> change.</p>
+  <h3>Décision (2026-12-20) : MariaDB dans l’étape de CI</h3>
+  <p>Le workflow <code>ci-db</code> installe MariaDB (même moteur InnoDB que le MySQL de prod) dans son propre conteneur, avec un
+    utilisateur <code>pfa_ci</code> limité aux bases <code>pfa\_ci\_%</code> ; le script refuse aussi tout nom sans le préfixe.
+    Le MySQL de ks-b n’est jamais touché, et le serveur disparaît avec le conteneur. Écartés : ouvrir le MySQL de prod à la CI
+    (un changement de sécurité) et SQLite (pas de verrous de ligne, pas de <code>FOR UPDATE</code>). Ne tourne que sur les PR qui touchent <code>nest-api/**</code>.</p>
   <figure>
     <svg viewBox="0 0 760 150" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
       <defs><marker id="ci" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>

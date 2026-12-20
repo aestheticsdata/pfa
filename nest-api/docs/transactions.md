@@ -488,14 +488,26 @@ node scripts/ci-test-database.mjs drop
 
 ## 15. The CI database — decision
 
-**Decided (2026-12-20):** the real-database tests run in CI against a **throwaway database on ks-b's
-existing MySQL server**. No container, no MariaDB install — ks-b's disk is tight.
+**Decided (2026-12-20, PFA-342):** the real-database tests run in CI against **MariaDB installed inside
+the CI step's own container** (`ci-db` workflow in `.operon.yml`). MariaDB uses the same InnoDB engine
+as production's MySQL, so transactions, `FOR UPDATE` locks, rollbacks and deadlocks behave the same.
 
-- Each run creates `pfa_ci_<run id>`, applies the migrations, runs the tests, and **drops the database in
-  a teardown that also runs when the tests fail** (a shell `trap … EXIT`).
-- A **dedicated MySQL user** has privileges on `pfa\_ci\_%` databases only — never on production's. The
-  helper (`scripts/ci-test-database.mjs`) also refuses any name without the `pfa_ci_` prefix.
-- The step runs only when `nest-api/**` changes.
+Rejected alternatives:
+
+- **ks-b's production MySQL with a `pfa_ci` user**: it would have to listen on the Docker network, a
+  security change on the server that holds the real data, to save about 30 seconds per run.
+- **SQLite**: no row-level locks, no `SELECT … FOR UPDATE`, a different SQL dialect and Prisma
+  provider. The tests would pass without proving anything about MySQL.
+
+How a run goes:
+
+- The step installs `mariadb-server` (apt), starts it on `127.0.0.1`, and creates a `pfa_ci` user whose
+  privileges cover `pfa\_ci\_%` databases only. The helper also refuses any name without the `pfa_ci_`
+  prefix.
+- `scripts/ci-test-database.mjs create` makes `pfa_ci_run`, applies the migrations, and prints its URL;
+  a shell `trap … EXIT` drops it, pass or fail. The server itself disappears with the container:
+  nothing is left on ks-b.
+- The workflow runs only on pull requests that touch `nest-api/**` (or `.operon.yml`).
 
 **Migrations, not `db push`, and not `migrate deploy`.** Prisma orders migration folders by *name*, so
 `10_receipt_proposals` and `11_money_decimal_10_2` sort before `2_synthetic_users`; on an empty database
@@ -505,42 +517,6 @@ noticed: it applied each migration as it was written, in order. The helper appli
 `prisma migrate diff --exit-code` against `schema.prisma`, so a migration that drifts from the schema fails
 the build. (Renaming the folders would fix `migrate deploy` but changes what `_prisma_migrations` records
 in production: left as a decision for later.)
-
-One-time setup on ks-b's MySQL (as an admin; choose the password, store the URL as a CI secret):
-
-```sql
-CREATE USER 'pfa_ci'@'<CI container network, e.g. 172.17.%>' IDENTIFIED BY '<strong password>';
-GRANT ALL PRIVILEGES ON `pfa\_ci\_%`.* TO 'pfa_ci'@'<same host>';
-```
-
-`ALL` on the pattern covers `CREATE`/`DROP` of those databases and everything inside them; nothing outside
-`pfa\_ci\_%` is reachable. The backslashes matter: in a grant, `_` is a one-character wildcard.
-
-The CI step (`.operon.yml`, `ci` workflow, beside `api`):
-
-```yaml
-      - name: api-transactions
-        image: node:24.11.1-bookworm-slim
-        directory: nest-api
-        depends_on: []
-        when:
-          - path: nest-api/**
-        environment:
-          CI_MYSQL_URL: ${{ secrets.PFA_CI_MYSQL_URL }}   # mysql://pfa_ci:…@<ks-b host>:3306
-          CI_RUN_ID: ${{ run.id }}
-        commands:
-          - npm install -g pnpm@12.2.1 >/dev/null
-          - pnpm install --frozen-lockfile
-          - pnpm exec prisma generate
-          - |
-            set -e
-            trap 'node scripts/ci-test-database.mjs drop' EXIT
-            export TEST_DATABASE_URL="$(node scripts/ci-test-database.mjs create)"
-            DATABASE_URL="$TEST_DATABASE_URL" pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
-            NODE_OPTIONS=--experimental-vm-modules pnpm exec jest --config ./test/jest-e2e.json 'test/transactions\.e2e'
-```
-
-The secret and run-id syntax follow Operon's conventions and may need adjusting to them.
 
 ## 16. Interview talking points
 
