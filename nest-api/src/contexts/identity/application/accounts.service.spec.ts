@@ -28,6 +28,7 @@ describe("AccountsService", () => {
       language: "fr",
       registerDate: new Date("2026-01-01"),
       isSynthetic: false,
+      isDemo: false,
       disabledAt,
       role: ROLE.user,
     });
@@ -59,6 +60,7 @@ describe("AccountsService", () => {
           baseCurrency: "EUR",
           language: "fr",
           role: ROLE.user,
+          isDemo: false,
         },
       });
     });

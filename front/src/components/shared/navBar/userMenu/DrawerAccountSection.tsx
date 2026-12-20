@@ -28,7 +28,8 @@ type DrawerAccountSectionProps = {
  * the actions above it, with the locales listed flat — no nested submenu.
  */
 const DrawerAccountSection = ({ drawerOpen, onNavigate }: DrawerAccountSectionProps) => {
-  const { email, initials, locale, updateLanguage, goToChangePassword, logout } = useAccountActions();
+  const { canChangePassword, email, initials, locale, updateLanguage, goToChangePassword, logout } =
+    useAccountActions();
   const text = useTranslations("navBar");
   const [expanded, setExpanded] = useState(false);
 
@@ -47,14 +48,16 @@ const DrawerAccountSection = ({ drawerOpen, onNavigate }: DrawerAccountSectionPr
     <div className="mt-auto flex flex-col gap-0.5 border-t border-white/[0.07] pt-2">
       {expanded && (
         <>
-          <button
-            type="button"
-            onClick={handleChangePassword}
-            className={DRAWER_ROW}
-          >
-            <KeyRound className="size-4 text-primary" />
-            {text.userMenu.changePassword}
-          </button>
+          {canChangePassword && (
+            <button
+              type="button"
+              onClick={handleChangePassword}
+              className={DRAWER_ROW}
+            >
+              <KeyRound className="size-4 text-primary" />
+              {text.userMenu.changePassword}
+            </button>
+          )}
 
           <div className="flex items-center gap-2.5 px-3 pt-2 pb-1 text-2xs font-medium uppercase tracking-caps text-ink-4">
             <Globe className="size-4 text-primary" />

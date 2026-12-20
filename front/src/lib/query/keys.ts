@@ -35,4 +35,6 @@ export const QUERY_KEYS = {
   PRICES: "prices",
   RECEIPT_PROPOSALS: "receiptProposals",
   RECEIPT_PROPOSAL_NEXT: "receiptProposalNext",
+  DEMO_ACCOUNTS: "demoAccounts",
+  DEMO_SELF: "demoSelf",
 } as const;

@@ -2,7 +2,6 @@ import { env } from "@config/env";
 import { AccountsService } from "@contexts/identity/application/accounts.service";
 import { SignInFlowService } from "@contexts/identity/application/sign-in-flow.service";
 import type { SignInAttempt, SignInResponse } from "@contexts/identity/domain/interfaces/identityTypes";
-import { isSyntheticEmail } from "@contexts/identity/domain/synthetic-email";
 import { clearCsrfToken, getOrCreateCsrfToken, rotateCsrfToken } from "@contexts/identity/interface/csrf-token";
 import { AddUserDto } from "@contexts/identity/interface/dto/add-user.dto";
 import { SignInDto } from "@contexts/identity/interface/dto/sign-in.dto";
@@ -10,6 +9,7 @@ import { UpdateUserDto } from "@contexts/identity/interface/dto/update-user.dto"
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
 import { SessionAuthGuard } from "@contexts/identity/interface/guards/session-auth.guard";
 import { SignupGuard } from "@contexts/identity/interface/guards/signup.guard";
+import { openSession } from "@contexts/identity/interface/open-session";
 import { SESSION_COOKIE } from "@contexts/identity/interface/session-cookie";
 import { isSyntheticIpAllowed } from "@contexts/identity/interface/synthetic-ip";
 import {
@@ -75,19 +75,6 @@ export class UsersController {
   }
 
   /**
-   * `isSynthetic` rides the session so SyntheticIpGuard can check every later request of a bot —
-   * and a bot's email with it, so an alert raised from a stolen bot cookie names the bot (PFA-127).
-   */
-  private openSession(req: Request, result: SignInResponse): void {
-    const session = req.session as { userId?: string; isSynthetic?: boolean; syntheticEmail?: string };
-    session.userId = result.user.id;
-    session.isSynthetic = isSyntheticEmail(result.user.email);
-    if (session.isSynthetic) {
-      session.syntheticEmail = result.user.email;
-    }
-  }
-
-  /**
    * Refuses a sign-in or sign-up with a 429 while the address or the email has used up its
    * failures (PFA-260). The bot runner's address is exempt: its daily run must never trip it.
    */
@@ -140,7 +127,7 @@ export class UsersController {
       throw error;
     }
 
-    this.openSession(req, result);
+    openSession(req, result);
     await this.signInFlow.track(result.user.id, req.sessionID);
     this.auth({ action: "user-login", outcome: "success", email: dto.email, userId: result.user.id }, req);
 
@@ -155,7 +142,7 @@ export class UsersController {
   @HttpCode(HttpStatus.CREATED)
   async addUser(@Body() dto: AddUserDto, @Req() req: Request): Promise<SignInResponse & { csrfToken: string }> {
     const result = await this.signInFlow.signUp(await this.attemptOf(req, dto.email), dto);
-    this.openSession(req, result);
+    openSession(req, result);
     await this.signInFlow.track(result.user.id, req.sessionID);
     // An account being created on a single-user instance is the one event worth never missing.
     this.auth({ action: "user-signup", outcome: "success", email: dto.email, userId: result.user.id }, req);

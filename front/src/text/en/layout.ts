@@ -18,6 +18,7 @@ const layout: typeof frLayout = {
     forgotPassword: "Forgot password",
     about: "About",
     accessibility: "Accessibility",
+    demo: "Demo",
   },
 };
 

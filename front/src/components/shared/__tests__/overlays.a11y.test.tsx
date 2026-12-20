@@ -1,3 +1,4 @@
+import DemoAccountDialog from "@components/admin/dialogs/DemoAccountDialog";
 import CategoryFormModal from "@components/categories/CategoryFormModal";
 import { CATEGORY_FORM_MODE } from "@components/categories/config/constants";
 import MonthPickerPopover from "@components/dashboard/MonthPickerPopover";
@@ -48,6 +49,19 @@ describe("modals — axe", () => {
       />,
     );
     await screen.findByRole("dialog");
+    await expectNoAxeViolations();
+  });
+
+  it("demo account dialog, with the custom lifetime open (PFA-337)", async () => {
+    renderWithProviders(
+      <DemoAccountDialog
+        account={null}
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByRole("dialog");
+    await expectNoAxeViolations();
+    fireEvent.click(screen.getByRole("button", { name: /^(Autre|Other)$/ }));
     await expectNoAxeViolations();
   });
 

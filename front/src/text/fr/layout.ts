@@ -19,6 +19,7 @@ const layout = {
     forgotPassword: "Mot de passe oublié",
     about: "À propos",
     accessibility: "Accessibilité",
+    demo: "Démo",
   },
 };
 

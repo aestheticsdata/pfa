@@ -1,0 +1,79 @@
+import type { DEMO_SIGN_IN, DEMO_STATUS } from "@contexts/identity/domain/demo-account";
+
+export type DemoStatus = (typeof DEMO_STATUS)[keyof typeof DEMO_STATUS];
+export type DemoSignIn = (typeof DEMO_SIGN_IN)[keyof typeof DEMO_SIGN_IN];
+
+/**
+ * Who a demo account was generated for (PFA-337). Private to the admin: never shown in the demo
+ * account itself. Every field is optional; null means "not filled in".
+ */
+export interface DemoRecipient {
+  label: string | null;
+  recipientName: string | null;
+  linkedinUrl: string | null;
+  contactEmail: string | null;
+  notes: string | null;
+}
+
+/** A demo account's row, as it is kept. The link's token is only ever a hash and a cipher here. */
+export interface DemoAccountState extends DemoRecipient {
+  id: string;
+  /** Running number, for the fallback name of a row with no recipient info. */
+  number: number;
+  /** Null once the account and its data are deleted (PFA-340): the row stays for the list. */
+  userId: string | null;
+  tokenHash: string;
+  tokenCipher: string;
+  lifetimeHours: number;
+  createdAt: Date;
+  firstUsedAt: Date | null;
+  deletedAt: Date | null;
+}
+
+/** What the admin fills in at creation, or changes later: any recipient field, and the lifetime. All optional. */
+export type DemoAccountPatch = Partial<DemoRecipient> & { lifetimeHours?: number };
+
+/** A new demo account's row before its recipient fields are cleaned and its lifetime defaulted. */
+export type NewDemoAccount = Omit<DemoAccountState, keyof DemoRecipient | "lifetimeHours"> & DemoAccountPatch;
+
+/** The demo account as the admin list shows it. */
+export interface DemoAccountView extends DemoRecipient {
+  id: string;
+  number: number;
+  status: DemoStatus;
+  lifetimeHours: number;
+  createdAt: Date;
+  firstUsedAt: Date | null;
+  /** When the account will be deleted: null while the link was never used (or once deleted). */
+  deletesAt: Date | null;
+  deletedAt: Date | null;
+}
+
+/** A link's token, as the visitor holds it, and what is kept of it. */
+export interface DemoLinkSecret {
+  token: string;
+  tokenHash: string;
+  tokenCipher: string;
+}
+
+/** A freshly generated demo account: the only answer that ever carries the plain password. */
+export interface GeneratedDemoAccount {
+  account: DemoAccountView;
+  token: string;
+  login: string;
+  password: string;
+}
+
+/** What the demo account itself may know of its own lifetime (the banner): nothing about the recipient. */
+export interface DemoSelfView {
+  lifetimeHours: number;
+  firstUsedAt: Date | null;
+  deletesAt: Date | null;
+}
+
+/** What one demo account's creation hands to persistence, in one transaction. */
+export interface DemoProvisioning {
+  demo: DemoAccountState;
+  /** "Today" for the sample data: its months end here. */
+  today: Date;
+}

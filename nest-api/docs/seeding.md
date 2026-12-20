@@ -18,6 +18,10 @@ before then is rebuilt in English by a `--wipe` (below).
 
 It is meant to be run **repeatedly** to keep the account topped up to today.
 
+The generation itself (categories, charges, habits, the week's rhythm, `generate`) lives in
+`src/contexts/identity/infrastructure/sample-data/sample-life.ts`, shared with the recruiter demo
+accounts (PFA-337, `docs/demo-accounts.md`), which get the same life on categories of their own.
+
 ## Command
 
 ```bash

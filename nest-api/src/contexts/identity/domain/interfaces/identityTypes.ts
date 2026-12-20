@@ -16,6 +16,8 @@ export interface AccountState {
   disabledAt: Date | null;
   /** Synced from ADMIN_EMAIL at every boot (PFA-336), never set by a route. */
   role: Role;
+  /** A recruiter demo account (PFA-337): set at its creation by the admin, never later. */
+  isDemo: boolean;
 }
 
 /** What a sign-up asks for, before the password is hashed. */
@@ -36,6 +38,8 @@ export interface Profile {
   baseCurrency: string;
   language: string | null;
   role: Role;
+  /** The front shows the demo banner and hides the account settings (PFA-337). */
+  isDemo: boolean;
 }
 
 /** The sign-in, sign-up and /me answers (the session itself travels as a cookie). */
@@ -75,6 +79,8 @@ export interface AdminRoleSyncCounts {
 export interface NewAccount {
   id: string;
   passwordHash: string;
+  /** Only the admin's demo generation (PFA-337) sets it. */
+  isDemo?: boolean;
 }
 
 /** Who is trying to sign in or up, and from where. */

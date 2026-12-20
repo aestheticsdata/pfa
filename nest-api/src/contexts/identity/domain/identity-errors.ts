@@ -1,4 +1,10 @@
-import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "@shared-kernel/domain-error";
+import {
+  ConflictError,
+  ForbiddenError,
+  InvalidInputError,
+  NotFoundError,
+  UnauthorizedError,
+} from "@shared-kernel/domain-error";
 
 // Messages kept word for word: they are what the client has always received.
 
@@ -37,5 +43,38 @@ export class SessionAccountGone extends UnauthorizedError {
 export class UnknownSyntheticAccount extends NotFoundError {
   constructor() {
     super("Unknown synthetic account");
+  }
+}
+
+/** A demo link nobody generated, or one whose account is gone or over its lifetime (PFA-337). */
+export class InvalidDemoLink extends UnauthorizedError {
+  constructor() {
+    super("Invalid demo link");
+  }
+}
+
+/** A demo account past its lifetime: its password no longer signs in either. */
+export class DemoAccountExpired extends ForbiddenError {
+  constructor() {
+    super("Demo account expired");
+  }
+}
+
+export class UnknownDemoAccount extends NotFoundError {
+  constructor() {
+    super("Unknown demo account");
+  }
+}
+
+export class InvalidDemoLifetime extends InvalidInputError {
+  constructor() {
+    super("Demo lifetime must be a whole number of hours, from 1 hour to 6 months");
+  }
+}
+
+/** Already as many live demo accounts as allowed: one must end before another is generated. */
+export class DemoLimitReached extends ConflictError {
+  constructor(max: number) {
+    super("Demo account limit reached", { code: "DEMO_LIMIT_REACHED", max });
   }
 }
