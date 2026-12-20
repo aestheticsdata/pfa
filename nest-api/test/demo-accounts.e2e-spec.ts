@@ -201,6 +201,10 @@ withDatabase("Demo accounts (e2e)", () => {
     const others = await everyOtherUser(user.ID);
     const othersBefore = await rowsOf(others);
     expect((await rowsOf([user.ID])).spendings).toBeGreaterThan(0);
+    // The sign-in was logged, with its notice (PFA-339): the deletion takes both.
+    const logged = { where: { demoAccountID: account.id } };
+    expect(await prisma.demoActivities.count(logged)).toBeGreaterThan(0);
+    expect(await prisma.demoNotifications.count(logged)).toBeGreaterThan(0);
 
     const admin = await createAuthenticatedSession(server);
     const res = await admin.agent.delete(`/api/admin/demo-accounts/${account.id}`).expect(200);
@@ -214,6 +218,8 @@ withDatabase("Demo accounts (e2e)", () => {
       exceptionals: 0,
       categories: 0,
     });
+    expect(await prisma.demoActivities.count(logged)).toBe(0);
+    expect(await prisma.demoNotifications.count(logged)).toBe(0);
     expect(await rowsOf(others)).toEqual(othersBefore);
     const row = await prisma.demoAccounts.findUniqueOrThrow({ where: { ID: account.id } });
     expect(row).toMatchObject({ userID: null, tokenCipher: "" });

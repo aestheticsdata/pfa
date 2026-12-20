@@ -81,7 +81,7 @@ const demoUserWhere = (userId: string) => ({ ID: userId, isDemo: true, role: ROL
  * Everything a user owns, children before parents: receipt lines and proposals go with their
  * spending, spendings before the groups, stores, product types and categories they point at.
  */
-async function deleteOwnedRows(tx: Db, userId: string): Promise<void> {
+async function deleteOwnedRows(tx: Db, userId: string, demoAccountId: string): Promise<void> {
   const where = { userID: userId };
   await tx.receiptProposals.deleteMany({ where });
   await tx.spendings.deleteMany({ where });
@@ -94,6 +94,10 @@ async function deleteOwnedRows(tx: Db, userId: string): Promise<void> {
   await tx.categories.deleteMany({ where });
   // The account's quota ledger (PFA-338): nothing left to count once the account is gone.
   await tx.demoQuotaUsage.deleteMany({ where });
+  // Its activity log and the admin's notices about it (PFA-339), kept by the demo row's id.
+  const demo = { demoAccountID: demoAccountId };
+  await tx.demoActivities.deleteMany({ where: demo });
+  await tx.demoNotifications.deleteMany({ where: demo });
 }
 
 const monthOf = (date: Date) => monthKey(date.getUTCFullYear(), date.getUTCMonth());
@@ -244,7 +248,7 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
         // The hard check, before any write: only a user flagged demo, and never the admin.
         const demoUser = await tx.users.findFirst({ where: demoUserWhere(userId), select: { ID: true } });
         if (!demoUser) throw new NotADemoAccount(userId);
-        await deleteOwnedRows(tx, userId);
+        await deleteOwnedRows(tx, userId, id);
         const deleted = await tx.users.deleteMany({ where: demoUserWhere(userId) });
         if (deleted.count !== 1) throw new NotADemoAccount(userId);
       }

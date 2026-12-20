@@ -1,5 +1,7 @@
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
+import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
 import type { DemoAccountListing, DemoAccountView } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { DemoActivityView } from "@contexts/identity/domain/interfaces/demoActivityTypes";
 import { DemoAccountFieldsDto } from "@contexts/identity/interface/dto/demo-account-fields.dto";
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
@@ -22,6 +24,7 @@ const demoPath = (token: string): string => `/demo/${encodeURIComponent(token)}`
 export class AdminDemoAccountsController {
   constructor(
     private readonly demos: DemoAccountsService,
+    private readonly activity: DemoActivityService,
     @InjectPinoLogger(AdminDemoAccountsController.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -68,5 +71,11 @@ export class AdminDemoAccountsController {
   @Get(":id/link")
   async link(@Param("id") id: string): Promise<{ path: string }> {
     return { path: demoPath(await this.demos.linkToken(id)) };
+  }
+
+  /** What the visitor did, oldest first, and the images it sent (PFA-339). */
+  @Get(":id/activity")
+  activityOf(@Param("id") id: string): Promise<DemoActivityView> {
+    return this.activity.activity(id);
   }
 }

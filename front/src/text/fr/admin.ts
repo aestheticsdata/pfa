@@ -64,6 +64,7 @@ const admin = {
   },
   actions: {
     copyLink: "Copier le lien",
+    viewActivity: "Voir l'activité",
     edit: "Modifier",
     copy: "Copier",
     cancel: "Annuler",

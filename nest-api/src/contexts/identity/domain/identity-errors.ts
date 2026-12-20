@@ -86,7 +86,11 @@ export class DemoLimitReached extends ConflictError {
  * which limit: `{ code, action, item, used, max }`.
  */
 export class DemoQuotaReached extends LimitReachedError {
-  constructor(request: QuotaRequest, used: number) {
+  /** Kept on the error so the refusal can be logged on the demo account (PFA-339). */
+  constructor(
+    readonly request: QuotaRequest,
+    readonly used: number,
+  ) {
     super("Demo quota reached", {
       code: "DEMO_QUOTA_REACHED",
       action: request.action,

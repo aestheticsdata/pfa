@@ -15,6 +15,7 @@ import type {
 } from "@contexts/price-comparison/domain/interfaces/priceComparisonTypes";
 import { ProductTypeRepository } from "@contexts/price-comparison/domain/ports/product-type.repository";
 import { Injectable } from "@nestjs/common";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, ActivityLog } from "@shared-kernel/activity-log";
 import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 const typeName = (raw: string) => CatalogName.of(raw, FIELD_LIMITS.productTypeName);
@@ -25,6 +26,7 @@ export class ProductTypesService {
   constructor(
     private readonly types: ProductTypeRepository,
     private readonly uow: UnitOfWork,
+    private readonly activity: ActivityLog,
   ) {}
 
   list(ownerId: string): Promise<ProductTypeRef[]> {
@@ -59,7 +61,17 @@ export class ProductTypesService {
       if (name.isBlank()) throw new EmptyProductTypeName();
       const twin = await this.types.twin(name, type);
       if (twin) throw new ProductTypeExists(twin);
-      return this.types.rename(type.id, name);
+      const before = await this.ref(type);
+      const renamed = await this.types.rename(type.id, name);
+      await this.activity.record({
+        ownerId: type.ownerId,
+        action: ACTIVITY_ACTION.updated,
+        subject: ACTIVITY_SUBJECT.productType,
+        label: renamed.name,
+        before: { name: before?.name ?? null },
+        after: { name: renamed.name },
+      });
+      return renamed;
     });
   }
 
@@ -69,7 +81,17 @@ export class ProductTypesService {
       // One after the other, on one connection: the two row locks are taken in a known order.
       await this.assertOwned({ id: sourceId, ownerId });
       await this.assertOwned({ id: targetId, ownerId });
+      const source = await this.ref({ id: sourceId, ownerId });
+      const target = await this.ref({ id: targetId, ownerId });
       await this.types.merge({ sourceId, targetId, ownerId });
+      await this.activity.record({
+        ownerId,
+        action: ACTIVITY_ACTION.merged,
+        subject: ACTIVITY_SUBJECT.productType,
+        label: target?.name ?? null,
+        before: { name: source?.name ?? null },
+        after: { name: target?.name ?? null },
+      });
     });
   }
 
@@ -78,8 +100,20 @@ export class ProductTypesService {
     await this.uow.run(async () => {
       await this.assertOwned(type);
       if (await this.types.lineCount(type.id)) throw new ProductTypeInUse();
+      const before = await this.ref(type);
       await this.types.remove(type.id);
+      await this.activity.record({
+        ownerId: type.ownerId,
+        action: ACTIVITY_ACTION.deleted,
+        subject: ACTIVITY_SUBJECT.productType,
+        label: before?.name ?? null,
+        before: { name: before?.name ?? null },
+      });
     });
+  }
+
+  private async ref(type: OwnedEntry): Promise<ProductTypeRef | null> {
+    return (await this.types.list(type.ownerId)).find((ref) => ref.ID === type.id) ?? null;
   }
 
   private async assertOwned(type: OwnedEntry): Promise<void> {

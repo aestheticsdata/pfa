@@ -62,6 +62,7 @@ const admin: typeof frAdmin = {
   },
   actions: {
     copyLink: "Copy link",
+    viewActivity: "View activity",
     edit: "Edit",
     copy: "Copy",
     cancel: "Cancel",

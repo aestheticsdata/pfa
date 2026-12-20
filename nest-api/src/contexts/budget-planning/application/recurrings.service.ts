@@ -1,3 +1,4 @@
+import { dayOf, recurringValues } from "@contexts/budget-planning/application/activity-values";
 import { CategoriesService } from "@contexts/budget-planning/application/categories.service";
 import type {
   CopiedMonth,
@@ -15,15 +16,18 @@ import type {
 import { RecurringRepository } from "@contexts/budget-planning/domain/ports/recurring.repository";
 import { carriedForward, drawnWindow, recurringOf } from "@contexts/budget-planning/domain/recurring-charges";
 import { Injectable } from "@nestjs/common";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, ActivityLog } from "@shared-kernel/activity-log";
 import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 /** A month's recurring charges (PFA-276): one row per month, carried into the next. */
 @Injectable()
 export class RecurringsService {
+  // biome-ignore lint/complexity/useMaxParams: Nest injects each port as its own constructor parameter.
   constructor(
     private readonly recurrings: RecurringRepository,
     private readonly categories: CategoriesService,
     private readonly uow: UnitOfWork,
+    private readonly activity: ActivityLog,
   ) {}
 
   month(start: string, ownerId: string): Promise<RecurringItem[]> {
@@ -61,13 +65,31 @@ export class RecurringsService {
       categoryId,
     });
     await this.recurrings.add([recurring], input.ownerId);
+    await this.activity.record({
+      ownerId: input.ownerId,
+      action: ACTIVITY_ACTION.created,
+      subject: ACTIVITY_SUBJECT.recurring,
+      label: input.label,
+      after: { month: dayOf(recurring.start), label: input.label, amount: input.amount.toFixed(2), categoryId },
+    });
     return { message: "new recurring added" };
   }
 
   private async edited(recurring: OwnedRecord, input: RecurringEditInput): Promise<{ success: boolean }> {
+    const before = await this.recurrings.one(recurring);
+    if (!before) throw new RecurringNotFound();
     const categoryId = await this.categoryOf(input.category, recurring.ownerId);
     const edited = await this.recurrings.edit(recurring, { label: input.label, amount: input.amount, categoryId });
     if (!edited) throw new RecurringNotFound();
+    const { category: _name, ...kept } = recurringValues(before);
+    await this.activity.record({
+      ownerId: recurring.ownerId,
+      action: ACTIVITY_ACTION.updated,
+      subject: ACTIVITY_SUBJECT.recurring,
+      label: input.label,
+      before: recurringValues(before),
+      after: { ...kept, label: input.label, amount: input.amount.toFixed(2), categoryId },
+    });
     return { success: true };
   }
 
@@ -76,12 +98,27 @@ export class RecurringsService {
     if (previous.length > 0) {
       const month: MonthSpan = { start: new Date(copied.start), end: new Date(copied.end) };
       await this.recurrings.add(carriedForward(previous, month), copied.ownerId);
+      await this.activity.record({
+        ownerId: copied.ownerId,
+        action: ACTIVITY_ACTION.copied,
+        subject: ACTIVITY_SUBJECT.recurring,
+        label: null,
+        after: { month: dayOf(month.start), count: previous.length },
+      });
     }
     return { msg: "recurrings copied" };
   }
 
   async remove(recurring: OwnedRecord): Promise<{ success: boolean }> {
-    if (!(await this.recurrings.remove(recurring))) throw new RecurringNotFound();
+    const before = await this.recurrings.one(recurring);
+    if (!before || !(await this.recurrings.remove(recurring))) throw new RecurringNotFound();
+    await this.activity.record({
+      ownerId: recurring.ownerId,
+      action: ACTIVITY_ACTION.deleted,
+      subject: ACTIVITY_SUBJECT.recurring,
+      label: before.label,
+      before: recurringValues(before),
+    });
     return { success: true };
   }
 

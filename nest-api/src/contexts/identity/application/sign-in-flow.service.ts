@@ -1,5 +1,6 @@
 import { AccountsService } from "@contexts/identity/application/accounts.service";
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
+import { InvalidCredentials } from "@contexts/identity/domain/identity-errors";
 import type {
   Credentials,
   Registration,
@@ -37,12 +38,19 @@ export class SignInFlowService {
       result = await this.accounts.signIn(credentials.email, credentials.password);
     } catch (error) {
       if (!credentials.exempt) await this.throttle.recordAttempt(credentials);
+      if (error instanceof InvalidCredentials) await this.demoPasswordRefused(credentials.email);
       throw error;
     }
     if (!credentials.exempt) await this.throttle.clear(credentials);
     // A demo account past its lifetime is refused; its first sign-in starts the lifetime (PFA-337).
     if (result.user.isDemo) await this.demos.checkPasswordSignIn(result.user.id);
     return result;
+  }
+
+  /** A wrong password for a demo account's login is on its activity log (PFA-339). */
+  private async demoPasswordRefused(email: string): Promise<void> {
+    const demoUserId = await this.accounts.demoAccountIdOf(email);
+    if (demoUserId) await this.demos.passwordRefused(demoUserId);
   }
 
   /** Every sign-up counts, a created account included: nobody needs ten in a quarter of an hour. */

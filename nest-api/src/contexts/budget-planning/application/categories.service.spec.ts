@@ -3,6 +3,7 @@ import type { CategoryItem, TypedCategory } from "@contexts/budget-planning/doma
 import { CategoryRepository } from "@contexts/budget-planning/domain/ports/category.repository";
 import { CategoryCreationQuota } from "@contexts/budget-planning/domain/ports/category-creation-quota";
 import { InlineUnitOfWork } from "@shared-kernel/testing/inline-unit-of-work";
+import { RecordingActivityLog } from "@shared-kernel/testing/recording-activity-log";
 
 class Categories extends CategoryRepository {
   async serializeCreations(): Promise<void> {}
@@ -49,7 +50,7 @@ const typed = (name: string): TypedCategory => ({ name, color: "#000000" });
 describe("CategoriesService.findOrCreate", () => {
   it("claims a creation for a new category only", async () => {
     const quota = new CountingQuota();
-    const service = new CategoriesService(new Categories(), new InlineUnitOfWork(), quota);
+    const service = new CategoriesService(new Categories(), new InlineUnitOfWork(), quota, new RecordingActivityLog());
     await expect(service.findOrCreate(typed("Food"), "u")).resolves.toBe("c-food");
     expect(quota.claims).toBe(0);
     await expect(service.findOrCreate(typed("Books"), "u")).resolves.toBe("c-Books");
@@ -58,7 +59,12 @@ describe("CategoriesService.findOrCreate", () => {
 
   it("creates nothing once the quota is used up, and still finds an existing one", async () => {
     const categories = new Categories();
-    const service = new CategoriesService(categories, new InlineUnitOfWork(), new UsedUpQuota());
+    const service = new CategoriesService(
+      categories,
+      new InlineUnitOfWork(),
+      new UsedUpQuota(),
+      new RecordingActivityLog(),
+    );
     await expect(service.findOrCreate(typed("Books"), "u")).rejects.toThrow("quota reached");
     expect(categories.names.has("Books")).toBe(false);
     await expect(service.findOrCreate(typed("Food"), "u")).resolves.toBe("c-food");

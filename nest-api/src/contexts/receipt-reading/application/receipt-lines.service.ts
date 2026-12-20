@@ -11,7 +11,16 @@ import { StoreDirectory } from "@contexts/receipt-reading/domain/ports/store-dir
 import { NoReceipt, SpendingNotFound } from "@contexts/receipt-reading/domain/receipt-errors";
 import { parseReceiptPages, pickProposal } from "@contexts/receipt-reading/domain/receipt-text-parser";
 import { Injectable } from "@nestjs/common";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, ActivityLog } from "@shared-kernel/activity-log";
+import type { ActivityValues } from "@shared-kernel/interfaces/sharedKernelTypes";
 import { UnitOfWork } from "@shared-kernel/unit-of-work";
+
+/** A receipt's lines as the demo activity log shows them (PFA-339): how many, their total, the store. */
+const receiptValues = (receipt: SavedReceipt): ActivityValues => ({
+  lines: receipt.lines.length,
+  total: receipt.lines.reduce((sum, line) => sum + Number(line.amount), 0).toFixed(2),
+  store: receipt.store?.name ?? null,
+});
 
 /**
  * The line items and store of a spending's receipt (PFA-214, PFA-218, PFA-219): proposed by the
@@ -26,6 +35,7 @@ export class ReceiptLinesService {
     private readonly stores: StoreDirectory,
     private readonly productTypes: ProductTypeCatalog,
     private readonly uow: UnitOfWork,
+    private readonly activity: ActivityLog,
   ) {}
 
   private async ownedSpending(target: OwnedSpending): Promise<ReceiptOwner> {
@@ -48,7 +58,7 @@ export class ReceiptLinesService {
   }
 
   private async saved(target: OwnedSpending, receipt: SavedReceipt): Promise<SavedReceipt> {
-    await this.ownedSpending(target);
+    const before = await this.read(target);
     const typeIds = await this.productTypes.idsFor(receipt.lines, target.ownerId);
     const storeId =
       receipt.store === undefined
@@ -60,7 +70,16 @@ export class ReceiptLinesService {
       lines: receipt.lines.map((line, i) => ({ ...line, productTypeId: typeIds[i] })),
       storeId,
     });
-    return this.read(target);
+    const after = await this.read(target);
+    await this.activity.record({
+      ownerId: target.ownerId,
+      action: ACTIVITY_ACTION.updated,
+      subject: ACTIVITY_SUBJECT.receiptLines,
+      label: null,
+      before: receiptValues(before),
+      after: receiptValues(after),
+    });
+    return after;
   }
 
   /** Reads the spending's receipt; nothing is stored until the user saves. */

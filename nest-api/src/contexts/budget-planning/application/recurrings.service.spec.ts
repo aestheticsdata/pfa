@@ -6,13 +6,16 @@ import type {
   MonthSpan,
   OwnedRecord,
   RecurringCharge,
+  RecurringItem,
   TypedCategory,
 } from "@contexts/budget-planning/domain/interfaces/budgetPlanningTypes";
 import { CategoryRepository } from "@contexts/budget-planning/domain/ports/category.repository";
 import { RecurringRepository } from "@contexts/budget-planning/domain/ports/recurring.repository";
 import { RECURRING_ITEM_TYPE } from "@contexts/budget-planning/domain/recurring-charges";
 import { NoCategoryQuota } from "@contexts/budget-planning/infrastructure/testing/no-category-quota";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT } from "@shared-kernel/activity-log";
 import { InlineUnitOfWork } from "@shared-kernel/testing/inline-unit-of-work";
+import { RecordingActivityLog } from "@shared-kernel/testing/recording-activity-log";
 
 /** Categories: "c-own" is the user's, "c-global" everyone's; a typed one is created once. */
 class FakeCategories extends CategoryRepository {
@@ -57,6 +60,23 @@ class FakeRecurrings extends RecurringRepository {
   async add(charges: (RecurringCharge & MonthSpan)[]): Promise<void> {
     this.added.push(...charges);
   }
+  async one(recurring: OwnedRecord): Promise<RecurringItem | null> {
+    return recurring.ownerId === "user-1"
+      ? {
+          ID: recurring.id,
+          dateFrom: new Date("2026-06-01"),
+          dateTo: new Date("2026-06-30"),
+          itemType: "recurring",
+          label: "Gym",
+          amount: "30",
+          currency: "EUR",
+          invoicefile: null,
+          categoryID: null,
+          category: null,
+          categoryColor: null,
+        }
+      : null;
+  }
   async edit(recurring: OwnedRecord): Promise<boolean> {
     return recurring.ownerId === "user-1";
   }
@@ -69,14 +89,17 @@ describe("RecurringsService", () => {
   const makeService = (previous: RecurringCharge[] = []) => {
     const categories = new FakeCategories();
     const recurrings = new FakeRecurrings(previous);
+    const activity = new RecordingActivityLog();
     return {
       service: new RecurringsService(
         recurrings,
-        new CategoriesService(categories, new InlineUnitOfWork(), new NoCategoryQuota()),
+        new CategoriesService(categories, new InlineUnitOfWork(), new NoCategoryQuota(), activity),
         new InlineUnitOfWork(),
+        activity,
       ),
       categories,
       recurrings,
+      activity,
     };
   };
 
@@ -87,7 +110,7 @@ describe("RecurringsService", () => {
   });
 
   it("creates a recurring on a new category typed by name", async () => {
-    const { service, categories, recurrings } = makeService();
+    const { service, categories, recurrings, activity } = makeService();
 
     await service.add({
       ownerId: "user-1",
@@ -105,6 +128,31 @@ describe("RecurringsService", () => {
       itemType: RECURRING_ITEM_TYPE,
       currency: null,
     });
+    // The typed category, then the recurring (PFA-339).
+    expect(activity.entries.map((entry) => [entry.action, entry.subject])).toEqual([
+      [ACTIVITY_ACTION.created, ACTIVITY_SUBJECT.category],
+      [ACTIVITY_ACTION.created, ACTIVITY_SUBJECT.recurring],
+    ]);
+    expect(activity.entries[1].after).toEqual({
+      month: "2026-11-01",
+      label: "Gym",
+      amount: "30.00",
+      categoryId: "new:Sport",
+    });
+  });
+
+  it("logs an edit with the amount it had (PFA-339)", async () => {
+    const { service, activity } = makeService();
+
+    await service.edit({ id: "r1", ownerId: "user-1" }, { label: "Gym", amount: 35 });
+
+    expect(activity.entries).toEqual([
+      expect.objectContaining({
+        action: ACTIVITY_ACTION.updated,
+        before: expect.objectContaining({ amount: "30.00" }),
+        after: expect.objectContaining({ amount: "35.00", categoryId: null }),
+      }),
+    ]);
   });
 
   it("rejects an update pointing at a category the user cannot see", async () => {

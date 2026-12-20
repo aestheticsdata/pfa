@@ -1,6 +1,7 @@
 import { AccountsService } from "@contexts/identity/application/accounts.service";
 import { AdminRoleSync } from "@contexts/identity/application/admin-role-sync.service";
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
+import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
 import { DemoQuotasService } from "@contexts/identity/application/demo-quotas.service";
 import { SignInFlowService } from "@contexts/identity/application/sign-in-flow.service";
 import { SyntheticAccountsService } from "@contexts/identity/application/synthetic-accounts.service";
@@ -9,6 +10,7 @@ import { AccountFiles } from "@contexts/identity/domain/ports/account-files";
 import { AccountPurger } from "@contexts/identity/domain/ports/account-purger";
 import { AdminDesignation } from "@contexts/identity/domain/ports/admin-designation";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
+import { DemoActivityRepository } from "@contexts/identity/domain/ports/demo-activity.repository";
 import { DemoLinkThrottle } from "@contexts/identity/domain/ports/demo-link-throttle";
 import { DemoQuotaLedger } from "@contexts/identity/domain/ports/demo-quota-ledger";
 import { DemoSecrets } from "@contexts/identity/domain/ports/demo-secrets";
@@ -25,11 +27,13 @@ import {
 import { LocalAccountFiles } from "@contexts/identity/infrastructure/local-account-files";
 import { PrismaAccountRepository } from "@contexts/identity/infrastructure/prisma-account.repository";
 import { PrismaDemoAccountRepository } from "@contexts/identity/infrastructure/prisma-demo-account.repository";
+import { PrismaDemoActivityRepository } from "@contexts/identity/infrastructure/prisma-demo-activity.repository";
 import { PrismaDemoQuotaLedger } from "@contexts/identity/infrastructure/prisma-demo-quota-ledger";
 import { RedisDemoLinkThrottle } from "@contexts/identity/infrastructure/redis-demo-link-throttle";
 import { RedisSignInThrottle } from "@contexts/identity/infrastructure/redis-sign-in-throttle";
 import { AdminController } from "@contexts/identity/interface/admin.controller";
 import { AdminDemoAccountsController } from "@contexts/identity/interface/admin-demo-accounts.controller";
+import { AdminNotificationsController } from "@contexts/identity/interface/admin-notifications.controller";
 import { DemoController } from "@contexts/identity/interface/demo.controller";
 import { DemoCleanupCron } from "@contexts/identity/interface/demo-cleanup.cron";
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
@@ -37,19 +41,24 @@ import { SyntheticIpGuard } from "@contexts/identity/interface/guards/synthetic-
 import { DemoQuotaInterceptor } from "@contexts/identity/interface/interceptors/demo-quota.interceptor";
 import { SyntheticAccountsController } from "@contexts/identity/interface/synthetic-accounts.controller";
 import { UsersController } from "@contexts/identity/interface/users.controller";
-import { Module } from "@nestjs/common";
+import { Global, Module } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import { ActivityLog } from "@shared-kernel/activity-log";
 
 /**
  * The identity and access context (PFA-279): accounts, sign-in, sessions, the bot accounts. A
  * generic subdomain, kept thin; every other context learns of a user only its ID (`GetUserId`).
  */
+// Global: every context's use cases report to the demo activity log (PFA-339), and admin screens of
+// other contexts put `AdminGuard` on their routes.
+@Global()
 @Module({
   controllers: [
     UsersController,
     SyntheticAccountsController,
     AdminController,
     AdminDemoAccountsController,
+    AdminNotificationsController,
     DemoController,
   ],
   providers: [
@@ -61,6 +70,9 @@ import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
     DemoAccountsService,
     DemoQuotasService,
     DemoCleanupCron,
+    DemoActivityService,
+    { provide: ActivityLog, useExisting: DemoActivityService },
+    { provide: DemoActivityRepository, useClass: PrismaDemoActivityRepository },
     { provide: AdminDesignation, useClass: EnvAdminDesignation },
     { provide: AccountRepository, useClass: PrismaAccountRepository },
     { provide: PasswordHasher, useClass: BcryptPasswordHasher },
@@ -79,6 +91,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
   ],
   // The admin screens of other contexts (PFA-337→340) put `AdminGuard` on their routes.
   // Budget planning claims a demo account's category creations through `DemoQuotasService` (PFA-338).
-  exports: [AccountRepository, AdminGuard, DemoQuotasService],
+  // Every context records a demo account's actions through `ActivityLog` (PFA-339).
+  exports: [AccountRepository, AdminGuard, DemoQuotasService, ActivityLog, DemoActivityService],
 })
 export class IdentityModule {}

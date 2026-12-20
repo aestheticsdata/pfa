@@ -8,6 +8,7 @@ import {
 } from "@contexts/price-comparison/domain/catalog-errors";
 import { InMemoryStoreRepository } from "@contexts/price-comparison/infrastructure/testing/in-memory-catalog";
 import { InlineUnitOfWork } from "@shared-kernel/testing/inline-unit-of-work";
+import { RecordingActivityLog } from "@shared-kernel/testing/recording-activity-log";
 
 /** PFA-224 — managing the user's stores: rename, merge, delete. Invented stores. */
 describe("StoresService", () => {
@@ -25,7 +26,7 @@ describe("StoresService", () => {
         uses: 0,
       },
     ]);
-    return { service: new StoresService(stores, new InlineUnitOfWork()), stores };
+    return { service: new StoresService(stores, new InlineUnitOfWork(), new RecordingActivityLog()), stores };
   };
 
   it("renames with keys recomputed", async () => {

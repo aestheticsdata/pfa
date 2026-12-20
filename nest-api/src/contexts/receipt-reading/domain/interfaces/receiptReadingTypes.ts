@@ -142,3 +142,9 @@ export interface TypedLines {
   lines: ReceiptLine[];
   ownerId: string;
 }
+
+/** A receipt image's bytes, as the admin's demo gallery serves them (PFA-339). */
+export interface ReceiptImageFile {
+  data: Buffer;
+  contentType: string;
+}

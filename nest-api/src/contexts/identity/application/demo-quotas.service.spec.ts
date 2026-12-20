@@ -3,13 +3,14 @@ import { QUOTA_ACTION, QUOTA_ITEM } from "@contexts/identity/domain/demo-quota";
 import { DemoQuotaReached } from "@contexts/identity/domain/identity-errors";
 import type { QuotaUsage } from "@contexts/identity/domain/interfaces/demoQuotaTypes";
 import { InMemoryDemoQuotaLedger } from "@contexts/identity/infrastructure/testing/in-memory-demo-quota-ledger";
+import { RecordingActivityLog } from "@shared-kernel/testing/recording-activity-log";
 
 const DEMO = "demo-user";
 const NORMAL = "normal-user";
 
 const setup = () => {
   const ledger = new InMemoryDemoQuotaLedger((userId) => userId === DEMO);
-  return { ledger, quotas: new DemoQuotasService(ledger) };
+  return { ledger, quotas: new DemoQuotasService(ledger, new RecordingActivityLog()) };
 };
 
 const create = (item: QuotaUsage["item"]): QuotaUsage => ({ action: QUOTA_ACTION.create, item, itemId: null });

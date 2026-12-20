@@ -8,6 +8,8 @@ import { DemoQuotaInterceptor } from "@contexts/identity/interface/interceptors/
 import type { DemoQuotaRule } from "@contexts/identity/interface/interfaces/demoQuotaRuleTypes";
 import type { CallHandler, ExecutionContext } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT } from "@shared-kernel/activity-log";
+import { RecordingActivityLog } from "@shared-kernel/testing/recording-activity-log";
 import { firstValueFrom, of, throwError } from "rxjs";
 
 const DEMO = "demo-user";
@@ -41,7 +43,8 @@ const demoRequest = (overrides: Partial<FakeRequest> = {}): FakeRequest => ({
 
 const setup = () => {
   const ledger = new InMemoryDemoQuotaLedger((userId) => userId === DEMO);
-  const interceptor = new DemoQuotaInterceptor(new Reflector(), new DemoQuotasService(ledger));
+  const activity = new RecordingActivityLog();
+  const interceptor = new DemoQuotaInterceptor(new Reflector(), new DemoQuotasService(ledger, activity));
   const handler = (result: () => unknown): CallHandler & { calls: number } => {
     const next = {
       calls: 0,
@@ -58,7 +61,7 @@ const setup = () => {
   };
   const run = async (context: ExecutionContext, next: CallHandler) =>
     firstValueFrom(await interceptor.intercept(context, next));
-  return { ledger, handler, run };
+  return { ledger, activity, handler, run };
 };
 
 const CREATE_SPENDING: DemoQuotaRule[] = [{ action: QUOTA_ACTION.create, item: QUOTA_ITEM.spending }];
@@ -132,5 +135,31 @@ describe("DemoQuotaInterceptor", () => {
       ),
     ).resolves.toBe("read");
     expect(ledger.rows).toHaveLength(0);
+  });
+
+  it("logs each refusal on the demo account, the route's own included (PFA-339)", async () => {
+    const { ledger, activity, handler, run } = setup();
+    const next = handler(() => "created");
+    for (let i = 0; i < 4; i++) await run(contextFor(demoRequest(), CREATE_SPENDING), next);
+    await expect(run(contextFor(demoRequest(), CREATE_SPENDING), next)).rejects.toBeInstanceOf(DemoQuotaReached);
+
+    // A new category refused inside a route that claimed something else.
+    const category = { action: QUOTA_ACTION.create, item: QUOTA_ITEM.category, itemId: null, max: 4 };
+    const typed = handler(() => {
+      throw new DemoQuotaReached(category, 4);
+    });
+    const rules: DemoQuotaRule[] = [{ action: QUOTA_ACTION.create, item: QUOTA_ITEM.recurring }];
+    await expect(run(contextFor(demoRequest(), rules), typed)).rejects.toBeInstanceOf(DemoQuotaReached);
+
+    expect(activity.entries).toEqual([
+      expect.objectContaining({
+        ownerId: DEMO,
+        action: ACTIVITY_ACTION.quotaRefused,
+        subject: ACTIVITY_SUBJECT.spending,
+        after: { quota: QUOTA_ACTION.create, item: QUOTA_ITEM.spending, used: 4, max: 4 },
+      }),
+      expect.objectContaining({ action: ACTIVITY_ACTION.quotaRefused, subject: ACTIVITY_SUBJECT.category }),
+    ]);
+    expect(ledger.rows).toHaveLength(4);
   });
 });

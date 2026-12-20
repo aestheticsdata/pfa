@@ -14,6 +14,8 @@ const layout = {
     statistics: "Statistiques",
     prices: "Prix",
     admin: "Administration",
+    adminNotifications: "Notifications",
+    adminActivity: "Activité d'un compte de démo",
     login: "Connexion",
     signup: "Création de compte",
     forgotPassword: "Mot de passe oublié",

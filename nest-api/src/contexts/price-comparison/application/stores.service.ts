@@ -16,6 +16,7 @@ import { storeKeys } from "@contexts/price-comparison/domain/store-keys";
 import { recogniseStore } from "@contexts/price-comparison/domain/store-name";
 import type { StoreIdentity } from "@contexts/receipt-reading/domain/interfaces/receiptReadingTypes";
 import { Injectable } from "@nestjs/common";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, ActivityLog } from "@shared-kernel/activity-log";
 import { UnitOfWork } from "@shared-kernel/unit-of-work";
 
 /** The user's stores (PFA-218): one row per shop — name and address (PFA-219). */
@@ -24,6 +25,7 @@ export class StoresService {
   constructor(
     private readonly stores: StoreRepository,
     private readonly uow: UnitOfWork,
+    private readonly activity: ActivityLog,
   ) {}
 
   list(ownerId: string): Promise<StoreRef[]> {
@@ -57,7 +59,17 @@ export class StoresService {
       if (!keys.nameKey) throw new EmptyStoreName();
       const twin = await this.stores.twin(keys, store);
       if (twin) throw new StoreExists(twin);
-      return this.stores.rename(store.id, keys);
+      const before = await this.ref(store);
+      const renamed = await this.stores.rename(store.id, keys);
+      await this.activity.record({
+        ownerId: store.ownerId,
+        action: ACTIVITY_ACTION.updated,
+        subject: ACTIVITY_SUBJECT.store,
+        label: renamed.name,
+        before: before && { name: before.name, address: before.address },
+        after: { name: renamed.name, address: renamed.address },
+      });
+      return renamed;
     });
   }
 
@@ -67,7 +79,17 @@ export class StoresService {
       // One after the other, on one connection: the two row locks are taken in a known order.
       await this.assertOwned({ id: sourceId, ownerId });
       await this.assertOwned({ id: targetId, ownerId });
+      const source = await this.ref({ id: sourceId, ownerId });
+      const target = await this.ref({ id: targetId, ownerId });
       await this.stores.merge({ sourceId, targetId, ownerId });
+      await this.activity.record({
+        ownerId,
+        action: ACTIVITY_ACTION.merged,
+        subject: ACTIVITY_SUBJECT.store,
+        label: target?.name ?? null,
+        before: { name: source?.name ?? null },
+        after: { name: target?.name ?? null },
+      });
     });
   }
 
@@ -76,8 +98,20 @@ export class StoresService {
     await this.uow.run(async () => {
       await this.assertOwned(store);
       if (await this.stores.purchases(store.id)) throw new StoreInUse();
+      const before = await this.ref(store);
       await this.stores.remove(store.id);
+      await this.activity.record({
+        ownerId: store.ownerId,
+        action: ACTIVITY_ACTION.deleted,
+        subject: ACTIVITY_SUBJECT.store,
+        label: before?.name ?? null,
+        before: before && { name: before.name, address: before.address },
+      });
     });
+  }
+
+  private async ref(store: OwnedEntry): Promise<StoreRef | null> {
+    return (await this.stores.list(store.ownerId)).find((ref) => ref.ID === store.id) ?? null;
   }
 
   private async assertOwned(store: OwnedEntry): Promise<void> {

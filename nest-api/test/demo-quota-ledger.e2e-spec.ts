@@ -9,6 +9,7 @@ import { PrismaDemoQuotaLedger } from "@contexts/identity/infrastructure/prisma-
 import { PrismaService } from "@db/prisma.service";
 import { PrismaUnitOfWork } from "@db/prisma-unit-of-work";
 import { Prisma } from "@generated/prisma/client";
+import { RecordingActivityLog } from "@shared-kernel/testing/recording-activity-log";
 import type { PinoLogger } from "nestjs-pino";
 
 /**
@@ -46,7 +47,7 @@ describeWithDatabase("demo quota ledger against a real database (PFA-338)", () =
     prisma = new PrismaService();
     await prisma.$connect();
     uow = new PrismaUnitOfWork(prisma, logger as never as PinoLogger);
-    quotas = new DemoQuotasService(new PrismaDemoQuotaLedger(uow));
+    quotas = new DemoQuotasService(new PrismaDemoQuotaLedger(uow), new RecordingActivityLog());
     await prisma.users.createMany({ data: [user(demoId, true), user(normalId, false)] });
   });
 
@@ -86,6 +87,7 @@ describeWithDatabase("demo quota ledger against a real database (PFA-338)", () =
       new PrismaCategoryRepository(uow),
       uow,
       new DemoCategoryCreationQuota(quotas),
+      new RecordingActivityLog(),
     );
     // As RecordSpending does: the outer unit of work already holds the owner's `Users` lock.
     const inUseCase = (name: string) =>
