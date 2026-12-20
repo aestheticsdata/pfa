@@ -12,4 +12,5 @@ export const ROUTES = {
   changePassword: { path: "/changepassword", label: "Change password" },
   forgotPassword: { path: "/forgotPassword", label: "Forgot password" },
   about: { path: "/about", labelKey: "about" as NavLabelKey },
+  accessibility: { path: "/accessibility", label: "Accessibility" },
 };
