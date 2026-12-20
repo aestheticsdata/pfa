@@ -100,6 +100,9 @@ const WeeklyCeiling = () => {
                 canEdit ? "border-ink-4 text-ink-2 hover:border-accent-strong" : "border-transparent opacity-50",
               )}
               title={t.editTitle}
+              // "€/sem." spelled out for screen readers (PFA-325); an attribute, so the
+              // button's text (read by the demo harness) stays the visible figure.
+              aria-label={`${t.editTitle} : ${t.perWeekSpoken(euro0(ceiling))}`}
             >
               <span className="num">{t.perWeek(euro0(ceiling))}</span>
               {canEdit && <EditGlyph className="size-3 text-ink-4 transition-colors group-hover:text-accent-strong" />}
@@ -111,6 +114,7 @@ const WeeklyCeiling = () => {
               onSubmit={handleSubmit(onSubmit)}
             >
               <Input
+                aria-label={t.editTitle}
                 defaultValue={ceiling}
                 className="num h-7 w-24 border-accent-d bg-surface-base text-ink"
                 onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
@@ -159,7 +163,7 @@ const WeeklyCeiling = () => {
               />
               <span className="text-right">
                 <span className={cn("num block font-medium", over ? "text-neg" : "text-ink")}>
-                  {future ? "—" : `${euro(weekTotal)} €`}
+                  {future ? <span aria-hidden>—</span> : `${euro(weekTotal)} €`}
                 </span>
                 {future ? (
                   <span className="block text-2xs text-ink-4">{t.upcoming}</span>

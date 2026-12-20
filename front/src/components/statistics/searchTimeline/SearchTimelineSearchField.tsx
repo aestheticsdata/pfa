@@ -18,6 +18,7 @@ const SearchTimelineSearchField = ({ term, onTermChange }: SearchTimelineSearchF
         <input
           type="search"
           data-testid="search-timeline-input"
+          aria-label={t.placeholder}
           value={term}
           onChange={(e) => onTermChange(e.target.value)}
           placeholder={t.placeholder}

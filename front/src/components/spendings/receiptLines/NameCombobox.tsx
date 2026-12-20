@@ -95,6 +95,7 @@ const NameCombobox = ({
       >
         <Command className="bg-transparent">
           <CommandInput
+            aria-label={text.search}
             placeholder={text.search}
             value={query}
             onValueChange={setQuery}

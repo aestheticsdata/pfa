@@ -25,6 +25,10 @@ interface MoneyAmountProps {
  * Under `animate`, only the integer counts up; the cents stay pinned to their
  * final value, like the "Remaining budget" heroes — rolling that small a span
  * reads as flicker, not as motion.
+ *
+ * A screen reader gets the final figure in one piece, from a visually hidden
+ * copy: the visible one is split across spans and, under `animate`, counts
+ * through every intermediate value (PFA-325).
  */
 function MoneyAmount({ value, unit = " €", animate = false, decimalClassName, className }: MoneyAmountProps) {
   const { splitAmount } = useFormat();
@@ -32,15 +36,18 @@ function MoneyAmount({ value, unit = " €", animate = false, decimalClassName, 
   // every frame; the decimals always come from the final one.
   const counted = useCountUp(value, animate);
   const { int } = splitAmount(counted);
-  const { dec, separator } = splitAmount(value);
+  const { int: finalInt, dec, separator } = splitAmount(value);
   return (
     <span className={className}>
-      {int}
-      <span className={cn("font-normal text-ink-3", decimalClassName)}>
-        {separator}
-        {dec}
-        {unit}
+      <span aria-hidden>
+        {int}
+        <span className={cn("font-normal text-ink-3", decimalClassName)}>
+          {separator}
+          {dec}
+          {unit}
+        </span>
       </span>
+      <span className="sr-only">{`${finalInt}${separator}${dec}${unit}`}</span>
     </span>
   );
 }

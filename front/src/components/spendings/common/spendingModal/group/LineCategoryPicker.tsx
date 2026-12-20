@@ -64,6 +64,8 @@ const LineCategoryPicker = ({ categoryOptions, category, onChange }: LineCategor
             style={{ backgroundColor: category?.color ?? FALLBACK_COLOR }}
           />
           <span className={cn("min-w-0 flex-1 truncate capitalize", !category && "text-ink-4")}>
+            {/* The column header is not tied to the row, so the picker names its field itself (PFA-325). */}
+            <span className="sr-only">{`${t.fields.category} : `}</span>
             {category?.name ?? t.category.triggerEmpty}
           </span>
           <ChevronDown className="size-3.5 shrink-0 text-ink-4" />

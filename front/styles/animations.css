@@ -125,3 +125,20 @@
 .pfa-spotlight-veil[data-dismissed="true"] {
   animation: pfa-spotlight-veil-out var(--duration-spotlight-out) ease-out forwards;
 }
+
+/* Reduced motion (PFA-325): when the OS asks for it, every transition and
+   animation settles at once. Durations go to 0.01ms rather than `none`, so the
+   `animationend` / `transitionend` events Radix and Sonner wait on to unmount a
+   closing layer still fire. Nothing changes for anyone without that setting. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

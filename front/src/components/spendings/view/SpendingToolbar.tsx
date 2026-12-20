@@ -20,6 +20,7 @@ const SpendingToolbar = ({ search, onSearchChange, children }: SpendingToolbarPr
       <div className="relative order-10 w-full sm:order-none sm:w-[280px]">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink-4" />
         <input
+          aria-label={spendings.toolbar.searchPlaceholder}
           type="search"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}

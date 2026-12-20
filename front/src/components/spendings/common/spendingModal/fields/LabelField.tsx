@@ -1,5 +1,6 @@
 import { TextInput } from "@components/shared/TextInput";
 import { Label } from "@components/ui/label";
+import { describedByError, fieldErrorId } from "@lib/fieldIds";
 
 import type { SpendingForm } from "@components/spendings/common/spendingModal/schema";
 import type { LabelSuggestion } from "@src/schemas/spendings";
@@ -58,7 +59,7 @@ const LabelField = ({
         </Label>
         {error && (
           <p
-            id="spendingLabel-error"
+            id={fieldErrorId("spendingLabel")}
             className="min-w-0 truncate text-xs text-neg"
           >
             {error}
@@ -72,7 +73,7 @@ const LabelField = ({
           placeholder={placeholder}
           className="dark:bg-surface-base"
           aria-invalid={!!error}
-          aria-describedby={error ? "spendingLabel-error" : undefined}
+          aria-describedby={describedByError("spendingLabel", error)}
           {...register("spendingLabel", {
             onChange: (e) => {
               const value = e.target.value;

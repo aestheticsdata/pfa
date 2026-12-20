@@ -115,6 +115,8 @@ const dashboard = {
     ceilingAmount: (amount: string) => `Plafond ${amount} €`,
     /** The ceiling on the card's header, the button that edits it. */
     perWeek: (amount: string) => `${amount} €/sem.`,
+    /** `perWeek` spelled out for screen readers, which stumble on "€/sem." (PFA-325). */
+    perWeekSpoken: (amount: string) => `${amount} € par semaine`,
     withinBudget: "dans le budget",
     overrun: "dépassement",
   },

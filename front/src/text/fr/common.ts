@@ -41,6 +41,12 @@ const common = {
     amountTooLarge: "Montant trop élevé",
   },
   loading: "Chargement…",
+  // Screen-reader only names (PFA-325).
+  a11y: {
+    closeDialog: "Fermer",
+    notifications: "Notifications",
+    closeNotification: "Fermer la notification",
+  },
   searchPlaceholder: "Rechercher…",
   optional: "(optionnel)",
 };

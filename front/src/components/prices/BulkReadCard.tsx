@@ -29,7 +29,12 @@ const BulkReadCard = () => {
 
       {progress.queued > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <span className="num text-sm text-ink-2">{t.bulk.reading(done, total)}</span>
+          <span
+            role="status"
+            className="num text-sm text-ink-2"
+          >
+            {t.bulk.reading(done, total)}
+          </span>
           <div className="h-2 overflow-hidden rounded bg-surface-hi">
             <div
               className="h-full bg-elec transition-all"

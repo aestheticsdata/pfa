@@ -227,6 +227,7 @@ const SpendingsListModal = ({
                   strokeWidth={2}
                 />
                 <input
+                  aria-label={t.searchPlaceholder}
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}

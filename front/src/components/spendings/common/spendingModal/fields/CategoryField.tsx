@@ -5,11 +5,16 @@ import CategoryCommand from "@components/spendings/common/spendingModal/fields/C
 import { FALLBACK_COLOR, getRandomHexColor } from "@components/spendings/common/spendingModal/helpers";
 import { Popover, PopoverContent, PopoverTrigger } from "@components/ui/popover";
 import useTranslations from "@i18n/useTranslations";
+import { fieldLabelId } from "@lib/fieldIds";
 import { cn } from "@lib/utils";
 import { ChevronsUpDown } from "lucide-react";
 
 import type { CategoryOption } from "@components/spendings/common/spendingModal/schema";
 import type { Dispatch, SetStateAction } from "react";
+
+// The trigger reads as "Catégorie, <picked name>": the field label, then its own text (PFA-325).
+const CATEGORY_TRIGGER_ID = "spendingCategory";
+const CATEGORY_LABEL_ID = fieldLabelId(CATEGORY_TRIGGER_ID);
 
 interface CategoryFieldProps {
   categoryOptions: CategoryOption[];
@@ -50,7 +55,10 @@ const CategoryField = ({
   };
 
   return (
-    <FieldShell label={t.fields.category}>
+    <FieldShell
+      label={t.fields.category}
+      labelId={CATEGORY_LABEL_ID}
+    >
       <Popover
         open={comboboxOpen}
         onOpenChange={(isOpen) => {
@@ -79,8 +87,10 @@ const CategoryField = ({
         <PopoverTrigger asChild>
           <button
             type="button"
+            id={CATEGORY_TRIGGER_ID}
             data-testid="spending-category"
             role="combobox"
+            aria-labelledby={`${CATEGORY_LABEL_ID} ${CATEGORY_TRIGGER_ID}`}
             aria-expanded={comboboxOpen}
             onKeyDown={(e) => {
               if (!comboboxOpen && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -135,6 +145,7 @@ const CategoryField = ({
               <button
                 key={c.ID ?? c.name}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedCategory(c)}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs capitalize transition-colors",

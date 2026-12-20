@@ -191,6 +191,7 @@ const BudgetHero = () => {
                   amount: (
                     <>
                       <Input
+                        aria-label={t.editAmountTitle}
                         defaultValue={initialAmount}
                         className="num h-7 w-24 border-accent-d bg-surface-base text-ink"
                         onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
