@@ -2,6 +2,7 @@
 
 import { CATEGORY_FALLBACK } from "@components/categories/helpers/categoryColors";
 import useDatePickerWrapperStore from "@components/datePickerWrapper/store";
+import { useFocusReturn } from "@components/shared/hooks/useFocusReturn";
 import { DATE_FORMAT, MONTHLY } from "@components/spendings/config/constants";
 import useSpendings from "@components/spendings/services/useSpendings";
 import {
@@ -133,6 +134,8 @@ const SpendingsListModal = ({
     handleClickOutside();
   };
 
+  const returnFocus = useFocusReturn();
+
   return (
     <DialogPrimitive.Root
       open
@@ -155,6 +158,7 @@ const SpendingsListModal = ({
             // to the trigger on close all keep working. It carries outline-none:
             // opened from the keyboard, that focus would otherwise ring the whole
             // card.
+            onCloseAutoFocus={returnFocus}
             onOpenAutoFocus={(e) => {
               e.preventDefault();
               contentRef.current?.focus({ preventScroll: true });

@@ -8,6 +8,8 @@ import Logo from "@components/shared/brand/Logo";
 import Wordmark from "@components/shared/brand/Wordmark";
 import { ROUTES } from "@components/shared/config/constants";
 import useGlobalStore from "@components/shared/globalStore";
+import { useFocusTrap } from "@components/shared/hooks/useFocusTrap";
+import { useStickyFocusOffset } from "@components/shared/hooks/useStickyFocusOffset";
 import { IconButton } from "@components/shared/IconButton";
 import DrawerAccountSection from "@components/shared/navBar/userMenu/DrawerAccountSection";
 import UserMenu from "@components/shared/navBar/userMenu/UserMenu";
@@ -30,7 +32,7 @@ import { BarChart3, LayoutDashboard, Menu, Receipt, Scale, Sparkles, Tag, X } fr
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { NavLabelKey } from "@components/shared/interfaces/navTypes";
 import type { LucideIcon } from "lucide-react";
@@ -79,7 +81,11 @@ const NavBar = () => {
     () => false,
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
   const { aria } = text;
+  // The drawer is a modal on its own: focus in, trapped, Escape out (PFA-324).
+  useFocusTrap(drawerRef, drawerOpen, () => setDrawerOpen(false));
+  useStickyFocusOffset();
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -181,7 +187,10 @@ const NavBar = () => {
           top-0 header ends up glued to the viewport edge once stuck. Matching
           the padding keeps the detached-bar look at rest AND while scrolling
           (COS-101). */}
-      <header className="pfa-hdr sticky top-4 z-40 mb-7 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-3.5 py-2.5">
+      <header
+        data-sticky-bar
+        className="pfa-hdr sticky top-4 z-40 mb-7 flex flex-wrap items-center gap-x-3 gap-y-2.5 px-3.5 py-2.5"
+      >
         <IconButton
           variant="ghost"
           size={9}
@@ -285,11 +294,14 @@ const NavBar = () => {
         aria-hidden
         onClick={() => setDrawerOpen(false)}
       />
+      {/* Closed, it only slides off-screen: `inert` keeps Tab out of it. */}
       <aside
+        ref={drawerRef}
         className="pfa-drawer lg:hidden"
         data-open={drawerOpen}
         aria-label={aria.drawer}
         aria-hidden={!drawerOpen}
+        inert={!drawerOpen}
       >
         <div className="mb-1.5 flex items-center justify-between border-b border-white/[0.07] px-1.5 pb-3">
           {renderBrand()}

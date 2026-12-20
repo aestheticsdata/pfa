@@ -205,7 +205,10 @@ const SpendingView = () => {
           content back, aligned with the header. `-mt-7` swallows the header's mb-7 and `pt-3`
           re-adds the wanted 12px gap so it stays opaque once stuck (COS-101/104). The strip
           above the header is masked app-wide by `.pfa-shell::before`. */}
-      <div className="flex flex-col gap-3 md:sticky md:top-[76px] md:z-30 md:-mx-6 md:-mt-7 md:bg-surface-base md:px-6 md:pt-3 md:shadow-sticky lg:-mx-8 lg:px-8">
+      <div
+        data-sticky-bar
+        className="flex flex-col gap-3 md:sticky md:top-[76px] md:z-30 md:-mx-6 md:-mt-7 md:bg-surface-base md:px-6 md:pt-3 md:shadow-sticky lg:-mx-8 lg:px-8"
+      >
         <SpendingToolbar
           search={search}
           onSearchChange={setSearch}

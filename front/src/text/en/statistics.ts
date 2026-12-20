@@ -209,6 +209,8 @@ const statistics: typeof frStatistics = {
       day: "1 bar = 1 day",
       week: "1 bar = 1 week",
     },
+    bucketPicker: "Chart periods: arrows to browse the periods with spendings, Enter to open them in Spendings",
+    bucketValue: (period: string, detail: string) => `${period}: ${detail}`,
     latestTitle: "Latest matches",
     chartAria: (term: string) => `Time distribution of the spendings matching "${term}"`,
   },

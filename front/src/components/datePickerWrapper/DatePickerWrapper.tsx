@@ -25,6 +25,15 @@ const DatePickerWrapper = () => {
 
   const daysAreSelected = selectedDays.length > 0;
 
+  // Open on the selected week's first day rather than the month stepper, so the
+  // arrow keys start from there (PFA-324).
+  const focusSelectedDay = (event: Event) => {
+    const selected = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!selected) return;
+    event.preventDefault();
+    selected.focus();
+  };
+
   return (
     /* The wrapper no longer positions anything (the panel is portalled) — it
        stays because it is what absorbs the stretch of the mobile flex-col
@@ -98,6 +107,7 @@ const DatePickerWrapper = () => {
           collisionPadding={8}
           // Marks this panel as a navbar overlay: raises the page blur (COS-161).
           data-nav-overlay
+          onOpenAutoFocus={focusSelectedDay}
           className="w-auto border-0 bg-transparent p-0 shadow-none"
         >
           <WeekPickerCalendar

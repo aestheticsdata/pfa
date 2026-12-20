@@ -1,6 +1,7 @@
 import { LegendItem } from "@components/shared/LegendItem";
 import { AMOUNT_BAND_H, FREQ_BAND_H } from "@components/statistics/searchTimeline/constants";
 import { barLayout, bucketAt } from "@components/statistics/searchTimeline/helpers/searchTimelineLayout";
+import SearchTimelineBucketPicker from "@components/statistics/searchTimeline/SearchTimelineBucketPicker";
 import useDateLocale from "@i18n/useDateLocale";
 import useFormat from "@i18n/useFormat";
 import useTranslations from "@i18n/useTranslations";
@@ -87,7 +88,7 @@ const SearchTimelineChart = ({
   return (
     <div
       ref={chartRef}
-      className="mt-5 w-full"
+      className="relative mt-5 w-full"
     >
       {width > 0 && (
         <>
@@ -121,8 +122,8 @@ const SearchTimelineChart = ({
               className="pfa-anim-draw-x"
             >
               {/* Amount band — € gridlines at the rounded max and its half.
-                  Also the click surface: mouse-only, and duplicated by the
-                  keyboard-reachable "latest matches" rows below. */}
+                  Also the click surface; the keyboard reaches the same buckets
+                  through SearchTimelineBucketPicker, laid over it. */}
               <div
                 data-testid="search-timeline-amount"
                 className={cn("relative border-b border-line", bucketIsClickable && "cursor-pointer")}
@@ -188,6 +189,17 @@ const SearchTimelineChart = ({
               />
             )}
           </div>
+
+          {/* A sibling of the chart, not a child: inside its role="img" the
+              control would be hidden from assistive tech. */}
+          {hasMatches && (
+            <SearchTimelineBucketPicker
+              points={points}
+              bucket={bucket}
+              cursor={cursor}
+              onOpen={onBucketClick}
+            />
+          )}
 
           <div
             className="relative mt-1.5 h-4"

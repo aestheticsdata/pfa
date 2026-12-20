@@ -28,7 +28,7 @@ const UserMenu = () => {
     <DropdownMenu>
       <DropdownMenuTrigger
         data-testid="user-menu"
-        className="group flex cursor-pointer items-center gap-2.5 rounded-md outline-hidden"
+        className="group flex cursor-pointer items-center gap-2.5 rounded-md"
       >
         <AccountAvatar initials={initials} />
         <span className="hidden max-w-[200px] truncate text-sm text-ink-2 xl:inline">{email}</span>

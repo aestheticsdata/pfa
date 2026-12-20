@@ -1,5 +1,6 @@
 "use client";
 
+import { useFocusReturn } from "@components/shared/hooks/useFocusReturn";
 import useTranslations from "@i18n/useTranslations";
 import { cn } from "@lib/utils";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -54,8 +55,14 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
   );
 }
 
-function DialogContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+function DialogContent({
+  className,
+  children,
+  onCloseAutoFocus,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content>) {
   const { a11y } = useTranslations("common");
+  const returnFocus = useFocusReturn(onCloseAutoFocus);
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -71,6 +78,7 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
           className,
         )}
         {...props}
+        onCloseAutoFocus={returnFocus}
       >
         {children}
         <DialogPrimitive.Close className="ring-offset-background absolute top-4 right-4 p-1.5 rounded-md border border-line text-ink-3 opacity-90 transition-all cursor-pointer hover:opacity-100 hover:border-elec hover:text-elec hover:bg-elec/10 focus-visible:ring-2 focus-visible:ring-elec/60 focus-visible:ring-offset-2 focus-visible:outline-hidden focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
