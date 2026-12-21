@@ -45,6 +45,10 @@ export const SIGN_IN_METHOD = {
 /** The badge asks for new notices this often, from every page (in-app only, no push). */
 export const UNREAD_POLL_MS = 60_000;
 
+/** The admin's demo links are asked for this often while their page is open and in front (PFA-345),
+ * so a first sign-in or a quota shows without a reload. */
+export const DEMO_ACCOUNTS_POLL_MS = 10_000;
+
 /** The value keys shown as an amount. */
 export const AMOUNT_KEYS: readonly string[] = ["amount", "income", "ceiling", "total"];
 /** The value keys shown as a day. */
