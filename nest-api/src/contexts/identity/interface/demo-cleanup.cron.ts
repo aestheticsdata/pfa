@@ -1,5 +1,6 @@
 import { isCronLeader } from "@cluster/clusterWorker";
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
+import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
 import type { ZeusCronOutcome } from "@infrastructure/zeus-report";
 import { withZeusReport } from "@infrastructure/zeus-report";
 import { Injectable } from "@nestjs/common";
@@ -15,11 +16,15 @@ export const DEMO_CLEANUP_SCHEDULE = "0 */10 * * * *";
 /** The slug this job reports under on Zeus's `/cron`. */
 const DEMO_CLEANUP_CRON_KEY = "demo-cleanup";
 
-/** Deletes the demo accounts past their own lifetime (PFA-340); unused links are kept. */
+/**
+ * Deletes the demo accounts past their own lifetime (PFA-340); unused links are kept. Tells the
+ * admin a day ahead of each automatic deletion first (PFA-348).
+ */
 @Injectable()
 export class DemoCleanupCron {
   constructor(
     private readonly demos: DemoAccountsService,
+    private readonly activity: DemoActivityService,
     @InjectPinoLogger(DemoCleanupCron.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -31,6 +36,7 @@ export class DemoCleanupCron {
   }
 
   async cleanUp(now: Date): Promise<ZeusCronOutcome> {
+    await this.warnDeletions(now);
     const { deleted, failed } = await this.demos.removeExpired(now);
     if (deleted > 0) {
       this.logger.info(
@@ -46,5 +52,23 @@ export class DemoCleanupCron {
     }
     if (failed.length > 0) return { status: "failed", summary: `${deleted} deleted, ${failed.length} failed` };
     return deleted > 0 ? { summary: `${deleted} deleted` } : { status: "skipped", summary: "nothing expired" };
+  }
+
+  /** A notice that failed is logged and never keeps the deletions from running. */
+  private async warnDeletions(now: Date): Promise<void> {
+    try {
+      const warned = await this.activity.warnDeletions(now);
+      if (warned > 0) {
+        this.logger.info(
+          { "event.category": "iam", "event.action": "demo-deletion-notice", count: warned },
+          "demo deletion notices written",
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        { err: error, "event.category": "iam", "event.action": "demo-deletion-notice" },
+        "demo deletion notices not written",
+      );
+    }
   }
 }

@@ -1,4 +1,5 @@
-import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, SIGN_IN_METHOD } from "@components/admin/config/demoActivity";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, DELETION_DAY, SIGN_IN_METHOD } from "@components/admin/config/demoActivity";
+import { DEMO_QUOTA_ACTION } from "@components/demo/config/demoQuota";
 
 import type frAdminActivity from "@text/fr/adminActivity";
 
@@ -64,6 +65,20 @@ const adminActivity: typeof frAdminActivity = {
     back: "Back",
     firstUse: (name: string) => `First sign-in to demo account “${name}”`,
     used: (name: string, summary: string) => `Demo account “${name}” used: ${summary}`,
+    quotaFull: (name: string, quota: string, max: number) => `Limit reached on “${name}”: ${quota} ${max}/${max}`,
+    deleteSoon: (name: string, when: string) => `Demo account “${name}”: automatic deletion ${when}`,
+    deletionWhen: {
+      [DELETION_DAY.today]: (time: string) => `today at ${time}`,
+      [DELETION_DAY.tomorrow]: (time: string) => `tomorrow at ${time}`,
+      [DELETION_DAY.later]: (time: string, date: string) => `on ${date} at ${time}`,
+    },
+    quotas: {
+      [DEMO_QUOTA_ACTION.create]: "creations",
+      [DEMO_QUOTA_ACTION.edit]: "edits",
+      [DEMO_QUOTA_ACTION.setting]: "settings",
+      [DEMO_QUOTA_ACTION.image]: "images",
+    },
+    unreadAccount: "Unread notification",
     warning: "To review",
     fallbackName: (number: number) => `Demo #${number}`,
   },

@@ -1,10 +1,7 @@
 import { demoNoticesQuery } from "@components/admin/services/demoActivityQueries";
+import useMarkNoticesRead from "@components/admin/services/useMarkNoticesRead";
 import useRequestHelper from "@helpers/useRequestHelper";
-import { invalidateFamilies } from "@lib/query/invalidate";
-import { QUERY_KEYS } from "@lib/query/keys";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
-import type { ApiError } from "@helpers/http";
+import { useQuery } from "@tanstack/react-query";
 
 /**
  * The admin's notices about the demo accounts (PFA-339): the list, and marking some — or all, with
@@ -12,17 +9,8 @@ import type { ApiError } from "@helpers/http";
  */
 const useDemoNotices = () => {
   const { privateRequest } = useRequestHelper();
-  const queryClient = useQueryClient();
-
   const list = useQuery(demoNoticesQuery(privateRequest));
-
-  const markRead = useMutation<void, ApiError, string[] | null>({
-    mutationFn: async (ids) => {
-      await privateRequest("/admin/notifications/read", { method: "POST", data: ids ? { ids } : {} });
-    },
-    onSuccess: () => invalidateFamilies(queryClient, [QUERY_KEYS.DEMO_NOTICES, QUERY_KEYS.DEMO_UNREAD]),
-  });
-
+  const markRead = useMarkNoticesRead();
   return { list, markRead };
 };
 

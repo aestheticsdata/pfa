@@ -1,4 +1,8 @@
-import type { DemoActivityRecord, DemoNotice } from "@contexts/identity/domain/interfaces/demoActivityTypes";
+import type {
+  DemoActivityRecord,
+  DemoNotice,
+  DemoNoticeKind,
+} from "@contexts/identity/domain/interfaces/demoActivityTypes";
 import { DemoActivityRepository } from "@contexts/identity/domain/ports/demo-activity.repository";
 
 /** A driven adapter for unit tests (PFA-339): the log and the notices in memory. */
@@ -14,9 +18,13 @@ export class InMemoryDemoActivityRepository extends DemoActivityRepository {
     return this.records.filter((record) => record.demoAccountId === demoAccountId);
   }
 
-  async lastNotice(demoAccountId: string): Promise<DemoNotice | null> {
-    const mine = this.notes.filter((notice) => notice.demoAccountId === demoAccountId);
+  async lastNotice(demoAccountId: string, kind: DemoNoticeKind): Promise<DemoNotice | null> {
+    const mine = await this.noticesOf(demoAccountId, kind);
     return mine.sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime())[0] ?? null;
+  }
+
+  async noticesOf(demoAccountId: string, kind: DemoNoticeKind): Promise<DemoNotice[]> {
+    return this.notes.filter((notice) => notice.demoAccountId === demoAccountId && notice.kind === kind);
   }
 
   async saveNotice(notice: DemoNotice): Promise<void> {

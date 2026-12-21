@@ -7,6 +7,7 @@ import DemoDeletionCell from "@components/admin/list/DemoDeletionCell";
 import DemoQuotaChips from "@components/admin/list/DemoQuotaChips";
 import DemoStatusCell from "@components/admin/list/DemoStatusCell";
 import { DEMO_LIST_GRID } from "@components/admin/list/demoListGrid";
+import UnreadDot from "@components/admin/list/UnreadDot";
 import useDateLocale from "@i18n/useDateLocale";
 import useTranslations from "@i18n/useTranslations";
 import { cn } from "@lib/utils";
@@ -45,19 +46,22 @@ const DemoLiveCard = ({ account, name, onEdit, now, open, onToggle }: DemoLiveCa
     >
       <div className={cn(DEMO_LIST_GRID, "relative px-4.5 py-4")}>
         <div className="flex min-w-0 flex-col gap-0.5">
-          {hasAccess ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={panelId}
-              onClick={onToggle}
-              className="truncate text-left text-sm font-medium text-ink after:absolute after:inset-0"
-            >
-              {name}
-            </button>
-          ) : (
-            <span className="truncate text-sm font-medium text-ink">{name}</span>
-          )}
+          <span className="flex min-w-0 items-center gap-2">
+            <UnreadDot unread={account.unread} />
+            {hasAccess ? (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={panelId}
+                onClick={onToggle}
+                className="truncate text-left text-sm font-medium text-ink after:absolute after:inset-0"
+              >
+                {name}
+              </button>
+            ) : (
+              <span className="truncate text-sm font-medium text-ink">{name}</span>
+            )}
+          </span>
           {(recipient || account.linkedinUrl) && (
             <span className="flex items-center gap-2 text-xs text-ink-3">
               {recipient && <span className="truncate">{recipient}</span>}

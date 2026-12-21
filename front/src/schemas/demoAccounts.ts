@@ -57,6 +57,8 @@ export const DemoAccountSchema = z.object({
   /** In the list only (PFA-344): the link's path and the password while the account can be used. */
   linkPath: z.string().nullable().optional(),
   password: z.string().nullable().optional(),
+  /** In the list only (PFA-348): a notice about the account is still unread. */
+  unread: z.boolean().optional(),
 });
 
 export const DemoAccountListSchema = z.array(DemoAccountSchema);

@@ -1,7 +1,7 @@
 "use client";
 
-import { ADMIN_PATHS, DEMO_NOTICE } from "@components/admin/config/demoActivity";
-import { summaryParts } from "@components/admin/helpers/activityDisplay";
+import { ADMIN_PATHS } from "@components/admin/config/demoActivity";
+import useNoticeMessage from "@components/admin/hooks/useNoticeMessage";
 import useDateLocale from "@i18n/useDateLocale";
 import useTranslations from "@i18n/useTranslations";
 import { cn } from "@lib/utils";
@@ -16,15 +16,14 @@ interface NoticeItemProps {
   onOpen: (notice: DemoNotice) => void;
 }
 
-/** One notice (PFA-339): a dot while unread, what happened, when, and a link to the activity. */
+/**
+ * One notice (PFA-339): a dot while unread, what happened, when, and a link to the activity. A
+ * filled quota or a deletion ahead reads as its own line (PFA-348).
+ */
 const NoticeItem = ({ notice, onOpen }: NoticeItemProps) => {
   const text = useTranslations("adminActivity");
   const dateLocale = useDateLocale();
-  const name = notice.label ?? text.notices.fallbackName(notice.number);
-  const summary = summaryParts(notice.summary)
-    .map((part) => text.summaryPart(part.count, part.action, part.subject))
-    .join(", ");
-  const message = notice.kind === DEMO_NOTICE.firstUse ? text.notices.firstUse(name) : text.notices.used(name, summary);
+  const message = useNoticeMessage()(notice);
 
   return (
     <li

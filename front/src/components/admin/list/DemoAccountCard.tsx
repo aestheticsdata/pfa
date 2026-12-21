@@ -6,6 +6,7 @@ import { formatTimeLeft, remainingPercent } from "@components/admin/helpers/demo
 import DemoAccountActions from "@components/admin/list/DemoAccountActions";
 import DemoQuotaChips from "@components/admin/list/DemoQuotaChips";
 import DemoStatusBadge from "@components/admin/list/DemoStatusBadge";
+import UnreadDot from "@components/admin/list/UnreadDot";
 import GlowCard from "@components/shared/GlowCard";
 import { MeterBar } from "@components/shared/MeterBar";
 import { buttonVariants } from "@components/ui/button";
@@ -45,7 +46,10 @@ const DemoAccountCard = ({ account, name, onEdit, now }: DemoAccountCardProps) =
     <GlowCard className="flex flex-col gap-3 px-4 py-4">
       <div className="flex flex-col gap-0.5">
         <div className="flex items-center justify-between gap-3">
-          <span className="truncate text-base font-medium text-ink">{name}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <UnreadDot unread={account.unread} />
+            <span className="truncate text-base font-medium text-ink">{name}</span>
+          </span>
           <DemoStatusBadge status={account.status} />
         </div>
         <span className="truncate text-xs text-ink-4">{sub}</span>
