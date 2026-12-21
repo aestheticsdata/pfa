@@ -41,9 +41,22 @@ const admin: typeof frAdmin = {
     },
     fallbackName: (number: number, date: string) => `Demo #${number} — ${date}`,
     linkedin: "LinkedIn",
-    pendingDeletion: "Valid until first use",
+    pendingStart: "starts at first sign-in",
     deletesOn: (date: string) => `on ${date}`,
-    lifetime: (duration: string) => `lifetime: ${duration}`,
+    activity: "Activity",
+    createdOn: (date: string) => `created ${date}`,
+    pendingLine: "Valid until first use",
+    activeLine: (since: string) => `Active since ${since} · deleted in`,
+    endedAutoLine: (date: string) => `Deleted automatically on ${date}`,
+    endedManualLine: (date: string) => `Deleted by hand on ${date}`,
+    endedManually: (date: string) => `manually on ${date}`,
+    endedAuto: (date: string) => `auto on ${date}`,
+    groups: {
+      live: "In progress",
+      ended: "Ended",
+      hide: "Hide",
+      show: "Show",
+    },
     dataErased: "Data erased",
   },
   status: {
@@ -51,6 +64,7 @@ const admin: typeof frAdmin = {
     active: "Active",
     expired: "Expired",
     deleted: "Deleted",
+    pendingSub: "link sent, waiting",
     activeSince: (date: string) => `since ${date}`,
     expiredOn: (date: string) => `expired on ${date}`,
     deletedOn: (date: string) => `deleted on ${date}`,
@@ -74,9 +88,12 @@ const admin: typeof frAdmin = {
     delete: "Delete this account",
   },
   deletion: {
-    title: (name: string) => `Delete “${name}”?`,
-    body: "The demo account and all its data are deleted for good: the link and the credentials stop working. The row stays in the list.",
-    confirm: "Delete account",
+    title: (name: string) => `Delete demo account “${name}”?`,
+    body: (receipts: number) =>
+      `The account, its spendings, recurrings, incomes${
+        receipts === 0 ? "" : receipts === 1 ? " and the receipt sent" : ` and the ${receipts} receipts sent`
+      } are erased at once. The link stops working. This cannot be undone.`,
+    confirm: "Delete account and data",
   },
   toasts: {
     linkCopied: "Link copied",
@@ -118,6 +135,13 @@ const admin: typeof frAdmin = {
     units: {
       hours: "hours",
       days: "days",
+    },
+    quotasTitle: "Quotas applied to the account",
+    quotaUnits: {
+      images: "images",
+      creations: "creations per kind",
+      edits: "edit per item",
+      settings: "changes per setting",
     },
     info: "The account is pre-filled with sample data and deleted at the end of its lifetime.",
     submit: "Generate link",

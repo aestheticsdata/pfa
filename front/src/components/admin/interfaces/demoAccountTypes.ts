@@ -52,4 +52,6 @@ export interface DemoAccountRowProps extends DemoAccountTarget {
   onEdit: (account: DemoAccount) => void;
   /** The phone card: copy the link, password and message from icons, its row having no access line. */
   withCopyIcons?: boolean;
+  /** Show the activity icon; the phone card has its own labelled "Activity" button instead. */
+  withActivity?: boolean;
 }

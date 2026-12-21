@@ -17,7 +17,7 @@ const AccessField = ({ id, label, value, onCopy }: AccessFieldProps) => {
     <div className="flex min-w-0 flex-col gap-1.5">
       <label
         htmlFor={id}
-        className="text-2xs uppercase tracking-caps text-ink-4"
+        className="text-2xs font-medium uppercase tracking-caps text-ink-3"
       >
         {label}
       </label>
@@ -27,12 +27,12 @@ const AccessField = ({ id, label, value, onCopy }: AccessFieldProps) => {
           readOnly
           value={value}
           onFocus={(event) => event.target.select()}
-          className="num h-9 min-w-0 flex-1 truncate rounded-md border border-line bg-surface-base px-3 text-xs text-ink"
+          className="num h-9 min-w-0 flex-1 truncate rounded-lg border border-line bg-surface-base px-3 text-xs text-ink"
         />
         <Button
           type="button"
           size="sm"
-          variant="muted"
+          variant="outline"
           onClick={onCopy}
         >
           <Copy />

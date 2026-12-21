@@ -17,18 +17,20 @@ const DemoStatusCell = ({ account }: DemoStatusCellProps) => {
   const at = (iso: string) => format(parseISO(iso), "d MMM, HH:mm", { locale });
 
   const sub =
-    account.status === DEMO_STATUS.active && account.firstUsedAt
-      ? text.status.activeSince(at(account.firstUsedAt))
-      : account.status === DEMO_STATUS.expired && account.deletesAt
-        ? text.status.expiredOn(at(account.deletesAt))
-        : account.status === DEMO_STATUS.deleted && account.deletedAt
-          ? text.status.deletedOn(at(account.deletedAt))
-          : null;
+    account.status === DEMO_STATUS.pending
+      ? text.status.pendingSub
+      : account.status === DEMO_STATUS.active && account.firstUsedAt
+        ? text.status.activeSince(at(account.firstUsedAt))
+        : account.status === DEMO_STATUS.expired && account.deletesAt
+          ? text.status.expiredOn(at(account.deletesAt))
+          : account.status === DEMO_STATUS.deleted && account.deletedAt
+            ? text.status.deletedOn(at(account.deletedAt))
+            : null;
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex flex-col items-start gap-1.25">
       <DemoStatusBadge status={account.status} />
-      {sub && <span className="num text-2xs text-ink-4">{sub}</span>}
+      {sub && <span className="num text-2xs text-ink-3">{sub}</span>}
     </div>
   );
 };

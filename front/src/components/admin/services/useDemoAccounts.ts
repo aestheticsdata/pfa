@@ -51,13 +51,13 @@ const useDemoAccounts = () => {
     onError: () => {},
   });
 
-  /** The account and all its data (PFA-340); the row stays in the list as deleted. */
+  /** The account and all its data (PFA-340); the row stays in the list, its activity screen shows it deleted. */
   const remove = useMutation<DemoAccount, ApiError, string>({
     mutationFn: async (id) => {
       const response = await privateRequest(`/admin/demo-accounts/${id}`, { method: "DELETE" });
       return parseResponse(DemoAccountSchema, response.data, "/admin/demo-accounts/:id");
     },
-    onSuccess: invalidate,
+    onSuccess: () => invalidateFamilies(queryClient, [QUERY_KEYS.DEMO_ACCOUNTS, QUERY_KEYS.DEMO_ACTIVITY]),
     onError: () => {},
   });
 
