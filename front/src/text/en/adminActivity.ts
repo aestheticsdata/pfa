@@ -81,7 +81,7 @@ const adminActivity: typeof frAdminActivity = {
       actions: "Actions",
       sessions: (n: number) => `over ${n} session${n > 1 ? "s" : ""}`,
       images: "Images",
-      imagesSub: (n: number) => `${n} sent`,
+      slotsLeft: (n: number) => (n === 0 ? "no free slot" : `${n} free slot${n > 1 ? "s" : ""}`),
       changes: "Created · edited · deleted",
       changesSub: "by the visitor",
     },
@@ -93,8 +93,8 @@ const adminActivity: typeof frAdminActivity = {
     },
     gallery: {
       title: "Images sent",
-      meta: (n: number) => `${n} image${n > 1 ? "s" : ""}`,
       empty: "No image sent.",
+      freeSlot: (rank: number, max: number) => `Slot ${rank}/${max} free`,
       gone: "Image removed since, or account deleted.",
       loading: "loading the image…",
       alt: (file: string) => `Image sent: ${file}`,

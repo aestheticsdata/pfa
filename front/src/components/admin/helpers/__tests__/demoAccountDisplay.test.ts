@@ -1,16 +1,21 @@
+import { DEMO_STATUS } from "@components/admin/config/demoAccounts";
 import {
   demoDisplayName,
   demoLinkUrl,
   formatHours,
   formatTimeLeft,
   fromHours,
+  groupDemoAccounts,
+  isEnded,
   isValidLifetime,
   presetOf,
+  quotaTotal,
   remainingPercent,
   toDemoFields,
   toFormValues,
   toHours,
 } from "@components/admin/helpers/demoAccountDisplay";
+import { DEMO_QUOTA_ITEM } from "@components/demo/config/demoQuota";
 import admin from "@text/fr/admin";
 import { describe, expect, it } from "vitest";
 
@@ -35,6 +40,31 @@ const account = (fields: Partial<DemoAccount> = {}): DemoAccount => ({
 
 /** PFA-337 — what the admin list shows of a demo account. */
 describe("demoAccountDisplay", () => {
+  it("groups live accounts (active first) apart from ended ones, keeping their order", () => {
+    const accounts = [
+      account({ id: "p1", status: DEMO_STATUS.pending }),
+      account({ id: "a1", status: DEMO_STATUS.active }),
+      account({ id: "d1", status: DEMO_STATUS.deleted }),
+      account({ id: "a2", status: DEMO_STATUS.active }),
+      account({ id: "e1", status: DEMO_STATUS.expired }),
+    ];
+    const { live, ended } = groupDemoAccounts(accounts);
+    expect(live.map((item) => item.id)).toEqual(["a1", "a2", "p1"]);
+    expect(ended.map((item) => item.id)).toEqual(["d1", "e1"]);
+    expect(isEnded(account({ status: DEMO_STATUS.expired }))).toBe(true);
+    expect(isEnded(account({ status: DEMO_STATUS.active }))).toBe(false);
+  });
+
+  it("sums a quota group, full once one of its limits is reached", () => {
+    expect(quotaTotal([])).toEqual({ used: 0, max: 0, full: false });
+    expect(
+      quotaTotal([
+        { item: DEMO_QUOTA_ITEM.spending, used: 4, max: 4 },
+        { item: DEMO_QUOTA_ITEM.recurring, used: 1, max: 4 },
+      ]),
+    ).toEqual({ used: 5, max: 8, full: true });
+  });
+
   it("falls back to a generated name when nothing identifies the row", () => {
     expect(demoDisplayName(account(), admin.list.fallbackName)).toBe("Démo n° 3 — 20/12");
     expect(demoDisplayName(account({ recipientName: "Ada L." }), admin.list.fallbackName)).toBe("Ada L.");

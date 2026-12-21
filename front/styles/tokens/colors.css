@@ -98,6 +98,16 @@
 
   --exc:           oklch(0.70 0.13 240); /* achats exceptionnels (bleu calme) */
   --exc-bg:        oklch(0.70 0.13 240 / 0.14);
+
+  /* List tile — one bordered card per row inside a card (admin demo list,
+     PFA-347): a whisper of white at rest, a touch more and an accent edge on
+     hover, an accent tint once its panel is unfolded, the panel itself darker. */
+  --tile-bg:            oklch(1 0 0 / 0.028);
+  --tile-bg-hover:      oklch(1 0 0 / 0.045);
+  --tile-border-hover:  oklch(0.84 0.14 148 / 0.35);
+  --tile-bg-open:       oklch(0.84 0.14 148 / 0.035);
+  --tile-border-open:   oklch(0.84 0.14 148 / 0.40);
+  --tile-panel:         oklch(0.12 0.03 234 / 0.6);
   --elec:          oklch(0.72 0.15 230); /* "aujourd'hui" */
 
   /* ===== shadcn semantic tokens remapped onto the pfa palette ===== */
@@ -215,5 +225,11 @@
   --color-on-selection-action: var(--on-selection-action);
   --color-exc: var(--exc);
   --color-exc-bg: var(--exc-bg);
+  --color-tile-bg: var(--tile-bg);
+  --color-tile-bg-hover: var(--tile-bg-hover);
+  --color-tile-border-hover: var(--tile-border-hover);
+  --color-tile-bg-open: var(--tile-bg-open);
+  --color-tile-border-open: var(--tile-border-open);
+  --color-tile-panel: var(--tile-panel);
   --color-elec: var(--elec);
 }

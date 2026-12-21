@@ -1,9 +1,11 @@
 import {
   DEMO_LIFETIME_HOURS,
+  DEMO_STATUS,
   HOURS_PER_DAY,
   LIFETIME_PRESETS,
   LIFETIME_UNIT,
 } from "@components/admin/config/demoAccounts";
+import { isQuotaFull } from "@components/demo/helpers/demoQuotaMessage";
 import { format, parseISO } from "date-fns";
 
 import type {
@@ -14,7 +16,7 @@ import type {
   LifetimeInput,
   LifetimePreset,
 } from "@components/admin/interfaces/demoAccountTypes";
-import type { DemoAccount } from "@src/schemas/demoAccounts";
+import type { DemoAccount, DemoQuotaMeter } from "@src/schemas/demoAccounts";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -38,6 +40,29 @@ export const remainingPercent = (account: DemoAccount, now: Date): number => {
   const left = parseISO(account.deletesAt).getTime() - now.getTime();
   return Math.min(100, Math.max(0, (left / (account.lifetimeHours * HOUR_MS)) * 100));
 };
+
+/** Over: deleted by hand or expired — the list's "Ended" group (PFA-347). */
+export const isEnded = (account: DemoAccount): boolean =>
+  account.status === DEMO_STATUS.deleted || account.status === DEMO_STATUS.expired;
+
+/**
+ * The list's two groups (PFA-347): live (active, then not used yet) and ended. Each keeps the
+ * order it came in — newest first.
+ */
+export const groupDemoAccounts = (accounts: DemoAccount[]) => ({
+  live: [
+    ...accounts.filter((account) => account.status === DEMO_STATUS.active),
+    ...accounts.filter((account) => account.status === DEMO_STATUS.pending),
+  ],
+  ended: accounts.filter(isEnded),
+});
+
+/** The meters of one quota group, summed into one figure; full once any limit in it is reached. */
+export const quotaTotal = (meters: DemoQuotaMeter[]) => ({
+  used: meters.reduce((sum, meter) => sum + meter.used, 0),
+  max: meters.reduce((sum, meter) => sum + meter.max, 0),
+  full: meters.some(isQuotaFull),
+});
 
 /** Label, else recipient, else "Démo n° 3 — 20/12": every row stays identifiable. */
 export const demoDisplayName = (account: DemoAccount, fallback: FallbackName): string =>

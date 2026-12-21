@@ -20,7 +20,7 @@ const admin = {
   },
   list: {
     title: "Liens générés",
-    meta: (count: number) => `${count} lien${count > 1 ? "s" : ""} · tri par création`,
+    meta: (count: number) => `${count} lien${count > 1 ? "s" : ""} · plus récents en premier`,
     loading: "chargement…",
     empty: "aucun lien",
     emptyTitle: "Aucun lien de démo pour l'instant.",
@@ -43,9 +43,22 @@ const admin = {
     },
     fallbackName: (number: number, date: string) => `Démo n° ${number} — ${date}`,
     linkedin: "LinkedIn",
-    pendingDeletion: "Valide jusqu'à la 1re utilisation",
+    pendingStart: "démarre à la 1re connexion",
     deletesOn: (date: string) => `le ${date}`,
-    lifetime: (duration: string) => `durée : ${duration}`,
+    activity: "Activité",
+    createdOn: (date: string) => `créé le ${date}`,
+    pendingLine: "Valide jusqu'à la 1re utilisation",
+    activeLine: (since: string) => `Actif depuis le ${since} · suppression dans`,
+    endedAutoLine: (date: string) => `Supprimé automatiquement le ${date}`,
+    endedManualLine: (date: string) => `Supprimé manuellement le ${date}`,
+    endedManually: (date: string) => `manuellement le ${date}`,
+    endedAuto: (date: string) => `auto le ${date}`,
+    groups: {
+      live: "En cours",
+      ended: "Terminés",
+      hide: "Masquer",
+      show: "Afficher",
+    },
     dataErased: "Données effacées",
   },
   status: {
@@ -53,6 +66,7 @@ const admin = {
     active: "Actif",
     expired: "Expiré",
     deleted: "Supprimé",
+    pendingSub: "lien envoyé, en attente",
     activeSince: (date: string) => `depuis le ${date}`,
     expiredOn: (date: string) => `expiré le ${date}`,
     deletedOn: (date: string) => `supprimé le ${date}`,
@@ -76,9 +90,12 @@ const admin = {
     delete: "Supprimer ce compte",
   },
   deletion: {
-    title: (name: string) => `Supprimer « ${name} » ?`,
-    body: "Le compte de démo et toutes ses données sont supprimés définitivement : le lien et les identifiants ne fonctionnent plus. La ligne reste dans la liste.",
-    confirm: "Supprimer le compte",
+    title: (name: string) => `Supprimer le compte de démo « ${name} » ?`,
+    body: (receipts: number) =>
+      `Le compte, ses dépenses, récurrences, revenus${
+        receipts === 0 ? "" : receipts === 1 ? " et le ticket envoyé" : ` et les ${receipts} tickets envoyés`
+      } sont effacés immédiatement. Le lien cesse de fonctionner. Action irréversible.`,
+    confirm: "Supprimer le compte et les données",
   },
   toasts: {
     linkCopied: "Lien copié",
@@ -121,6 +138,13 @@ const admin = {
     units: {
       hours: "heures",
       days: "jours",
+    },
+    quotasTitle: "Quotas appliqués au compte",
+    quotaUnits: {
+      images: "images",
+      creations: "créations par type",
+      edits: "modif. par élément",
+      settings: "changements par réglage",
     },
     info: "Le compte est prérempli avec des données d'exemple et supprimé à la fin de sa durée de vie.",
     submit: "Générer le lien",

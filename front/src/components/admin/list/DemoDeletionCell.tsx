@@ -13,7 +13,7 @@ interface DemoDeletionCellProps {
 }
 
 /**
- * When the account goes: its lifetime while the link is unused, else the time left with a meter
+ * When the account goes: its lifetime, starting at first sign-in, while the link is unused; else the time left with a meter
  * and the exact date. Nothing once it is over.
  */
 const DemoDeletionCell = ({ account, now }: DemoDeletionCellProps) => {
@@ -22,11 +22,11 @@ const DemoDeletionCell = ({ account, now }: DemoDeletionCellProps) => {
 
   if (account.status === DEMO_STATUS.pending) {
     return (
-      <div className="flex flex-col gap-1 text-xs text-ink-3">
-        <span>{text.list.pendingDeletion}</span>
-        <span className="num text-2xs text-ink-4">
-          {text.list.lifetime(formatHours(account.lifetimeHours, text.duration))}
+      <div className="flex flex-col gap-1.5">
+        <span className="num text-compact font-medium text-ink">
+          {formatHours(account.lifetimeHours, text.duration)}
         </span>
+        <span className="num text-2xs text-ink-3">{text.list.pendingStart}</span>
       </div>
     );
   }
@@ -36,13 +36,13 @@ const DemoDeletionCell = ({ account, now }: DemoDeletionCellProps) => {
 
   const deletesAt = parseISO(account.deletesAt);
   return (
-    <div className="flex w-40 flex-col gap-1.5">
-      <span className="num text-sm text-ink">{formatTimeLeft(deletesAt, now, text.duration)}</span>
+    <div className="flex w-37.5 flex-col gap-1.5">
+      <span className="num text-compact font-medium text-ink">{formatTimeLeft(deletesAt, now, text.duration)}</span>
       <MeterBar
         value={remainingPercent(account, now)}
         height={4}
       />
-      <span className="num text-2xs text-ink-4">
+      <span className="num text-2xs text-ink-3">
         {text.list.deletesOn(format(deletesAt, "d MMM, HH:mm", { locale }))}
       </span>
     </div>

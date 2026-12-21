@@ -3,6 +3,7 @@
 import DemoAccountFormFields from "@components/admin/dialogs/DemoAccountFormFields";
 import DemoCredentialsSection from "@components/admin/dialogs/DemoCredentialsSection";
 import DemoLinkResult from "@components/admin/dialogs/DemoLinkResult";
+import DemoQuotaReminder from "@components/admin/dialogs/DemoQuotaReminder";
 import { demoDisplayName, toDemoFields, toFormValues } from "@components/admin/helpers/demoAccountDisplay";
 import { makeDemoAccountSchema } from "@components/admin/schema";
 import useDemoAccounts from "@components/admin/services/useDemoAccounts";
@@ -127,10 +128,13 @@ const DemoAccountDialog = ({ account, onClose }: DemoAccountDialogProps) => {
                   errors={errors}
                 />
                 {!isEditing && (
-                  <p className="flex items-start gap-2.5 rounded-md bg-surface-hi px-3.5 py-3 text-xs text-ink-3">
-                    <Info className="mt-px size-3.5 shrink-0 text-exc" />
-                    {text.form.info}
-                  </p>
+                  <>
+                    <p className="flex items-start gap-2.5 rounded-md bg-surface-hi px-3.5 py-3 text-xs text-ink-3">
+                      <Info className="mt-px size-3.5 shrink-0 text-exc" />
+                      {text.form.info}
+                    </p>
+                    <DemoQuotaReminder />
+                  </>
                 )}
                 {failure && (
                   <p

@@ -12,21 +12,26 @@ import type { DemoAccount } from "@src/schemas/demoAccounts";
 
 interface DemoAccessLineProps {
   account: DemoAccount;
+  /** The panel's id, for the card's toggle to point at. */
+  id?: string;
 }
 
 /**
- * A live demo account's access, in full under its row on desktop (PFA-344): the link, the login and
- * the password, each with its copy button, and the whole message to send. An account made before
+ * A live demo account's access, folded out inside its card on desktop (PFA-344, PFA-347): the link,
+ * the login and the password, each with its copy button, and the whole message to send. An account made before
  * passwords were kept offers a new one instead.
  */
-const DemoAccessLine = ({ account }: DemoAccessLineProps) => {
+const DemoAccessLine = ({ account, id }: DemoAccessLineProps) => {
   const text = useTranslations("admin");
   const { renewPassword } = useDemoAccounts();
   const [issued, setIssued] = useState<string | null>(null);
   const share = useDemoShare(account, issued);
 
   return (
-    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_auto] items-end gap-4 rounded-lg bg-surface-hi px-4 py-3">
+    <div
+      id={id}
+      className="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] items-end gap-4 border-t border-line-soft bg-tile-panel px-4.5 pt-3.5 pb-4"
+    >
       {share.url && (
         <AccessField
           id={`demo-link-${account.id}`}
@@ -52,13 +57,13 @@ const DemoAccessLine = ({ account }: DemoAccessLineProps) => {
         />
       ) : (
         <div className="flex flex-col gap-1.5">
-          <span className="text-2xs uppercase tracking-caps text-ink-4">
+          <span className="text-2xs font-medium uppercase tracking-caps text-ink-3">
             {text.result.password} · {text.credentials.passwordMissing}
           </span>
           <Button
             type="button"
             size="sm"
-            variant="muted"
+            variant="outline"
             className="self-start"
             disabled={renewPassword.isPending}
             onClick={() => renewPassword.mutate(account.id, { onSuccess: ({ password }) => setIssued(password) })}

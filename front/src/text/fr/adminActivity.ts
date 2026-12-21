@@ -88,7 +88,8 @@ const adminActivity = {
       actions: "Actions",
       sessions: (n: number) => `sur ${n} session${n > 1 ? "s" : ""}`,
       images: "Images",
-      imagesSub: (n: number) => `${n} envoyée${n > 1 ? "s" : ""}`,
+      slotsLeft: (n: number) =>
+        n === 0 ? "aucun emplacement libre" : `${n} emplacement${n > 1 ? "s" : ""} libre${n > 1 ? "s" : ""}`,
       changes: "Créations · modif. · suppr.",
       changesSub: "par le visiteur",
     },
@@ -100,8 +101,8 @@ const adminActivity = {
     },
     gallery: {
       title: "Images envoyées",
-      meta: (n: number) => `${n} image${n > 1 ? "s" : ""}`,
       empty: "Aucune image envoyée.",
+      freeSlot: (rank: number, max: number) => `Emplacement ${rank}/${max} libre`,
       gone: "Image retirée depuis, ou compte supprimé.",
       loading: "chargement de l'image…",
       alt: (file: string) => `Image envoyée : ${file}`,

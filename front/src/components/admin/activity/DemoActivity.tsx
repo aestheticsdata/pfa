@@ -6,12 +6,14 @@ import ActivityTimeline from "@components/admin/activity/ActivityTimeline";
 import { DEMO_STATUS } from "@components/admin/config/demoAccounts";
 import { demoDisplayName } from "@components/admin/helpers/demoAccountDisplay";
 import useCopyToClipboard from "@components/admin/hooks/useCopyToClipboard";
+import DeleteDemoAccountButton from "@components/admin/list/DeleteDemoAccountButton";
 import DemoStatusBadge from "@components/admin/list/DemoStatusBadge";
 import { demoActivityQuery } from "@components/admin/services/demoActivityQueries";
 import useDemoAccounts from "@components/admin/services/useDemoAccounts";
 import { ROUTES } from "@components/shared/config/constants";
 import { EmptyState } from "@components/shared/EmptyState";
 import useNow from "@components/shared/hooks/useNow";
+import { IconButton } from "@components/shared/IconButton";
 import { Button } from "@components/ui/button";
 import { Skeleton } from "@components/ui/skeleton";
 import useRequestHelper from "@helpers/useRequestHelper";
@@ -72,6 +74,7 @@ const DemoActivity = ({ accountId }: DemoActivityProps) => {
   }
 
   const { account, entries, images } = query.data;
+  const name = demoDisplayName(account, adminText.list.fallbackName);
   const usable = account.status === DEMO_STATUS.pending || account.status === DEMO_STATUS.active;
   const day = (iso: string) => format(parseISO(iso), "d MMM yyyy, HH:mm", { locale: dateLocale });
   const subtitle = [
@@ -96,22 +99,37 @@ const DemoActivity = ({ accountId }: DemoActivityProps) => {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">
-              {demoDisplayName(account, adminText.list.fallbackName)}
-            </h1>
+            <h1 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight text-ink sm:flex-none">{name}</h1>
             <DemoStatusBadge status={account.status} />
+            {usable && (
+              <IconButton
+                size={8}
+                variant="ghost"
+                title={text.activity.copyLink}
+                onClick={copyLink}
+                className="sm:hidden"
+              >
+                <Copy />
+              </IconButton>
+            )}
           </div>
           <p className="text-sm text-ink-3">{subtitle}</p>
         </div>
         {usable && (
-          <Button
-            variant="muted"
-            onClick={copyLink}
-            className="self-start sm:self-auto"
-          >
-            <Copy />
-            {text.activity.copyLink}
-          </Button>
+          <div className="hidden items-center gap-2.5 sm:flex">
+            <Button
+              variant="outline"
+              onClick={copyLink}
+            >
+              <Copy />
+              {text.activity.copyLink}
+            </Button>
+            <DeleteDemoAccountButton
+              account={account}
+              name={name}
+              labelled
+            />
+          </div>
         )}
       </header>
 
@@ -122,11 +140,22 @@ const DemoActivity = ({ accountId }: DemoActivityProps) => {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <ActivityTimeline entries={entries} />
+        {/* On a phone the receipts come first (PFA-347, screen 11). */}
         <ActivityGallery
-          accountId={account.id}
+          account={account}
           images={images}
+          className="max-sm:order-first"
         />
       </div>
+
+      {usable && (
+        <DeleteDemoAccountButton
+          account={account}
+          name={name}
+          labelled
+          className="self-start sm:hidden"
+        />
+      )}
     </div>
   );
 };

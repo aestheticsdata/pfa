@@ -1,17 +1,19 @@
 import { DEMO_STATUS } from "@components/admin/config/demoAccounts";
 import { Badge } from "@components/ui/badge";
 import useTranslations from "@i18n/useTranslations";
-import { cn } from "@lib/utils";
 
 import type { DemoStatus } from "@components/admin/interfaces/demoAccountTypes";
 
-/** One look per status (PFA-337): outline while unused, the accent while active, muted once expired, coral once deleted. */
-const LOOK: Record<DemoStatus, string> = {
-  [DEMO_STATUS.pending]: "border-line text-ink-2",
-  [DEMO_STATUS.active]: "border-transparent bg-accent-bg text-accent-strong",
-  [DEMO_STATUS.expired]: "border-transparent bg-surface-hi text-ink-3",
-  [DEMO_STATUS.deleted]: "border-danger-border-soft bg-neg-bg text-neg",
-};
+/**
+ * One badge look per status (PFA-347): the solid accent while active, outlined while unused or once
+ * deleted, muted once expired. Never red: red is kept for the delete actions.
+ */
+const VARIANT = {
+  [DEMO_STATUS.pending]: "outline",
+  [DEMO_STATUS.active]: "default",
+  [DEMO_STATUS.expired]: "secondary",
+  [DEMO_STATUS.deleted]: "outline",
+} as const satisfies Record<DemoStatus, "default" | "secondary" | "outline">;
 
 interface DemoStatusBadgeProps {
   status: DemoStatus;
@@ -19,14 +21,7 @@ interface DemoStatusBadgeProps {
 
 const DemoStatusBadge = ({ status }: DemoStatusBadgeProps) => {
   const text = useTranslations("admin");
-  return (
-    <Badge
-      variant="outline"
-      className={cn(LOOK[status])}
-    >
-      {text.status[status]}
-    </Badge>
-  );
+  return <Badge variant={VARIANT[status]}>{text.status[status]}</Badge>;
 };
 
 export default DemoStatusBadge;

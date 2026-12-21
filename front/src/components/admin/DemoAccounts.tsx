@@ -4,8 +4,8 @@ import DemoAccountsStats from "@components/admin/DemoAccountsStats";
 import DemoAccountDialog from "@components/admin/dialogs/DemoAccountDialog";
 import { demoDisplayName } from "@components/admin/helpers/demoAccountDisplay";
 import DemoAccountCard from "@components/admin/list/DemoAccountCard";
+import DemoAccountsList from "@components/admin/list/DemoAccountsList";
 import DemoAccountsSkeleton from "@components/admin/list/DemoAccountsSkeleton";
-import DemoAccountsTable from "@components/admin/list/DemoAccountsTable";
 import useDemoAccounts from "@components/admin/services/useDemoAccounts";
 import { CardSectionHeader } from "@components/shared/CardSectionHeader";
 import { EmptyState } from "@components/shared/EmptyState";
@@ -24,7 +24,7 @@ type DialogTarget = { account: DemoAccount | null } | null;
 
 /**
  * The admin's recruiter demo accounts (PFA-337, screens 01, 07, 10): header figures, the list —
- * a table on desktop, cards on a phone — and the generate / edit dialog.
+ * grouped cards on desktop (PFA-347), stacked cards on a phone — and the generate / edit dialog.
  */
 const DemoAccounts = () => {
   const text = useTranslations("admin");
@@ -91,7 +91,7 @@ const DemoAccounts = () => {
         ) : (
           <>
             <div className="hidden md:block">
-              <DemoAccountsTable
+              <DemoAccountsList
                 accounts={accounts}
                 now={now}
                 onEdit={openEdit}

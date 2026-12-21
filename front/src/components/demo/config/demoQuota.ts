@@ -26,3 +26,14 @@ export const DEMO_QUOTA_CODE = {
   reached: "DEMO_QUOTA_REACHED",
   imageTooLarge: "DEMO_IMAGE_TOO_LARGE",
 } as const;
+
+/**
+ * What a demo account may do over its lifetime: mirrors nest-api `DEMO_QUOTA_LIMITS`, for the admin's
+ * generate dialog, before any account exists to read them from (PFA-347).
+ */
+export const DEMO_QUOTA_LIMITS = {
+  images: 3,
+  creations: 4,
+  editsPerItem: 1,
+  settingChanges: 4,
+} as const;
