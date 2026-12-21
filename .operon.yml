@@ -11,9 +11,11 @@
 # - Checks run on pull requests only. Woodpecker also ran them on pushes to other branches; a push
 #   to a branch with an open PR is a pull_request event of its own, and Operon's `when.branch` has
 #   no `exclude`.
-# - The bots' checks are their own workflow, started when bots/** changed. Woodpecker ran them
-#   after the two main checks whatever their outcome; Operon runs one step at a time on ks-b
-#   (OPERON_CI_MAX_PARALLEL_STEPS=1), so the load is the same.
+#
+# Bots (runner, back-office API and front) is not here: it has its own repository,
+# aestheticsdata/bots, with its own checks and deploy to /var/www/bots (PFA-320). Its folder and its
+# `bots` / `deploy-bots` workflows left pfa in PFA-346: while they stayed, a pfa merge redeployed
+# pfa's stale copy over the bots repository's.
 
 workflows:
   ci:
@@ -82,49 +84,6 @@ workflows:
             DATABASE_URL="$TEST_DATABASE_URL" pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
             NODE_OPTIONS=--experimental-vm-modules pnpm exec jest --config ./test/jest-e2e.json 'test/(transactions|demo-quota-ledger)\.e2e'
 
-  # The bot runner and its back-office: three packages under bots/, one after the other (no
-  # `depends_on`: in order). The runner type-imports PFA's spending DTO, so PFA's API dependencies
-  # are installed beside it for tsc.
-  bots:
-    when:
-      - event: pull_request
-        path: bots/**
-    cancel_previous: true
-    steps:
-      - name: bots-runner
-        image: node:24.11.1-bookworm-slim
-        directory: bots/runner
-        commands:
-          - npm install -g pnpm@12.2.1 >/dev/null
-          - (cd ../../nest-api && pnpm install --frozen-lockfile --ignore-scripts)
-          - pnpm install --frozen-lockfile
-          - pnpm exec biome ci .
-          - pnpm exec tsc --noEmit
-          - pnpm test
-
-      - name: bots-api
-        image: node:24.11.1-bookworm-slim
-        directory: bots/nest-api
-        environment:
-          DATABASE_URL: mysql://ci:ci@localhost:3306/ci
-        commands:
-          - npm install -g pnpm@12.2.1 >/dev/null
-          - pnpm install --frozen-lockfile
-          - pnpm exec prisma generate
-          - pnpm exec biome ci .
-          - pnpm exec tsc --noEmit
-          - pnpm test
-
-      - name: bots-front
-        image: node:24.11.1-bookworm-slim
-        directory: bots/front
-        commands:
-          - npm install -g pnpm@12.2.1 >/dev/null
-          - pnpm install --frozen-lockfile
-          - pnpm exec biome ci .
-          - pnpm typecheck
-          - pnpm test
-
   # API first, then the front (chained). pfa's deploy scripts report to Zeus with Zeus's own
   # settings (/var/www/zeus/…), not pfa's: `zeus_ecosystem` / `zeus_env` say so. The API builds with
   # `build:deploy` (prisma generate + nest build --no-type-check: the PR already type-checked it).
@@ -165,78 +124,6 @@ workflows:
         layout:
           build: NEXT_PUBLIC_APP_RELEASE="$OPERON_COMMIT_SHORT" pnpm build
           keep: 2
-          zeus_ecosystem: /var/www/zeus/ecosystem.config.js
-          zeus_env: /var/www/zeus/nest-api/.env
-
-  # The bot stack under /var/www/bots, three apps in Zeus named after their pm2 processes
-  # (bots-nest-api, bots-runner, bots-front). Chained in the order bots/README.md gives: the API
-  # first (database, the runner's token pair, the front's contracts), then the runner, the front last.
-  # All report with Zeus's own files, as the scripts did.
-  #
-  # Differences from the scripts, on purpose or for want of a field:
-  # - The ecosystem files (ecosystem.config.cjs, runner.ecosystem.config.cjs) and apps.json are no
-  #   longer copied from the laptop on every deploy: Operon reads them where they are on ks-b. A
-  #   change to one is now copied by hand.
-  # - The API builds with `pnpm install --frozen-lockfile` (deploy-api.sh ran a plain install) and
-  #   the production DATABASE_URL for `prisma generate` (the script passed the laptop's dev URL);
-  #   it migrates with `pnpm migrate:deploy`, the same `prisma migrate deploy` as `db:migrate`.
-  # - The runner has no build (tsx runs its sources): `build:` checks what pm2 starts is there.
-  #   Its devDependencies stay installed (deploy-runner.sh installed with --prod).
-  # - The front imports the API's contracts from ../nest-api/src/contracts (tsconfig `@contracts`,
-  #   turbopack root `..`); Operon archives bots/front alone, so `build:` writes the contracts beside
-  #   the release from Operon's clone of the repository (the target's own, under /var/www/bots/.operon).
-  # - Health checks are new: the scripts had none. The runner has no PORT in its ecosystem file
-  #   (RUNNER_CONTROL_PORT), so its check is a URL; the front's is /signin, the page with no session gate.
-  # - The changelogs are deploy-logs/deploys-<app>-<role>.txt for the whole repository's commits,
-  #   not deploys-{api,runner,front}.txt for the part's folder: the vhost's three /deploys-*.txt
-  #   locations go stale, and the first report of each lists the last ten commits.
-  deploy-bots:
-    when:
-      - event: merge
-        branch: master
-    deploy:
-      - target: nest-api
-        app: bots-nest-api
-        path: [.operon.yml, bots/nest-api/**]
-        health: { path: /api/health }
-        layout:
-          root: /var/www/bots
-          source: bots/nest-api
-          ecosystem: ecosystem.config.cjs
-          pm2: bots-nest-api
-          zeus_ecosystem: /var/www/zeus/ecosystem.config.js
-          zeus_env: /var/www/zeus/nest-api/.env
-      - target: nest-api
-        app: bots-runner
-        path: [.operon.yml, bots/runner/**]
-        health: { url: http://127.0.0.1:7300/health }
-        layout:
-          root: /var/www/bots
-          source: bots/runner
-          live: runner
-          rollback_file: runner-rollback/rollback-api.sh
-          ecosystem: runner.ecosystem.config.cjs
-          pm2: bots-runner
-          build: test -f src/main.ts && test -x node_modules/.bin/tsx
-          # No database of its own: no migrate phase, no database URL for the build.
-          migrate: false
-          zeus_ecosystem: /var/www/zeus/ecosystem.config.js
-          zeus_env: /var/www/zeus/nest-api/.env
-      - target: next-front
-        app: bots-front
-        path: [.operon.yml, bots/front/**, bots/nest-api/src/contracts/**]
-        health: { path: /signin }
-        layout:
-          root: /var/www/bots
-          source: bots/front
-          pm2: bots-front
-          # The build runs in <releases>/<release>: the contracts land in <releases>/nest-api, where
-          # `../nest-api/src/contracts` finds them, replaced on every build and never pruned.
-          build: >-
-            rm -rf ../nest-api &&
-            git -C /var/www/bots/.operon/bots-front archive "$OPERON_COMMIT" bots/nest-api/src/contracts
-            | tar -x -C .. --strip-components=1 &&
-            pnpm build
           zeus_ecosystem: /var/www/zeus/ecosystem.config.js
           zeus_env: /var/www/zeus/nest-api/.env
 
