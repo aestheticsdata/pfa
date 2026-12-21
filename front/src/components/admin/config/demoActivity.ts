@@ -30,10 +30,25 @@ export const ACTIVITY_SUBJECT = {
   profile: "profile",
 } as const;
 
-/** A notice about a demo account: its first use, or a burst of actions. */
+/**
+ * A notice about a demo account: its first use, or a burst of actions; a quota it filled, or its
+ * automatic deletion coming within a day (PFA-348).
+ */
 export const DEMO_NOTICE = {
   firstUse: "firstUse",
   activity: "activity",
+  quotaFull: "quotaFull",
+  deleteSoon: "deleteSoon",
+} as const;
+
+/** Where a deletion notice's summary holds the deletion date, in epoch milliseconds (PFA-348). */
+export const DELETES_AT_KEY = "deletesAt";
+
+/** How a deletion notice names its day, from where the admin reads it. */
+export const DELETION_DAY = {
+  today: "today",
+  tomorrow: "tomorrow",
+  later: "later",
 } as const;
 
 /** How the visitor got in. */

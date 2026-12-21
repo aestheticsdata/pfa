@@ -63,6 +63,8 @@ export interface DemoAccountListing extends DemoAccountView {
   linkPath: string | null;
   /** The password while the account can be used and it was kept (PFA-344); null otherwise. */
   password: string | null;
+  /** A notice about it is still unread (PFA-348): the dot before its name. */
+  unread: boolean;
 }
 
 /** What the admin's row shows of a live demo account (PFA-344): its link, login and password. */

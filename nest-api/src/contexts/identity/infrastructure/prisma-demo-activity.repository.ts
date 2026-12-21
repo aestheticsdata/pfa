@@ -79,12 +79,17 @@ export class PrismaDemoActivityRepository extends DemoActivityRepository {
     return rows.map(toRecord);
   }
 
-  async lastNotice(demoAccountId: string): Promise<DemoNotice | null> {
+  async lastNotice(demoAccountId: string, kind: DemoNoticeKind): Promise<DemoNotice | null> {
     const row = await this.prisma.demoNotifications.findFirst({
-      where: { demoAccountID: demoAccountId },
+      where: { demoAccountID: demoAccountId, kind },
       orderBy: { lastAt: "desc" },
     });
     return row ? toNotice(row) : null;
+  }
+
+  async noticesOf(demoAccountId: string, kind: DemoNoticeKind): Promise<DemoNotice[]> {
+    const rows = await this.prisma.demoNotifications.findMany({ where: { demoAccountID: demoAccountId, kind } });
+    return rows.map(toNotice);
   }
 
   async saveNotice(notice: DemoNotice): Promise<void> {

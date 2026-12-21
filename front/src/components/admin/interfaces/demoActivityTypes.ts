@@ -1,9 +1,29 @@
-import type { ACTIVITY_ACTION, ACTIVITY_SUBJECT, DEMO_NOTICE } from "@components/admin/config/demoActivity";
+import type {
+  ACTIVITY_ACTION,
+  ACTIVITY_SUBJECT,
+  DELETION_DAY,
+  DEMO_NOTICE,
+} from "@components/admin/config/demoActivity";
+import type { DEMO_QUOTA_ACTION } from "@components/demo/config/demoQuota";
 import type { DemoActivityEntry } from "@src/schemas/demoActivity";
 
 export type ActivityAction = (typeof ACTIVITY_ACTION)[keyof typeof ACTIVITY_ACTION];
 export type ActivitySubject = (typeof ACTIVITY_SUBJECT)[keyof typeof ACTIVITY_SUBJECT];
 export type DemoNoticeKind = (typeof DEMO_NOTICE)[keyof typeof DEMO_NOTICE];
+export type DeletionDay = (typeof DELETION_DAY)[keyof typeof DELETION_DAY];
+export type QuotaAction = (typeof DEMO_QUOTA_ACTION)[keyof typeof DEMO_QUOTA_ACTION];
+
+/** The quota a quota notice names: what kind of action, and the limit reached (PFA-348). */
+export interface FilledQuota {
+  action: QuotaAction;
+  max: number;
+}
+
+/** What the in-app toast last saw of the unread notices (PFA-348): the newest, and how many. */
+export interface NoticeMark {
+  id: string | null;
+  count: number;
+}
 
 /** One image of the admin's gallery: which account, which file. */
 export interface DemoImageRef {

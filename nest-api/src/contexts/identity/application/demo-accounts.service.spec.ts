@@ -650,7 +650,7 @@ describe("DemoAccountsService", () => {
         [ACTIVITY_ACTION.signedIn, { method: DEMO_SIGN_IN.password }],
       ]);
       expect(log.notes.map((notice) => notice.kind)).toEqual([DEMO_NOTICE.firstUse]);
-      expect(await activity.unread()).toEqual({ count: 1, warning: false });
+      expect(await activity.unread()).toMatchObject({ count: 1, warning: false });
     });
 
     it("logs a sign-in's top-up as nothing: sample data is never activity", async () => {
@@ -729,7 +729,7 @@ describe("DemoAccountsService", () => {
         { "created.spending": 1, "deleted.spending": 1 },
         { "created.spending": 2 },
       ]);
-      expect(await activity.unread()).toEqual({ count: 2, warning: false });
+      expect(await activity.unread()).toMatchObject({ count: 2, warning: false });
 
       await activity.markRead([log.notes[0].id]);
       expect((await activity.unread()).count).toBe(1);
@@ -753,7 +753,7 @@ describe("DemoAccountsService", () => {
       });
 
       expect(log.notes).toHaveLength(1);
-      expect(await activity.unread()).toEqual({ count: 1, warning: true });
+      expect(await activity.unread()).toMatchObject({ count: 1, warning: true });
     });
 
     it("serves the admin only images the account's log names", async () => {
@@ -771,6 +771,116 @@ describe("DemoAccountsService", () => {
       expect(await activity.imageOwner(account.id, "receipt.jpg")).toBe(userId);
       expect(await activity.imageOwner(account.id, "other.jpg")).toBeNull();
       expect((await activity.activity(account.id)).images).toEqual([{ file: "receipt.jpg", at: NOW, label: null }]);
+    });
+  });
+
+  describe("quota, deletion and unread notices (PFA-348)", () => {
+    const MINUTE = 60 * 1000;
+    const refusal = (ownerId: string): ActivityEntry => ({
+      ownerId,
+      action: ACTIVITY_ACTION.quotaRefused,
+      subject: ACTIVITY_SUBJECT.spending,
+      label: null,
+      after: { quota: QUOTA_ACTION.create, item: QUOTA_ITEM.spending, used: 4, max: 4 },
+    });
+    const created = (ownerId: string): ActivityEntry => ({
+      ownerId,
+      action: ACTIVITY_ACTION.created,
+      subject: ACTIVITY_SUBJECT.spending,
+      label: "Lunch",
+    });
+
+    it("tells a filled quota once, as a warning, and keeps the burst going", async () => {
+      const { service, log, activity, demos } = setup();
+      const { account } = await service.generate({});
+      const userId = await userIdOf(demos, account.id);
+
+      await activity.record(created(userId));
+      await activity.record(refusal(userId));
+      jest.setSystemTime(new Date(NOW.getTime() + MINUTE));
+      await activity.record(refusal(userId));
+      await activity.record(created(userId));
+
+      const quota = log.notes.filter((notice) => notice.kind === DEMO_NOTICE.quotaFull);
+      expect(quota.map((notice) => notice.summary)).toEqual([{ "create.spending": 4 }]);
+      const bursts = log.notes.filter((notice) => notice.kind === DEMO_NOTICE.activity);
+      expect(bursts).toHaveLength(1);
+      expect(bursts[0].summary).toEqual({ "created.spending": 2, "quotaRefused.spending": 2 });
+      expect((await activity.notices()).find((notice) => notice.kind === DEMO_NOTICE.quotaFull)?.warning).toBe(true);
+    });
+
+    it("tells each quota of its own, and nothing for a refusal without its quota", async () => {
+      const { service, log, activity, demos } = setup();
+      const { account } = await service.generate({});
+      const userId = await userIdOf(demos, account.id);
+
+      await activity.record(refusal(userId));
+      await activity.record({
+        ...refusal(userId),
+        after: { quota: QUOTA_ACTION.image, item: QUOTA_ITEM.receipt, used: 3, max: 3 },
+      });
+      await activity.record({ ...refusal(userId), after: { item: QUOTA_ITEM.spending } });
+
+      expect(
+        log.notes.filter((notice) => notice.kind === DEMO_NOTICE.quotaFull).map((notice) => notice.summary),
+      ).toEqual([{ "create.spending": 4 }, { "image.receipt": 3 }]);
+    });
+
+    it("tells an automatic deletion once, the day before, and again if the date moves", async () => {
+      const { service, log, activity } = setup();
+      const { account, token } = await service.generate({ lifetimeHours: 48 });
+      await service.signInWithLink(token);
+      const notices = () => log.notes.filter((notice) => notice.kind === DEMO_NOTICE.deleteSoon);
+
+      expect(await activity.warnDeletions(new Date(NOW.getTime() + 23 * HOUR))).toBe(0);
+      expect(await activity.warnDeletions(new Date(NOW.getTime() + 24 * HOUR))).toBe(1);
+      expect(await activity.warnDeletions(new Date(NOW.getTime() + 30 * HOUR))).toBe(0);
+      expect(notices().map((notice) => notice.summary)).toEqual([{ deletesAt: NOW.getTime() + 48 * HOUR }]);
+
+      await service.update(account.id, { lifetimeHours: 50 });
+      expect(await activity.warnDeletions(new Date(NOW.getTime() + 30 * HOUR))).toBe(1);
+      expect(notices()).toHaveLength(2);
+    });
+
+    it("tells no deletion for an unused link, nor for an account past its end or deleted", async () => {
+      const { service, activity } = setup();
+      await service.generate({ lifetimeHours: 1 });
+      const used = await service.generate({ lifetimeHours: 1 });
+      await service.signInWithLink(used.token);
+      const removed = await service.generate({ lifetimeHours: 1 });
+      await service.signInWithLink(removed.token);
+      await service.remove(removed.account.id);
+
+      expect(await activity.warnDeletions(new Date(NOW.getTime() + 2 * HOUR))).toBe(0);
+      expect(await activity.warnDeletions(NOW)).toBe(1);
+    });
+
+    it("hands the toast the newest unread notice, and flags each account with one unread", async () => {
+      const { service, activity, demos } = setup();
+      const first = await service.generate({ label: "Acme" });
+      const second = await service.generate({ label: "Globex" });
+      await service.signInWithLink(first.token);
+      jest.setSystemTime(new Date(NOW.getTime() + MINUTE));
+      await activity.record(created(await userIdOf(demos, first.account.id)));
+
+      const unread = await activity.unread();
+      expect(unread.count).toBe(2);
+      expect(unread.latest).toMatchObject({
+        demoAccountId: first.account.id,
+        label: "Acme",
+        kind: DEMO_NOTICE.activity,
+      });
+
+      const unreadOf = async () => new Map((await service.list()).map((row) => [row.id, row.unread]));
+      expect(await unreadOf()).toEqual(
+        new Map([
+          [first.account.id, true],
+          [second.account.id, false],
+        ]),
+      );
+      await activity.markRead(null);
+      expect((await activity.unread()).latest).toBeNull();
+      expect([...(await unreadOf()).values()]).toEqual([false, false]);
     });
   });
 });

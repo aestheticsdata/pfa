@@ -19,7 +19,11 @@ export interface DemoActivityRecord {
 /** How many of each action a burst holds, keyed `<action>.<subject>`: `{ "created.spending": 2 }`. */
 export type NoticeSummary = Record<string, number>;
 
-/** One notice for the admin: a first use, or a burst of actions closed after 15 quiet minutes. */
+/**
+ * One notice for the admin: a first use, or a burst of actions closed after 15 quiet minutes; a
+ * filled quota, its summary `{ "<quota>.<item>": max }`; an automatic deletion ahead, its summary
+ * `{ deletesAt: <epoch ms> }` (PFA-348).
+ */
 export interface DemoNotice {
   id: string;
   demoAccountId: string;
@@ -46,10 +50,14 @@ export interface DemoNoticeView {
   warning: boolean;
 }
 
-/** The admin badge: unread notices, and whether any of them is a warning. */
+/**
+ * The admin badge: unread notices, and whether any of them is a warning. `latest` is the newest
+ * unread one, for the toast that tells the admin of a new notice while in the app (PFA-348).
+ */
 export interface DemoUnread {
   count: number;
   warning: boolean;
+  latest: DemoNoticeView | null;
 }
 
 /** An image a demo account sent, for the admin's gallery. */

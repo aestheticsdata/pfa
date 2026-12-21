@@ -1,11 +1,16 @@
 import {
   BURST_GAP_MS,
+  DELETION_NOTICE_MS,
   DEMO_NOTICE,
   extendBurst,
+  isDeletionEve,
   isOpenBurst,
   isWarning,
   noticeKindOf,
+  noticeWarns,
+  quotaKey,
 } from "@contexts/identity/domain/demo-activity";
+import { QUOTA_ACTION, QUOTA_ITEM } from "@contexts/identity/domain/demo-quota";
 import type { DemoNotice } from "@contexts/identity/domain/interfaces/demoActivityTypes";
 import { ACTIVITY_ACTION } from "@shared-kernel/activity-log";
 
@@ -49,5 +54,28 @@ describe("demo activity notices", () => {
     expect(isWarning({ "imageUploaded.receipt": 1 })).toBe(true);
     expect(isWarning({ "quotaRefused.spending": 1 })).toBe(true);
     expect(isWarning({ "signInRefused.account": 1 })).toBe(true);
+  });
+
+  it("open a burst again after a notice of another kind (PFA-348)", () => {
+    expect(isOpenBurst({ ...burst(NOW), kind: DEMO_NOTICE.quotaFull }, NOW)).toBe(false);
+  });
+
+  it("flag a filled quota, never a deletion ahead (PFA-348)", () => {
+    expect(
+      noticeWarns({
+        kind: DEMO_NOTICE.quotaFull,
+        summary: { [quotaKey(QUOTA_ACTION.create, QUOTA_ITEM.spending)]: 4 },
+      }),
+    ).toBe(true);
+    expect(noticeWarns({ kind: DEMO_NOTICE.deleteSoon, summary: { deletesAt: NOW.getTime() } })).toBe(false);
+    expect(quotaKey(QUOTA_ACTION.edit, QUOTA_ITEM.recurring)).toBe("edit.recurring");
+  });
+
+  it("call a deletion due within a day, not further, not past, not without a date (PFA-348)", () => {
+    expect(isDeletionEve(new Date(NOW.getTime() + DELETION_NOTICE_MS), NOW)).toBe(true);
+    expect(isDeletionEve(new Date(NOW.getTime() + 60_000), NOW)).toBe(true);
+    expect(isDeletionEve(new Date(NOW.getTime() + DELETION_NOTICE_MS + 1), NOW)).toBe(false);
+    expect(isDeletionEve(NOW, NOW)).toBe(false);
+    expect(isDeletionEve(null, NOW)).toBe(false);
   });
 });

@@ -103,6 +103,7 @@ export class DemoAccountsService {
     const demos = await this.demos.all();
     const counts = await this.quotas.counts(demos.flatMap((demo) => (demo.userId ? [demo.userId] : [])));
     const access = await this.access(demos.filter((demo) => demo.isUsable(now)));
+    const unread = await this.activity.unreadAccounts();
     return demos
       .map((demo) => ({
         ...demo.view(now),
@@ -111,6 +112,7 @@ export class DemoAccountsService {
         login: null,
         linkPath: null,
         password: null,
+        unread: unread.has(demo.id),
         ...access.get(demo.id),
       }))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());

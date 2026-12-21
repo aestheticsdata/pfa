@@ -1,4 +1,5 @@
-import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, SIGN_IN_METHOD } from "@components/admin/config/demoActivity";
+import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, DELETION_DAY, SIGN_IN_METHOD } from "@components/admin/config/demoActivity";
+import { DEMO_QUOTA_ACTION } from "@components/demo/config/demoQuota";
 
 import type { NounWords } from "@text/interfaces/adminTextTypes";
 
@@ -71,6 +72,20 @@ const adminActivity = {
     back: "Retour",
     firstUse: (name: string) => `Première connexion au compte de démo « ${name} »`,
     used: (name: string, summary: string) => `Compte de démo « ${name} » utilisé : ${summary}`,
+    quotaFull: (name: string, quota: string, max: number) => `Limite atteinte sur « ${name} » : ${quota} ${max}/${max}`,
+    deleteSoon: (name: string, when: string) => `Compte de démo « ${name} » : suppression automatique ${when}`,
+    deletionWhen: {
+      [DELETION_DAY.today]: (time: string) => `aujourd'hui à ${time}`,
+      [DELETION_DAY.tomorrow]: (time: string) => `demain à ${time}`,
+      [DELETION_DAY.later]: (time: string, date: string) => `le ${date} à ${time}`,
+    },
+    quotas: {
+      [DEMO_QUOTA_ACTION.create]: "créations",
+      [DEMO_QUOTA_ACTION.edit]: "modifications",
+      [DEMO_QUOTA_ACTION.setting]: "réglages",
+      [DEMO_QUOTA_ACTION.image]: "images",
+    },
+    unreadAccount: "Notification non lue",
     warning: "À examiner",
     fallbackName: (number: number) => `Démo n° ${number}`,
   },

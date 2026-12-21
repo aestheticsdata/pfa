@@ -1,16 +1,21 @@
 import { randomUUID } from "node:crypto";
 import type { DemoAccount } from "@contexts/identity/domain/demo-account";
 import {
+  DELETES_AT_KEY,
   DEMO_NOTICE,
   extendBurst,
+  isDeletionEve,
   isOpenBurst,
-  isWarning,
+  momentNotice,
   NOTICE_LIST_LIMIT,
   noticeKindOf,
+  noticeWarns,
+  quotaKey,
   summaryKey,
 } from "@contexts/identity/domain/demo-activity";
+import { QUOTA_ACTION, QUOTA_ITEM } from "@contexts/identity/domain/demo-quota";
 import { UnknownDemoAccount } from "@contexts/identity/domain/identity-errors";
-import type { DemoSignIn } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { DemoAccountState, DemoSignIn } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type {
   DemoActivityInput,
   DemoActivityView,
@@ -23,7 +28,7 @@ import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-acco
 import { DemoActivityRepository } from "@contexts/identity/domain/ports/demo-activity.repository";
 import { Injectable } from "@nestjs/common";
 import { ACTIVITY_ACTION, ACTIVITY_SUBJECT, ActivityLog } from "@shared-kernel/activity-log";
-import type { ActivityEntry } from "@shared-kernel/interfaces/sharedKernelTypes";
+import type { ActivityEntry, ActivityValues } from "@shared-kernel/interfaces/sharedKernelTypes";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 
 /**
@@ -107,26 +112,56 @@ export class DemoActivityService extends ActivityLog {
 
   async notices(): Promise<DemoNoticeView[]> {
     const names = new Map((await this.demos.all()).map((demo) => [demo.id, demo.snapshot()]));
-    return (await this.log.notices(NOTICE_LIST_LIMIT)).map((notice) => {
-      const demo = names.get(notice.demoAccountId);
-      return {
-        id: notice.id,
-        demoAccountId: notice.demoAccountId,
-        label: demo?.label ?? demo?.recipientName ?? null,
-        number: demo?.number ?? 0,
-        kind: notice.kind,
-        startedAt: notice.startedAt,
-        lastAt: notice.lastAt,
-        summary: notice.summary,
-        read: notice.readAt !== null,
-        warning: isWarning(notice.summary),
-      };
-    });
+    return (await this.log.notices(NOTICE_LIST_LIMIT)).map((notice) =>
+      noticeView(notice, names.get(notice.demoAccountId)),
+    );
   }
 
+  /** The badge, and the newest unread notice for the in-app toast (PFA-348). */
   async unread(): Promise<DemoUnread> {
     const unread = await this.log.unread();
-    return { count: unread.length, warning: unread.some((notice) => isWarning(notice.summary)) };
+    const newest = unread.reduce<DemoNotice | null>(
+      (latest, notice) => (!latest || notice.lastAt.getTime() > latest.lastAt.getTime() ? notice : latest),
+      null,
+    );
+    const demo = newest ? await this.demos.byId(newest.demoAccountId) : null;
+    return {
+      count: unread.length,
+      warning: unread.some(noticeWarns),
+      latest: newest ? noticeView(newest, demo?.snapshot()) : null,
+    };
+  }
+
+  /** The demo accounts with an unread notice, for the dot in the admin's list (PFA-348). */
+  async unreadAccounts(): Promise<Set<string>> {
+    return new Set((await this.log.unread()).map((notice) => notice.demoAccountId));
+  }
+
+  /**
+   * The day before an automatic deletion (PFA-348): one notice per account in use whose deletion
+   * comes within a day, again only if the admin moves the date. Answers how many were written.
+   */
+  async warnDeletions(now: Date): Promise<number> {
+    let written = 0;
+    for (const demo of await this.demos.all()) {
+      const deletesAt = demo.isUsable(now) ? demo.deletesAt() : null;
+      if (!isDeletionEve(deletesAt, now)) continue;
+      const sent = await this.log.noticesOf(demo.id, DEMO_NOTICE.deleteSoon);
+      if (sent.some((notice) => notice.summary[DELETES_AT_KEY] === deletesAt.getTime())) continue;
+      await this.log.saveNotice(
+        momentNotice(
+          {
+            id: randomUUID(),
+            demoAccountId: demo.id,
+            kind: DEMO_NOTICE.deleteSoon,
+            summary: { [DELETES_AT_KEY]: deletesAt.getTime() },
+          },
+          now,
+        ),
+      );
+      written++;
+    }
+    return written;
   }
 
   /** The given notices, or all of them when `ids` is omitted. */
@@ -148,7 +183,7 @@ export class DemoActivityService extends ActivityLog {
     if (!kind) return;
 
     const key = summaryKey(input.action, input.subject);
-    const last = kind === DEMO_NOTICE.activity ? await this.log.lastNotice(demo.id) : null;
+    const last = kind === DEMO_NOTICE.activity ? await this.log.lastNotice(demo.id, kind) : null;
     const notice: DemoNotice = isOpenBurst(last, now)
       ? extendBurst(last, key, now)
       : {
@@ -161,5 +196,42 @@ export class DemoActivityService extends ActivityLog {
           readAt: null,
         };
     await this.log.saveNotice(notice);
+    if (input.action === ACTIVITY_ACTION.quotaRefused) await this.quotaFull(demo, input.after ?? null, now);
   }
+
+  /**
+   * A quota the account filled (PFA-348), told once per quota: the first refusal is when the
+   * account stands at its limit. The refusal itself stays in the burst, with the others.
+   */
+  private async quotaFull(demo: DemoAccount, after: ActivityValues | null, now: Date): Promise<void> {
+    const quota = Object.values(QUOTA_ACTION).find((value) => value === after?.quota);
+    const item = Object.values(QUOTA_ITEM).find((value) => value === after?.item);
+    const max = after?.max;
+    if (!quota || !item || typeof max !== "number") return;
+    const key = quotaKey(quota, item);
+    const sent = await this.log.noticesOf(demo.id, DEMO_NOTICE.quotaFull);
+    if (sent.some((notice) => key in notice.summary)) return;
+    await this.log.saveNotice(
+      momentNotice(
+        { id: randomUUID(), demoAccountId: demo.id, kind: DEMO_NOTICE.quotaFull, summary: { [key]: max } },
+        now,
+      ),
+    );
+  }
+}
+
+/** A notice as the admin's list shows it, named after its account. */
+function noticeView(notice: DemoNotice, demo: Readonly<DemoAccountState> | undefined): DemoNoticeView {
+  return {
+    id: notice.id,
+    demoAccountId: notice.demoAccountId,
+    label: demo?.label ?? demo?.recipientName ?? null,
+    number: demo?.number ?? 0,
+    kind: notice.kind,
+    startedAt: notice.startedAt,
+    lastAt: notice.lastAt,
+    summary: notice.summary,
+    read: notice.readAt !== null,
+    warning: noticeWarns(notice),
+  };
 }

@@ -37,7 +37,10 @@ export const DemoNoticeSchema = z.object({
   kind: z.enum(DEMO_NOTICE),
   startedAt: z.string(),
   lastAt: z.string(),
-  /** How many of each action, keyed `<action>.<subject>`. */
+  /**
+   * How many of each action, keyed `<action>.<subject>`; for a filled quota `<quota>.<item>` and its
+   * limit; for a deletion ahead, `deletesAt` in epoch milliseconds (PFA-348).
+   */
   summary: z.record(z.string(), z.number()),
   read: z.boolean(),
   warning: z.boolean(),
@@ -45,7 +48,12 @@ export const DemoNoticeSchema = z.object({
 
 export const DemoNoticeListSchema = z.array(DemoNoticeSchema);
 
-export const DemoUnreadSchema = z.object({ count: z.number(), warning: z.boolean() });
+export const DemoUnreadSchema = z.object({
+  count: z.number(),
+  warning: z.boolean(),
+  /** The newest unread notice, for the in-app toast (PFA-348). */
+  latest: DemoNoticeSchema.nullable().optional(),
+});
 
 export const DemoImageDataSchema = z.object({ data: z.string() });
 
