@@ -215,8 +215,8 @@ describe("demo credentials", () => {
     expect(frAdmin.deletion.body(2)).toContain("et les 2 tickets envoyés");
   });
 
-  it("a deleted account's badge is neutral, never red (PFA-347)", () => {
+  it("a deleted account's badge is in the coral look (PFA-349)", () => {
     wrap(<DemoStatusBadge status={DEMO_STATUS.deleted} />);
-    expect(screen.getByText(/deleted/i).className).not.toContain("text-neg");
+    expect(screen.getByText(/deleted/i).className).toContain("text-neg");
   });
 });
