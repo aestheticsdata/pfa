@@ -11,11 +11,6 @@ describe("validate (environment)", () => {
     ...base,
     NODE_ENV: "production",
     PFA_INVOICES_IMAGES_PATH: "/srv/invoices",
-    DB_USER: "backup",
-    DB_PASSWORD: "secret",
-    DB: "pfa",
-    PFA_DUMP_PATH: "/srv/dumps",
-    PFA_BACKUP_SERVER_PATH: "/srv/remote-dumps",
     PFA_BACKUP_SERVER_IP: "192.0.2.10",
     DEBIAN_OVH_VPS_SSH_USER: "backup",
     DEBIAN_OVH_VPS_SSH_KEY_PATH: "/srv/key",
@@ -36,8 +31,8 @@ describe("validate (environment)", () => {
   });
 
   it("names a production-only variable missing in production", () => {
-    const { DB_USER: _omitted, ...withoutDbUser } = production;
-    expect(() => validate(withoutDbUser)).toThrow(/DB_USER/);
+    const { PFA_BACKUP_SERVER_IP: _omitted, ...withoutBackupHost } = production;
+    expect(() => validate(withoutBackupHost)).toThrow(/PFA_BACKUP_SERVER_IP/);
   });
 
   it("refuses a malformed value", () => {

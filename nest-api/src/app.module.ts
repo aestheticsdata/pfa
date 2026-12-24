@@ -1,5 +1,4 @@
 import appConfig from "@config/app.config";
-import dbBackupConfig from "@config/db-backup.config";
 import { validate } from "@config/env.validation";
 import sshBackupConfig from "@config/ssh-backup.config";
 import { AnalyticsModule } from "@contexts/analytics/analytics.module";
@@ -9,7 +8,6 @@ import { PriceComparisonModule } from "@contexts/price-comparison/price-comparis
 import { ReceiptReadingModule } from "@contexts/receipt-reading/receipt-reading.module";
 import { SpendingModule } from "@contexts/spending/spending.module";
 import { PrismaModule } from "@db/prisma.module";
-import { DbBackupModule } from "@infrastructure/db-backup/db-backup.module";
 import { EventsModule } from "@infrastructure/events/events.module";
 import { AllExceptionsFilter, buildLoggerParams, TraceIdMiddleware } from "@infrastructure/logger";
 import { SshBackupModule } from "@infrastructure/ssh-backup/ssh-backup.module";
@@ -40,12 +38,11 @@ import { LoggerModule } from "nestjs-pino";
     BudgetPlanningModule,
     AnalyticsModule,
     SshBackupModule,
-    DbBackupModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ".env",
       validate,
-      load: [appConfig, sshBackupConfig, dbBackupConfig],
+      load: [appConfig, sshBackupConfig],
     }),
   ],
   providers: [
