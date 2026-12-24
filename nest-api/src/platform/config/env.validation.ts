@@ -83,26 +83,6 @@ class EnvironmentVariables {
   @IsEmail()
   ADMIN_EMAIL?: string;
 
-  @ValidateIf(inProductionOrSet("DB_USER"))
-  @IsNotEmpty()
-  DB_USER?: string;
-
-  @ValidateIf(inProductionOrSet("DB_PASSWORD"))
-  @IsNotEmpty()
-  DB_PASSWORD?: string;
-
-  @ValidateIf(inProductionOrSet("DB"))
-  @IsNotEmpty()
-  DB?: string;
-
-  @ValidateIf(inProductionOrSet("PFA_DUMP_PATH"))
-  @IsNotEmpty()
-  PFA_DUMP_PATH?: string;
-
-  @ValidateIf(inProductionOrSet("PFA_BACKUP_SERVER_PATH"))
-  @IsNotEmpty()
-  PFA_BACKUP_SERVER_PATH?: string;
-
   @ValidateIf(inProductionOrSet("PFA_BACKUP_SERVER_IP"))
   @IsNotEmpty()
   PFA_BACKUP_SERVER_IP?: string;

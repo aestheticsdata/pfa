@@ -87,15 +87,6 @@ export const env = {
   get adminEmail(): string | undefined {
     return process.env.ADMIN_EMAIL;
   },
-  get dbBackup() {
-    return {
-      dbUser: process.env.DB_USER ?? "",
-      dbPassword: process.env.DB_PASSWORD ?? "",
-      dbName: process.env.DB ?? "",
-      dumpPath: process.env.PFA_DUMP_PATH ?? "",
-      remoteBackupPath: process.env.PFA_BACKUP_SERVER_PATH ?? "",
-    };
-  },
   get sshBackup() {
     return {
       host: process.env.PFA_BACKUP_SERVER_IP ?? "",
