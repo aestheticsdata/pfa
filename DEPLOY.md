@@ -101,6 +101,12 @@ All seven go together; a partial set stops the start-up and names what is missin
 
 `FRONTEND_URL` must be the site's real address: the email's demo link starts with it.
 
+PFA and Postwell are on two servers. The API goes over HTTPS. The mail port goes through an SSH tunnel, kept up
+by pm2 on PFA's server (`pfa-postwell-tunnel`, like `iknos-tunnel`): it listens on `127.0.0.1:9325`, so
+`POSTWELL_SMTP_HOST=127.0.0.1` and `POSTWELL_SMTP_PORT=9325`. Its own key (`~/.ssh/pfa-postwell-tunnel`) opens that
+one port on the other side, and no shell. With the tunnel down, only the welcome email is lost. To undo it:
+`pm2 delete pfa-postwell-tunnel && pm2 save`, then remove its line from Postwell's server `~/.ssh/authorized_keys`.
+
 Migration `17_demo_mailbox` (nullable columns) is applied by hand **before** the merge, whether the
 settings are there or not: the new API reads those columns. The previous version ignores them.
 
