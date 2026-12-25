@@ -6,6 +6,7 @@ import {
   IsNotEmpty,
   IsNumberString,
   IsOptional,
+  IsPort,
   IsString,
   IsUrl,
   Matches,
@@ -19,6 +20,23 @@ const BOOLEAN_STRINGS = ["true", "false"];
 /** Required in production — the backups and the receipts' storage only run there. */
 const inProductionOrSet = (name: keyof EnvironmentVariables) => (vars: EnvironmentVariables) =>
   vars.NODE_ENV === NODE_ENV.production || vars[name] !== undefined;
+
+/** The mail app's settings (PFA-351). */
+const MAIL_SETTINGS = [
+  "POSTWELL_URL",
+  "POSTWELL_API_KEY",
+  "POSTWELL_SMTP_HOST",
+  "POSTWELL_SMTP_PORT",
+  "POSTWELL_SMTP_LOGIN",
+  "POSTWELL_SMTP_PASSWORD",
+  "MAIL_FROM",
+] as const;
+
+/** All of them or none, an empty one counting as missing. */
+const withMail = (vars: EnvironmentVariables) => MAIL_SETTINGS.some((name) => Boolean(vars[name]));
+const mailMessage = (rule: string) => ({
+  message: `$property must be ${rule}: the POSTWELL_* settings and MAIL_FROM are set all together or not at all`,
+});
 
 /**
  * Every variable the API reads (PFA-264), checked when the app starts. Read them through
@@ -111,6 +129,35 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   ZEUS_APP_NAME?: string;
+
+  /** The demo accounts' mailboxes (PFA-351): all seven or none; unset = no mailbox, nor a word about one. */
+  @ValidateIf(withMail)
+  @IsUrl({ protocols: ["http", "https"], require_tld: false, require_protocol: true }, mailMessage("an http(s) URL"))
+  POSTWELL_URL?: string;
+
+  @ValidateIf(withMail)
+  @IsNotEmpty(mailMessage("set"))
+  POSTWELL_API_KEY?: string;
+
+  @ValidateIf(withMail)
+  @IsNotEmpty(mailMessage("set"))
+  POSTWELL_SMTP_HOST?: string;
+
+  @ValidateIf(withMail)
+  @IsPort(mailMessage("a port number"))
+  POSTWELL_SMTP_PORT?: string;
+
+  @ValidateIf(withMail)
+  @IsNotEmpty(mailMessage("set"))
+  POSTWELL_SMTP_LOGIN?: string;
+
+  @ValidateIf(withMail)
+  @IsNotEmpty(mailMessage("set"))
+  POSTWELL_SMTP_PASSWORD?: string;
+
+  @ValidateIf(withMail)
+  @IsEmail({}, mailMessage("an email address"))
+  MAIL_FROM?: string;
 }
 
 /** Stops the start-up on the first look at the environment, naming every variable at fault. */

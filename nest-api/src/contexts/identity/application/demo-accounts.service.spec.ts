@@ -1,6 +1,7 @@
 import { AccountsService } from "@contexts/identity/application/accounts.service";
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
 import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
+import { DemoMailboxesService } from "@contexts/identity/application/demo-mailboxes.service";
 import { SignInFlowService } from "@contexts/identity/application/sign-in-flow.service";
 import { Account } from "@contexts/identity/domain/account";
 import {
@@ -27,6 +28,7 @@ import { SignInThrottle } from "@contexts/identity/domain/ports/sign-in-throttle
 import { ROLE } from "@contexts/identity/domain/role";
 import { BcryptPasswordHasher } from "@contexts/identity/infrastructure/identity-adapters";
 import { NotADemoAccount } from "@contexts/identity/infrastructure/prisma-demo-account.repository";
+import { FakeMailboxHost, RecordingWelcomeMailer } from "@contexts/identity/infrastructure/testing/fake-mailboxes";
 import { InMemoryAccountRepository } from "@contexts/identity/infrastructure/testing/in-memory-accounts";
 import {
   InMemoryDemoAccountRepository,
@@ -103,15 +105,25 @@ const setup = () => {
   const files = new RecordingFiles();
   const log = new InMemoryDemoActivityRepository();
   const activity = new DemoActivityService(demos, log, silentLogger());
+  const secrets = new SequentialDemoSecrets();
+  // Not connected: the mailboxes have their own spec (PFA-351).
+  const mailboxes = new DemoMailboxesService(
+    accounts,
+    demos,
+    secrets,
+    new FakeMailboxHost(false),
+    new RecordingWelcomeMailer(),
+  );
   const service = new DemoAccountsService(
     accounts,
     demos,
-    new SequentialDemoSecrets(),
+    secrets,
     passwords,
     quotas,
     sessions,
     files,
     activity,
+    mailboxes,
   );
   const signInFlow = new SignInFlowService(
     new AccountsService(accounts, passwords, activity),

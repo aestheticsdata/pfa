@@ -34,6 +34,9 @@ export const DemoImageTooLargeSchema = z.object({
   maxBytes: z.number(),
 });
 
+/** A demo account's Postwell mailbox (PFA-351); its address is also its login. */
+export const DemoMailboxSchema = z.object({ address: z.string(), url: z.string(), password: z.string() });
+
 export const DemoAccountSchema = z.object({
   id: z.string(),
   number: z.number(),
@@ -59,6 +62,8 @@ export const DemoAccountSchema = z.object({
   password: z.string().nullable().optional(),
   /** In the list only (PFA-348): a notice about the account is still unread. */
   unread: z.boolean().optional(),
+  /** In the list only (PFA-351): null without a mailbox, absent when the API has no mail settings. */
+  mailbox: DemoMailboxSchema.nullable().optional(),
 });
 
 export const DemoAccountListSchema = z.array(DemoAccountSchema);
@@ -70,6 +75,8 @@ export const GeneratedDemoAccountSchema = z.object({
   path: z.string(),
   login: z.string(),
   password: z.string(),
+  /** Null when it could not be made yet, absent when the API has no mail settings (PFA-351). */
+  mailbox: DemoMailboxSchema.nullable().optional(),
 });
 
 export const DemoLinkSchema = z.object({ path: z.string() });
@@ -87,6 +94,7 @@ export const DemoSelfSchema = z.object({
 export type DemoAccount = z.infer<typeof DemoAccountSchema>;
 export type GeneratedDemoAccount = z.infer<typeof GeneratedDemoAccountSchema>;
 export type DemoCredentials = z.infer<typeof DemoCredentialsSchema>;
+export type DemoMailbox = z.infer<typeof DemoMailboxSchema>;
 export type DemoSelf = z.infer<typeof DemoSelfSchema>;
 export type DemoQuotas = z.infer<typeof DemoQuotasSchema>;
 export type DemoQuotaMeter = z.infer<typeof QuotaMeterSchema>;

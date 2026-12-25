@@ -1,6 +1,7 @@
 import type { Account } from "@contexts/identity/domain/account";
 import type { DemoAccount } from "@contexts/identity/domain/demo-account";
 import type { DemoPasswordSecret, DemoProvisioning } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { KeptMailbox, MailboxKept } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
 
 /** The recruiter demo accounts (PFA-337): their rows, and the creation of one with its data. */
 export abstract class DemoAccountRepository {
@@ -26,7 +27,7 @@ export abstract class DemoAccountRepository {
    * Deletes the demo account's user and every row it owns, in one transaction, scoped by that
    * user's id (PFA-340). Refuses with `NotADemoAccount`, writing nothing, when the user it points at
    * is not flagged demo or is the admin. The demo row stays for the list: `userId` cleared,
-   * `deletedAt` set, the link's token forgotten. Returns the user id that was deleted, or null when
+   * `deletedAt` set, the link's token forgotten, and its mailbox but for the id. Returns the user id that was deleted, or null when
    * the row was already deleted.
    */
   abstract erase(id: string, at: Date): Promise<string | null>;
@@ -36,6 +37,13 @@ export abstract class DemoAccountRepository {
    * or is the admin.
    */
   abstract setPassword(id: string, secret: DemoPasswordSecret): Promise<void>;
+  /**
+   * Keeps the account's mailbox (PFA-351), over the one it had. When the account was deleted
+   * meanwhile only the mailbox's id is kept, and the answer says so.
+   */
+  abstract keepMailbox(id: string, mailbox: KeptMailbox): Promise<MailboxKept>;
+  /** That mailbox is deleted: nothing of it stays on the row. */
+  abstract forgetMailbox(id: string, mailboxId: string): Promise<void>;
   /** Sets `firstUsedAt` only if it is still empty, so two first visits at once start one lifetime. */
   abstract markFirstUse(id: string, at: Date): Promise<void>;
 }

@@ -1,3 +1,4 @@
+import { MAILBOX_KEPT } from "@contexts/identity/domain/demo-mailbox";
 import {
   NotADemoAccount,
   PrismaDemoAccountRepository,
@@ -71,6 +72,9 @@ describe("PrismaDemoAccountRepository.erase", () => {
     expect(tx.users.deleteMany).toHaveBeenCalledWith({ where: { ID: "user-1", isDemo: true, role: "user" } });
     const { data } = tx.demoAccounts.update.mock.calls[0][0];
     expect(data).toMatchObject({ userID: null, deletedAt: AT, tokenCipher: "" });
+    // Its mailbox's secrets go too; the id stays until the mailbox is deleted (PFA-351).
+    expect(data).toMatchObject({ mailboxAddress: null, mailboxLinkCipher: null, mailboxPasswordCipher: null });
+    expect(data).not.toHaveProperty("mailboxID");
     expect(data.tokenHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
@@ -103,5 +107,44 @@ describe("PrismaDemoAccountRepository.erase", () => {
     expect(untouched).toEqual([]);
     expect(tx.demoActivities.deleteMany).toHaveBeenCalledWith({ where: { demoAccountID: "demo-1" } });
     expect(tx.demoNotifications.deleteMany).toHaveBeenCalledWith({ where: { demoAccountID: "demo-1" } });
+  });
+});
+
+/** PFA-351 — the mailbox on the row, against a deletion at the same moment. */
+describe("PrismaDemoAccountRepository.keepMailbox", () => {
+  const mailbox = {
+    id: "mailbox-1",
+    address: "a@mail.test",
+    login: "a@mail.test",
+    linkCipher: "link",
+    passwordCipher: "password",
+    endsAt: AT,
+  };
+  const keepOn = async (row: { deletedAt: Date | null; mailboxID: string | null }) => {
+    const { tx, uow, repository } = fakePrisma(null, { exists: true, demo: true });
+    tx.demoAccounts.findUniqueOrThrow = jest.fn().mockResolvedValue({ ID: "demo-1", ...row });
+    const kept = await repository.keepMailbox("demo-1", mailbox);
+    expect(uow.lock).toHaveBeenCalledTimes(1);
+    return { kept, data: tx.demoAccounts.update.mock.calls[0][0].data };
+  };
+
+  it("keeps it whole, and tells the first time from the next ones", async () => {
+    const first = await keepOn({ deletedAt: null, mailboxID: null });
+    expect(first.kept).toBe(MAILBOX_KEPT.first);
+    expect(first.data).toEqual({
+      mailboxID: "mailbox-1",
+      mailboxAddress: "a@mail.test",
+      mailboxLogin: "a@mail.test",
+      mailboxLinkCipher: "link",
+      mailboxPasswordCipher: "password",
+      mailboxEndsAt: AT,
+    });
+    expect((await keepOn({ deletedAt: null, mailboxID: "mailbox-1" })).kept).toBe(MAILBOX_KEPT.again);
+  });
+
+  it("keeps the id only on a deleted account", async () => {
+    const { kept, data } = await keepOn({ deletedAt: AT, mailboxID: null });
+    expect(kept).toBe(MAILBOX_KEPT.accountDeleted);
+    expect(data).toEqual({ mailboxID: "mailbox-1" });
   });
 });

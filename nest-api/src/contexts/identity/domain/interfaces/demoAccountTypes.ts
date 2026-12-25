@@ -1,4 +1,5 @@
 import type { DEMO_SIGN_IN, DEMO_STATUS } from "@contexts/identity/domain/demo-account";
+import type { DemoMailboxView, KeptMailbox } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
 import type { DemoQuotaView } from "@contexts/identity/domain/interfaces/demoQuotaTypes";
 
 export type DemoStatus = (typeof DEMO_STATUS)[keyof typeof DEMO_STATUS];
@@ -31,6 +32,8 @@ export interface DemoAccountState extends DemoRecipient {
   createdAt: Date;
   firstUsedAt: Date | null;
   deletedAt: Date | null;
+  /** Its mailbox (PFA-351); null when it has none yet. */
+  mailbox: KeptMailbox | null;
 }
 
 /** What the admin fills in at creation, or changes later: any recipient field, and the lifetime. All optional. */
@@ -65,6 +68,8 @@ export interface DemoAccountListing extends DemoAccountView {
   password: string | null;
   /** A notice about it is still unread (PFA-348): the dot before its name. */
   unread: boolean;
+  /** Its mailbox while the account can be used (PFA-351), null without one; absent when the app has no mail settings. */
+  mailbox?: DemoMailboxView | null;
 }
 
 /** What the admin's row shows of a live demo account (PFA-344): its link, login and password. */
@@ -72,6 +77,7 @@ export interface DemoAccess {
   login: string;
   linkPath: string | null;
   password: string | null;
+  mailbox?: DemoMailboxView | null;
 }
 
 /** A demo account's login and password, for the admin to copy again (PFA-343). */
@@ -99,6 +105,8 @@ export interface GeneratedDemoAccount {
   token: string;
   login: string;
   password: string;
+  /** Null when it could not be made yet; absent when the app has no mail settings (PFA-351). */
+  mailbox?: DemoMailboxView | null;
 }
 
 /** What the demo account itself may know of its own lifetime (the banner): nothing about the recipient. */

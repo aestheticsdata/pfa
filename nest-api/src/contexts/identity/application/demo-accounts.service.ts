@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
+import { DemoMailboxesService } from "@contexts/identity/application/demo-mailboxes.service";
 import { Account } from "@contexts/identity/domain/account";
 import {
   DEMO_EMAIL_DOMAIN,
@@ -12,6 +13,7 @@ import { quotaView } from "@contexts/identity/domain/demo-quota";
 import {
   DemoAccountExpired,
   DemoLimitReached,
+  DemoMailboxUnavailable,
   InvalidDemoLink,
   UnknownDemoAccount,
 } from "@contexts/identity/domain/identity-errors";
@@ -26,6 +28,7 @@ import type {
   DemoSignInAt,
   GeneratedDemoAccount,
 } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { DemoMailboxView } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
 import type { SignInResponse } from "@contexts/identity/domain/interfaces/identityTypes";
 import { AccountRepository } from "@contexts/identity/domain/ports/account.repository";
 import { AccountFiles } from "@contexts/identity/domain/ports/account-files";
@@ -61,6 +64,7 @@ export class DemoAccountsService {
     private readonly sessions: SessionRegistry,
     private readonly files: AccountFiles,
     private readonly activity: DemoActivityService,
+    private readonly mailboxes: DemoMailboxesService,
   ) {}
 
   /** The password and the token in clear: neither is kept so; both are sealed for the admin to copy again. */
@@ -90,10 +94,13 @@ export class DemoAccountsService {
       createdAt: now,
       firstUsedAt: null,
       deletedAt: null,
+      mailbox: null,
     });
 
     await this.demos.provision(account, { demo: demo.snapshot(), today: now });
-    return { account: demo.view(now), token: link.token, login, password };
+    const generated = { account: demo.view(now), token: link.token, login, password };
+    // After the account and outside its transaction (PFA-351): without an answer it has no mailbox yet.
+    return this.mailboxes.isConnected() ? { ...generated, mailbox: await this.mailboxes.obtain(demo.id) } : generated;
   }
 
   /** Newest first. */
@@ -113,6 +120,7 @@ export class DemoAccountsService {
         linkPath: null,
         password: null,
         unread: unread.has(demo.id),
+        ...(this.mailboxes.isConnected() && { mailbox: null }),
         ...access.get(demo.id),
       }))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
@@ -122,6 +130,7 @@ export class DemoAccountsService {
     const demo = await this.find(id);
     demo.update(patch);
     await this.demos.save(demo);
+    void this.mailboxes.followEnd(demo.id);
     return demo.view(new Date());
   }
 
@@ -144,6 +153,7 @@ export class DemoAccountsService {
     } else {
       await this.demos.erase(demo.id, now);
     }
+    await this.mailboxes.remove(demo.id);
     demo.markDeleted(now);
     return demo.view(now);
   }
@@ -203,6 +213,14 @@ export class DemoAccountsService {
     return { login, password };
   }
 
+  /** The mailbox of an account that has none yet, asked for again by the admin (PFA-351). */
+  async requestMailbox(id: string): Promise<DemoMailboxView> {
+    const demo = await this.usableDemo(id);
+    const mailbox = await this.mailboxes.obtain(demo.id);
+    if (!mailbox) throw new DemoMailboxUnavailable();
+    return mailbox;
+  }
+
   /** A visit of the link: that account, and only that one, while it can still be used. */
   async signInWithLink(token: string): Promise<SignInResponse> {
     const now = new Date();
@@ -259,7 +277,11 @@ export class DemoAccountsService {
   private async signedIn(demo: DemoAccount, { now, method }: DemoSignInAt): Promise<void> {
     await this.demos.topUpSampleData(demo.id, now);
     const first = demo.recordSignIn(now);
-    if (first) await this.demos.markFirstUse(demo.id, now);
+    if (first) {
+      await this.demos.markFirstUse(demo.id, now);
+      // Not awaited: a sign-in never waits for the mail app (PFA-351).
+      void this.mailboxes.followEnd(demo.id);
+    }
     // After the top-up: its rows are sample data, never part of the visitor's activity.
     await this.activity.signedIn(demo, method, first);
   }
@@ -294,6 +316,7 @@ export class DemoAccountsService {
           login: account.email,
           linkPath: token ? demoLinkPath(token) : null,
           password: passwordCipher ? this.secrets.revealPassword(passwordCipher) : null,
+          ...(this.mailboxes.isConnected() && { mailbox: this.mailboxes.view(demo) }),
         };
         return [demo.id, access] as const;
       }),

@@ -1,6 +1,7 @@
 import { isCronLeader } from "@cluster/clusterWorker";
 import { DemoAccountsService } from "@contexts/identity/application/demo-accounts.service";
 import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
+import { DemoMailboxesService } from "@contexts/identity/application/demo-mailboxes.service";
 import type { ZeusCronOutcome } from "@infrastructure/zeus-report";
 import { withZeusReport } from "@infrastructure/zeus-report";
 import { Injectable } from "@nestjs/common";
@@ -18,13 +19,15 @@ const DEMO_CLEANUP_CRON_KEY = "demo-cleanup";
 
 /**
  * Deletes the demo accounts past their own lifetime (PFA-340); unused links are kept. Tells the
- * admin a day ahead of each automatic deletion first (PFA-348).
+ * admin a day ahead of each automatic deletion first (PFA-348), and repairs their mailboxes last (PFA-351).
  */
 @Injectable()
 export class DemoCleanupCron {
+  // biome-ignore lint/complexity/useMaxParams: Nest injects each service as its own constructor parameter.
   constructor(
     private readonly demos: DemoAccountsService,
     private readonly activity: DemoActivityService,
+    private readonly mailboxes: DemoMailboxesService,
     @InjectPinoLogger(DemoCleanupCron.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -38,6 +41,8 @@ export class DemoCleanupCron {
   async cleanUp(now: Date): Promise<ZeusCronOutcome> {
     await this.warnDeletions(now);
     const { deleted, failed } = await this.demos.removeExpired(now);
+    // Its own failures are logged and never this job's: the mail app is another server (PFA-351).
+    await this.mailboxes.repair(now);
     if (deleted > 0) {
       this.logger.info(
         { "event.category": "iam", "event.action": "demo-account-expired", count: deleted },

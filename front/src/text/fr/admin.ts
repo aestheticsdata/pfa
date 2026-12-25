@@ -100,6 +100,7 @@ const admin = {
   toasts: {
     linkCopied: "Lien copié",
     loginCopied: "Identifiant copié",
+    addressCopied: "Adresse copiée",
     passwordCopied: "Mot de passe copié",
     messageCopied: "Message copié",
     copyFailed: "Copie impossible : sélectionner le texte à la main.",
@@ -167,6 +168,16 @@ const admin = {
       "Compte créé avant que le mot de passe soit conservé : en générer un nouveau pour pouvoir le partager. Le lien continue de fonctionner.",
     renewed: "Nouveau mot de passe généré : l'ancien ne fonctionne plus.",
   },
+  mailbox: {
+    title: "Boîte mail",
+    link: "Lien de la boîte mail",
+    address: "Adresse",
+    password: "Mot de passe de la boîte mail",
+    none: "Pas encore de boîte mail pour ce compte.",
+    request: "Obtenir une boîte mail",
+    requesting: "Demande en cours…",
+    failed: "La boîte mail n'a pas pu être obtenue. Réessayer plus tard.",
+  },
   result: {
     ready: (name: string) => `Lien prêt pour « ${name} »`,
     validity: "Valide jusqu'à la suppression du compte",
@@ -175,8 +186,12 @@ const admin = {
     login: "Identifiant",
     password: "Mot de passe",
     passwordAgain: "Le lien et les identifiants restent copiables depuis la liste.",
-    message: ({ url, login, password, duration }: DemoShareMessage) =>
-      `Accès de démo à PFA : ${url}\nOu identifiant ${login} / mot de passe ${password}.\nLe compte est prérempli avec des données d'exemple et supprimé ${duration} après la première connexion.`,
+    message: ({ url, login, password, duration, mailbox }: DemoShareMessage) =>
+      `Accès de démo à PFA : ${url}\nOu identifiant ${login} / mot de passe ${password}.\nLe compte est prérempli avec des données d'exemple et supprimé ${duration} après la première connexion.${
+        mailbox
+          ? `\n\nSa boîte mail : ${mailbox.url}\nOu adresse ${mailbox.address} / mot de passe ${mailbox.password}.`
+          : ""
+      }`,
   },
 };
 

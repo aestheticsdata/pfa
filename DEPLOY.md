@@ -86,6 +86,24 @@ simply absent and health reports `version: null` — nothing breaks, the UI show
 | `COOKIE_SECURE` | If the site is **HTTP** (no SSL), set `COOKIE_SECURE=false` so the cookie can be set |
 | `SESSION_SECRET` | Secret for signing the session |
 
+### Mailboxes of the demo accounts (PFA-351)
+
+Optional: without these settings the API behaves as before, and the admin says nothing of a mailbox.
+All seven go together; a partial set stops the start-up and names what is missing.
+
+| Variable | Description |
+|----------|-------------|
+| `POSTWELL_URL` | Postwell's public address (`https://…`), without a path |
+| `POSTWELL_API_KEY` | PFA's key, from Postwell's administration |
+| `POSTWELL_SMTP_HOST`, `POSTWELL_SMTP_PORT` | Postwell's mail port, as PFA's server reaches it. No TLS there: private network only, never the internet |
+| `POSTWELL_SMTP_LOGIN`, `POSTWELL_SMTP_PASSWORD` | PFA's SMTP credentials, from the same place |
+| `MAIL_FROM` | The address the welcome email comes from |
+
+`FRONTEND_URL` must be the site's real address: the email's demo link starts with it.
+
+Migration `17_demo_mailbox` (nullable columns) is applied by hand **before** the merge, whether the
+settings are there or not: the new API reads those columns. The previous version ignores them.
+
 ## If It Works in Dev but Not in Prod
 
 1. **Check the cookie in DevTools**: Network tab → POST `/api/users` (login) request → Response Headers → is `Set-Cookie` present?

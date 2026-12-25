@@ -7,6 +7,7 @@ import {
   DemoAccountSchema,
   DemoCredentialsSchema,
   DemoLinkSchema,
+  DemoMailboxSchema,
   GeneratedDemoAccountSchema,
 } from "@src/schemas/demoAccounts";
 import { parseResponse } from "@src/schemas/parseResponse";
@@ -14,7 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { DemoAccountFields } from "@components/admin/interfaces/demoAccountTypes";
 import type { ApiError } from "@helpers/http";
-import type { DemoAccount, DemoCredentials, GeneratedDemoAccount } from "@src/schemas/demoAccounts";
+import type { DemoAccount, DemoCredentials, DemoMailbox, GeneratedDemoAccount } from "@src/schemas/demoAccounts";
 
 /** What an edit sends: the account and its new fields. */
 interface DemoAccountEdit {
@@ -76,7 +77,17 @@ const useDemoAccounts = () => {
     onError: () => {},
   });
 
-  return { list, generate, update, remove, fetchLink, renewPassword };
+  /** The mailbox of an account that has none yet (PFA-351). */
+  const requestMailbox = useMutation<DemoMailbox, ApiError, string>({
+    mutationFn: async (id) => {
+      const response = await privateRequest(`/admin/demo-accounts/${id}/mailbox`, { method: "POST" });
+      return parseResponse(DemoMailboxSchema, response.data, "/admin/demo-accounts/:id/mailbox");
+    },
+    onSuccess: invalidate,
+    onError: () => {},
+  });
+
+  return { list, generate, update, remove, fetchLink, renewPassword, requestMailbox };
 };
 
 export default useDemoAccounts;

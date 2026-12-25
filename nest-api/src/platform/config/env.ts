@@ -87,6 +87,25 @@ export const env = {
   get adminEmail(): string | undefined {
     return process.env.ADMIN_EMAIL;
   },
+  /**
+   * The mail app that gives each demo account its mailbox (PFA-351); null when it is not connected.
+   * `env.validation.ts` refuses a partial set.
+   */
+  get postwell() {
+    const url = process.env.POSTWELL_URL;
+    if (!url) return null;
+    return {
+      url,
+      apiKey: process.env.POSTWELL_API_KEY ?? "",
+      mailFrom: process.env.MAIL_FROM ?? "",
+      smtp: {
+        host: process.env.POSTWELL_SMTP_HOST ?? "",
+        port: Number(process.env.POSTWELL_SMTP_PORT),
+        login: process.env.POSTWELL_SMTP_LOGIN ?? "",
+        password: process.env.POSTWELL_SMTP_PASSWORD ?? "",
+      },
+    };
+  },
   get sshBackup() {
     return {
       host: process.env.PFA_BACKUP_SERVER_IP ?? "",
