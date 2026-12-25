@@ -5,8 +5,10 @@ import type {
   DemoAccountListing,
   DemoAccountView,
   DemoCredentials,
+  GeneratedDemoAccount,
 } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type { DemoActivityView } from "@contexts/identity/domain/interfaces/demoActivityTypes";
+import type { DemoMailboxView } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
 import { DemoAccountFieldsDto } from "@contexts/identity/interface/dto/demo-account-fields.dto";
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
 import { CsrfGuard } from "@contexts/identity/interface/guards/csrf.guard";
@@ -36,15 +38,13 @@ export class AdminDemoAccountsController {
   @Post()
   @UseGuards(CsrfGuard)
   @HttpCode(HttpStatus.CREATED)
-  async generate(
-    @Body() dto: DemoAccountFieldsDto,
-  ): Promise<{ account: DemoAccountView; path: string; login: string; password: string }> {
-    const { account, token, login, password } = await this.demos.generate(dto);
+  async generate(@Body() dto: DemoAccountFieldsDto): Promise<Omit<GeneratedDemoAccount, "token"> & { path: string }> {
+    const { token, ...generated } = await this.demos.generate(dto);
     this.logger.info(
-      { "event.category": "iam", "event.action": "demo-account-created", "user.name": login },
+      { "event.category": "iam", "event.action": "demo-account-created", "user.name": generated.login },
       "demo account created",
     );
-    return { account, path: demoLinkPath(token), login, password };
+    return { ...generated, path: demoLinkPath(token) };
   }
 
   @Patch(":id")
@@ -89,6 +89,19 @@ export class AdminDemoAccountsController {
       "demo account password reset",
     );
     return credentials;
+  }
+
+  /** The mailbox of an account that has none yet (PFA-351); nothing of it is logged. */
+  @Post(":id/mailbox")
+  @UseGuards(CsrfGuard)
+  @HttpCode(HttpStatus.OK)
+  async requestMailbox(@Param("id") id: string): Promise<DemoMailboxView> {
+    const mailbox = await this.demos.requestMailbox(id);
+    this.logger.info(
+      { "event.category": "iam", "event.action": "demo-mailbox-obtained", "demo.id": id },
+      "demo account mailbox obtained",
+    );
+    return mailbox;
   }
 
   /** What the visitor did, oldest first, and the images it sent (PFA-339). */

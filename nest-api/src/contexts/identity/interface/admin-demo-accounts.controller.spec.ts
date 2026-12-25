@@ -17,6 +17,7 @@ describe("AdminDemoAccountsController", () => {
     expect(guardsOf(prototype.generate)).toEqual([CsrfGuard]);
     expect(guardsOf(prototype.update)).toEqual([CsrfGuard]);
     expect(guardsOf(prototype.remove)).toEqual([CsrfGuard]);
+    expect(guardsOf(prototype.requestMailbox)).toEqual([CsrfGuard]);
   });
 
   it("returns the link as the front's /demo page, and logs the creation without the password or token", async () => {
@@ -37,5 +38,14 @@ describe("AdminDemoAccountsController", () => {
     const logged = JSON.stringify((logger.info as jest.Mock).mock.calls);
     expect(logged).not.toContain("Secret-Passw-ord12-34567");
     expect(logged).not.toContain("tok3n-value");
+  });
+
+  it("returns a mailbox asked for again, and logs nothing of it (PFA-351)", async () => {
+    const logger = { info: jest.fn() } as unknown as PinoLogger;
+    const mailbox = { address: "a@mail.test", url: "https://mail.test/demo#t", password: "Secret-Passw" };
+    const demos = { requestMailbox: jest.fn().mockResolvedValue(mailbox) } as unknown as DemoAccountsService;
+    const controller = new AdminDemoAccountsController(demos, {} as DemoActivityService, logger);
+    expect(await controller.requestMailbox("d1")).toEqual(mailbox);
+    expect(JSON.stringify((logger.info as jest.Mock).mock.calls)).not.toMatch(/mail\.test|Secret/);
   });
 });

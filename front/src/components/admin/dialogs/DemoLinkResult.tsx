@@ -1,8 +1,10 @@
 "use client";
 
 import CopyField from "@components/admin/dialogs/CopyField";
+import DemoMailboxFields from "@components/admin/dialogs/DemoMailboxFields";
 import { demoLinkUrl, formatHours } from "@components/admin/helpers/demoAccountDisplay";
 import useCopyToClipboard from "@components/admin/hooks/useCopyToClipboard";
+import useDemoMailbox from "@components/admin/hooks/useDemoMailbox";
 import { Button } from "@components/ui/button";
 import { DialogFooter } from "@components/ui/dialog";
 import useTranslations from "@i18n/useTranslations";
@@ -19,17 +21,20 @@ interface DemoLinkResultProps {
 /**
  * The generated account (PFA-337, screen 03): the link in one click, the login and the password,
  * each with its copy button, and the whole message ready to paste; all can be copied again later (PFA-343).
+ * Its mailbox comes with them, or the button to ask for it (PFA-351).
  */
 const DemoLinkResult = ({ generated, name, onDone }: DemoLinkResultProps) => {
   const text = useTranslations("admin");
   const copy = useCopyToClipboard();
   const { login, password, account } = generated;
+  const demoMailbox = useDemoMailbox({ accountId: account.id, mailbox: generated.mailbox });
   const url = demoLinkUrl(generated.path);
   const message = text.result.message({
     url,
     login,
     password,
     duration: formatHours(account.lifetimeHours, text.duration),
+    mailbox: demoMailbox.mailbox,
   });
 
   return (
@@ -73,6 +78,11 @@ const DemoLinkResult = ({ generated, name, onDone }: DemoLinkResultProps) => {
             copied={text.toasts.passwordCopied}
           />
         </div>
+
+        <DemoMailboxFields
+          id="demo-result-mailbox"
+          demoMailbox={demoMailbox}
+        />
 
         <p className="flex items-start gap-2.5 rounded-md bg-surface-hi px-3.5 py-3 text-xs text-ink-3">
           <Info className="mt-px size-3.5 shrink-0 text-exc" />

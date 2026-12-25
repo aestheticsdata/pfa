@@ -10,7 +10,7 @@ export abstract class DemoSecrets {
   /** The token back from its cipher; null when it cannot be read (the key changed). */
   abstract revealToken(tokenCipher: string): string | null;
   abstract newPassword(): string;
-  /** The password sealed like the token (PFA-343), so the admin can copy it again. */
+  /** The password sealed like the token (PFA-343), so the admin can copy it again. Also seals its mailbox's link and password (PFA-351). */
   abstract sealPassword(password: string): string;
   /** The password back from its cipher; null when it cannot be read (the key changed). */
   abstract revealPassword(passwordCipher: string): string | null;

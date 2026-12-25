@@ -1,15 +1,19 @@
 import { Account } from "@contexts/identity/domain/account";
 import { DemoAccount } from "@contexts/identity/domain/demo-account";
+import { MAILBOX_KEPT } from "@contexts/identity/domain/demo-mailbox";
 import type {
   DemoLinkSecret,
   DemoPasswordSecret,
   DemoProvisioning,
 } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { KeptMailbox, MailboxKept } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
 import { DemoSecrets } from "@contexts/identity/domain/ports/demo-secrets";
 import { ROLE } from "@contexts/identity/domain/role";
 import { NotADemoAccount } from "@contexts/identity/infrastructure/prisma-demo-account.repository";
 import type { InMemoryAccountRepository } from "@contexts/identity/infrastructure/testing/in-memory-accounts";
+
+const NO_MAILBOX_DETAILS = { address: null, login: null, linkCipher: null, passwordCipher: null, endsAt: null };
 
 /** A driven adapter for unit tests (PFA-337): demo rows in memory; provisioning adds the account. */
 export class InMemoryDemoAccountRepository extends DemoAccountRepository {
@@ -81,6 +85,7 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
       tokenCipher: "",
       passwordCipher: null,
       tokenHash: `erased:${id}`,
+      mailbox: state.mailbox && { ...NO_MAILBOX_DETAILS, id: state.mailbox.id },
     });
     return userId;
   }
@@ -98,6 +103,24 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
     const at = this.accounts.accounts.findIndex((account) => account.snapshot().id === userId);
     this.accounts.accounts[at] = Account.restore({ ...user.snapshot(), passwordHash });
     this.rows[index] = DemoAccount.restore({ ...state, passwordCipher });
+  }
+
+  async keepMailbox(id: string, mailbox: KeptMailbox): Promise<MailboxKept> {
+    const index = this.rows.findIndex((row) => row.id === id);
+    const state = this.rows[index].snapshot();
+    const isDeleted = state.deletedAt !== null;
+    this.rows[index] = DemoAccount.restore({
+      ...state,
+      mailbox: isDeleted ? { ...NO_MAILBOX_DETAILS, id: mailbox.id } : mailbox,
+    });
+    if (isDeleted) return MAILBOX_KEPT.accountDeleted;
+    return state.mailbox ? MAILBOX_KEPT.again : MAILBOX_KEPT.first;
+  }
+
+  async forgetMailbox(id: string, mailboxId: string): Promise<void> {
+    const index = this.rows.findIndex((row) => row.id === id);
+    const state = this.rows[index].snapshot();
+    if (state.mailbox?.id === mailboxId) this.rows[index] = DemoAccount.restore({ ...state, mailbox: null });
   }
 
   async markFirstUse(id: string, at: Date): Promise<void> {

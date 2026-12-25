@@ -39,4 +39,33 @@ describe("validate (environment)", () => {
     expect(() => validate({ ...base, COOKIE_SECURE: "yes" })).toThrow(/COOKIE_SECURE/);
     expect(() => validate({ ...base, DATABASE_URL: "localhost:3306" })).toThrow(/DATABASE_URL/);
   });
+
+  describe("mail app (PFA-351)", () => {
+    const mail = {
+      POSTWELL_URL: "https://mail.test",
+      POSTWELL_API_KEY: "key",
+      POSTWELL_SMTP_HOST: "192.0.2.20",
+      POSTWELL_SMTP_PORT: "2525",
+      POSTWELL_SMTP_LOGIN: "pfa",
+      POSTWELL_SMTP_PASSWORD: "smtp-secret",
+      MAIL_FROM: "demo@pfa.test",
+    };
+    const none = Object.fromEntries(Object.keys(mail).map((name) => [name, ""]));
+
+    it("accepts all the settings, or none, or all empty", () => {
+      for (const settings of [mail, {}, none]) expect(() => validate({ ...base, ...settings })).not.toThrow();
+    });
+
+    it.each(Object.keys(mail))("names %s when it alone is missing or empty", (name) => {
+      for (const value of [undefined, ""]) {
+        expect(() => validate({ ...base, ...mail, [name]: value })).toThrow(new RegExp(`${name}: .*all together`));
+      }
+    });
+
+    it("refuses a malformed one, without repeating any value", () => {
+      const wrong = { ...mail, POSTWELL_URL: "mail.test", POSTWELL_SMTP_PORT: "70000" };
+      expect(() => validate({ ...base, ...wrong })).toThrow(/POSTWELL_URL[\s\S]*POSTWELL_SMTP_PORT/);
+      expect(() => validate({ ...base, ...wrong })).not.toThrow(/smtp-secret/);
+    });
+  });
 });

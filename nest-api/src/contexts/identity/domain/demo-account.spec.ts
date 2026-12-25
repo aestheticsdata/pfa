@@ -17,6 +17,7 @@ const create = (fields: DemoAccountPatch = {}) =>
     createdAt: CREATED,
     firstUsedAt: null,
     deletedAt: null,
+    mailbox: null,
   });
 
 /** PFA-337 — a demo account's lifetime, status and what each side may see of it. */
@@ -95,6 +96,13 @@ describe("DemoAccount", () => {
       demo.update({ recipientName: null, notes: "sent on LinkedIn" });
       expect(demo.view(CREATED)).toMatchObject({ label: "Acme", recipientName: null, notes: "sent on LinkedIn" });
     });
+  });
+
+  it("never shows its mailbox to the admin's view, nor to the account (PFA-351)", () => {
+    const mailbox = { id: "m", address: "a@mail.test", login: "a", linkCipher: "l", passwordCipher: "p", endsAt: null };
+    const demo = DemoAccount.restore({ ...create().snapshot(), mailbox });
+    expect(demo.view(CREATED)).not.toHaveProperty("mailbox");
+    expect(demo.selfView()).not.toHaveProperty("mailbox");
   });
 
   it("never shows the token's hash or cipher to the admin, nor anything of the recipient to the account", () => {

@@ -1,3 +1,4 @@
+import { isMailboxEndStale, mailboxEnd } from "@contexts/identity/domain/demo-mailbox";
 import { InvalidDemoLifetime } from "@contexts/identity/domain/identity-errors";
 import type {
   DemoAccountPatch,
@@ -121,6 +122,22 @@ export class DemoAccount {
     return this.status(now) === DEMO_STATUS.expired;
   }
 
+  /** When its mailbox has to end (PFA-351). */
+  mailboxEnd(now: Date): Date {
+    return mailboxEnd(this.deletesAt(), now);
+  }
+
+  /** The mailbox host was told another end than the account's. */
+  isMailboxEndStale(now: Date): boolean {
+    const { mailbox } = this.state;
+    return mailbox !== null && this.isUsable(now) && isMailboxEndStale(mailbox.endsAt, this.mailboxEnd(now), now);
+  }
+
+  /** The mailbox that outlived this deleted account; null for a live one. */
+  mailboxToRemove(): string | null {
+    return this.state.deletedAt ? (this.state.mailbox?.id ?? null) : null;
+  }
+
   /** The account and its data are gone (PFA-340): the row stays, without its account, for the list. */
   markDeleted(at: Date): void {
     this.state = { ...this.state, userId: null, deletedAt: this.state.deletedAt ?? at };
@@ -144,7 +161,14 @@ export class DemoAccount {
   }
 
   view(now: Date): DemoAccountView {
-    const { tokenHash: _hash, tokenCipher: _cipher, passwordCipher: _password, userId: _user, ...rest } = this.state;
+    const {
+      tokenHash: _hash,
+      tokenCipher: _cipher,
+      passwordCipher: _password,
+      userId: _user,
+      mailbox: _mailbox,
+      ...rest
+    } = this.state;
     const status = this.status(now);
     return { ...rest, status, deletesAt: status === DEMO_STATUS.deleted ? null : this.deletesAt() };
   }

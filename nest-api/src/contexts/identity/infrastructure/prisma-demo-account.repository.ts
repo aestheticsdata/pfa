@@ -1,11 +1,13 @@
 import { randomBytes } from "node:crypto";
 import type { Account } from "@contexts/identity/domain/account";
 import { DemoAccount } from "@contexts/identity/domain/demo-account";
+import { MAILBOX_KEPT } from "@contexts/identity/domain/demo-mailbox";
 import type {
   DemoAccountState,
   DemoPasswordSecret,
   DemoProvisioning,
 } from "@contexts/identity/domain/interfaces/demoAccountTypes";
+import type { KeptMailbox, MailboxKept } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
 import { ROLE } from "@contexts/identity/domain/role";
 import {
@@ -28,6 +30,27 @@ import { Injectable } from "@nestjs/common";
 const PROVISION_TIMEOUT_MS = 30_000;
 const SPENDINGS_PER_INSERT = 500;
 
+const toMailbox = (row: DemoAccounts): KeptMailbox | null =>
+  row.mailboxID
+    ? {
+        id: row.mailboxID,
+        address: row.mailboxAddress,
+        login: row.mailboxLogin,
+        linkCipher: row.mailboxLinkCipher,
+        passwordCipher: row.mailboxPasswordCipher,
+        endsAt: row.mailboxEndsAt,
+      }
+    : null;
+
+/** Everything of a mailbox but its id. */
+const NO_MAILBOX_DETAILS = {
+  mailboxAddress: null,
+  mailboxLogin: null,
+  mailboxLinkCipher: null,
+  mailboxPasswordCipher: null,
+  mailboxEndsAt: null,
+};
+
 const toDemo = (row: DemoAccounts) =>
   DemoAccount.restore({
     id: row.ID,
@@ -45,8 +68,10 @@ const toDemo = (row: DemoAccounts) =>
     createdAt: row.createdAt,
     firstUsedAt: row.firstUsedAt,
     deletedAt: row.deletedAt,
+    mailbox: toMailbox(row),
   });
 
+/** A new row: an account has no mailbox yet when it is created (PFA-351). */
 const toRow = (state: DemoAccountState) => ({
   ID: state.id,
   number: state.number,
@@ -261,12 +286,14 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
       await tx.demoAccounts.update({
         where: { ID: id },
         // The link is forgotten too: no cipher to reveal, and a hash no token was ever made for.
+        // Of its mailbox only the id stays, until the mailbox itself is deleted (PFA-351).
         data: {
           userID: null,
           deletedAt: row.deletedAt ?? at,
           tokenCipher: "",
           passwordCipher: null,
           tokenHash: randomBytes(32).toString("hex"),
+          ...NO_MAILBOX_DETAILS,
         },
       });
       return userId;
@@ -283,6 +310,38 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
       const updated = await tx.users.updateMany({ where: demoUserWhere(row.userID), data: { password: passwordHash } });
       if (updated.count !== 1) throw new NotADemoAccount(row.userID);
       await tx.demoAccounts.update({ where: { ID: id }, data: { passwordCipher } });
+    });
+  }
+
+  /** Under the row's lock, so a deletion at the same moment is either seen here or sees the mailbox. */
+  async keepMailbox(id: string, mailbox: KeptMailbox): Promise<MailboxKept> {
+    return this.uow.run(async () => {
+      const tx = this.uow.db;
+      await this.uow.lock(Prisma.sql`SELECT ID FROM DemoAccounts WHERE ID = ${id} FOR UPDATE`);
+      const row = await tx.demoAccounts.findUniqueOrThrow({ where: { ID: id } });
+      if (row.deletedAt) {
+        await tx.demoAccounts.update({ where: { ID: id }, data: { mailboxID: mailbox.id } });
+        return MAILBOX_KEPT.accountDeleted;
+      }
+      await tx.demoAccounts.update({
+        where: { ID: id },
+        data: {
+          mailboxID: mailbox.id,
+          mailboxAddress: mailbox.address,
+          mailboxLogin: mailbox.login,
+          mailboxLinkCipher: mailbox.linkCipher,
+          mailboxPasswordCipher: mailbox.passwordCipher,
+          mailboxEndsAt: mailbox.endsAt,
+        },
+      });
+      return row.mailboxID ? MAILBOX_KEPT.again : MAILBOX_KEPT.first;
+    });
+  }
+
+  async forgetMailbox(id: string, mailboxId: string): Promise<void> {
+    await this.prisma.demoAccounts.updateMany({
+      where: { ID: id, mailboxID: mailboxId },
+      data: { mailboxID: null, ...NO_MAILBOX_DETAILS },
     });
   }
 

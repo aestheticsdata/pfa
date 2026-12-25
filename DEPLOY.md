@@ -86,6 +86,30 @@ simply absent and health reports `version: null` — nothing breaks, the UI show
 | `COOKIE_SECURE` | If the site is **HTTP** (no SSL), set `COOKIE_SECURE=false` so the cookie can be set |
 | `SESSION_SECRET` | Secret for signing the session |
 
+### Mailboxes of the demo accounts (PFA-351)
+
+Optional: without these settings the API behaves as before, and the admin says nothing of a mailbox.
+All seven go together; a partial set stops the start-up and names what is missing.
+
+| Variable | Description |
+|----------|-------------|
+| `POSTWELL_URL` | Postwell's public address (`https://…`), without a path |
+| `POSTWELL_API_KEY` | PFA's key, from Postwell's administration |
+| `POSTWELL_SMTP_HOST`, `POSTWELL_SMTP_PORT` | Postwell's mail port, as PFA's server reaches it. No TLS there: private network only, never the internet |
+| `POSTWELL_SMTP_LOGIN`, `POSTWELL_SMTP_PASSWORD` | PFA's SMTP credentials, from the same place |
+| `MAIL_FROM` | The address the welcome email comes from |
+
+`FRONTEND_URL` must be the site's real address: the email's demo link starts with it.
+
+PFA and Postwell are on two servers. The API goes over HTTPS. The mail port goes through an SSH tunnel, kept up
+by pm2 on PFA's server (`pfa-postwell-tunnel`, like `iknos-tunnel`): it listens on `127.0.0.1:9325`, so
+`POSTWELL_SMTP_HOST=127.0.0.1` and `POSTWELL_SMTP_PORT=9325`. Its own key (`~/.ssh/pfa-postwell-tunnel`) opens that
+one port on the other side, and no shell. With the tunnel down, only the welcome email is lost. To undo it:
+`pm2 delete pfa-postwell-tunnel && pm2 save`, then remove its line from Postwell's server `~/.ssh/authorized_keys`.
+
+Migration `17_demo_mailbox` (nullable columns) is applied by hand **before** the merge, whether the
+settings are there or not: the new API reads those columns. The previous version ignores them.
+
 ## If It Works in Dev but Not in Prod
 
 1. **Check the cookie in DevTools**: Network tab → POST `/api/users` (login) request → Response Headers → is `Set-Cookie` present?

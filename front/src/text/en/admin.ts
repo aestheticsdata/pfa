@@ -98,6 +98,7 @@ const admin: typeof frAdmin = {
   toasts: {
     linkCopied: "Link copied",
     loginCopied: "Login copied",
+    addressCopied: "Address copied",
     passwordCopied: "Password copied",
     messageCopied: "Message copied",
     copyFailed: "Copy failed: select the text by hand.",
@@ -163,6 +164,16 @@ const admin: typeof frAdmin = {
       "This account was made before passwords were kept: issue a new one to share it. The link keeps working.",
     renewed: "New password issued: the old one no longer works.",
   },
+  mailbox: {
+    title: "Mailbox",
+    link: "Mailbox link",
+    address: "Address",
+    password: "Mailbox password",
+    none: "No mailbox yet for this account.",
+    request: "Get a mailbox",
+    requesting: "Asking for it…",
+    failed: "The mailbox could not be obtained. Try again later.",
+  },
   result: {
     ready: (name: string) => `Link ready for “${name}”`,
     validity: "Valid until the account is deleted",
@@ -171,8 +182,10 @@ const admin: typeof frAdmin = {
     login: "Login",
     password: "Password",
     passwordAgain: "The link and the credentials can be copied again from the list.",
-    message: ({ url, login, password, duration }: DemoShareMessage) =>
-      `Demo access to PFA: ${url}\nOr login ${login} / password ${password}.\nThe account is pre-filled with sample data and deleted ${duration} after the first sign-in.`,
+    message: ({ url, login, password, duration, mailbox }: DemoShareMessage) =>
+      `Demo access to PFA: ${url}\nOr login ${login} / password ${password}.\nThe account is pre-filled with sample data and deleted ${duration} after the first sign-in.${
+        mailbox ? `\n\nIts mailbox: ${mailbox.url}\nOr address ${mailbox.address} / password ${mailbox.password}.` : ""
+      }`,
   },
 };
 

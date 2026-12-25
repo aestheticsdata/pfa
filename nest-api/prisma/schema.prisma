@@ -231,6 +231,15 @@ model DemoAccounts {
   // The last day the sample data covers: every demo sign-in tops it up to today, so no day a
   // recruiter opens is empty. Seeded rows are written by the API itself, never through a use case.
   seededThrough DateTime  @db.Date
+  // Its Postwell mailbox (PFA-351); all null without one. The link and the password are sealed like the
+  // account's own. A deletion wipes everything but the id, which stays until the mailbox is gone too.
+  mailboxID             String?   @db.Char(36)
+  mailboxAddress        String?   @db.VarChar(254)
+  mailboxLogin          String?   @db.VarChar(254)
+  mailboxLinkCipher     String?   @db.VarChar(512)
+  mailboxPasswordCipher String?   @db.VarChar(255)
+  // The end Postwell was last told: the cleanup job sends it again when it is no longer the right one.
+  mailboxEndsAt         DateTime? @db.DateTime(3)
 }
 
 // What a recruiter demo account has used of its quotas (PFA-338): one row per creation, edit,

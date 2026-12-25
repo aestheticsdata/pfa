@@ -1,6 +1,8 @@
 "use client";
 
 import CopyField from "@components/admin/dialogs/CopyField";
+import DemoMailboxFields from "@components/admin/dialogs/DemoMailboxFields";
+import useDemoMailbox from "@components/admin/hooks/useDemoMailbox";
 import useDemoShare from "@components/admin/hooks/useDemoShare";
 import useDemoAccounts from "@components/admin/services/useDemoAccounts";
 import { Button } from "@components/ui/button";
@@ -18,13 +20,14 @@ interface DemoCredentialsSectionProps {
 /**
  * The access in the edit dialog (PFA-343, PFA-344): the link, the login and the password in full,
  * each with its copy button, and the whole message. An account made before passwords were kept
- * gets a new one here; the link is untouched.
+ * gets a new one here; the link is untouched. Its mailbox is there too (PFA-351).
  */
 const DemoCredentialsSection = ({ account }: DemoCredentialsSectionProps) => {
   const text = useTranslations("admin");
   const { renewPassword } = useDemoAccounts();
   const [issued, setIssued] = useState<string | null>(null);
-  const share = useDemoShare(account, issued);
+  const demoMailbox = useDemoMailbox({ accountId: account.id, mailbox: account.mailbox });
+  const share = useDemoShare(account, { password: issued, mailbox: demoMailbox.mailbox });
 
   return (
     <section className="flex flex-col gap-4 border-b border-line-soft px-5.5 py-5.5">
@@ -80,6 +83,10 @@ const DemoCredentialsSection = ({ account }: DemoCredentialsSectionProps) => {
           {text.toasts.newPasswordFailed}
         </p>
       )}
+      <DemoMailboxFields
+        id="demo-edit-mailbox"
+        demoMailbox={demoMailbox}
+      />
       {share.password && (
         <Button
           type="button"

@@ -81,6 +81,13 @@ export class DemoLimitReached extends ConflictError {
   }
 }
 
+/** The mailbox could not be made (PFA-351): the mail app is silent, full, or not connected. Asking again may work. */
+export class DemoMailboxUnavailable extends ConflictError {
+  constructor() {
+    super("Demo mailbox unavailable", { code: "DEMO_MAILBOX_UNAVAILABLE" });
+  }
+}
+
 /**
  * A demo account used up one of its quotas (PFA-338). The body names it, so the front can say
  * which limit: `{ code, action, item, used, max }`.

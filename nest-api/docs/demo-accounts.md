@@ -135,6 +135,32 @@ reached is logged, the rows being gone already).
 A table added later that holds rows per user must be added to `deleteOwnedRows` in
 `prisma-demo-account.repository.ts`.
 
+## Mailbox (PFA-351)
+
+With the `POSTWELL_*` settings and `MAIL_FROM` (all or none, see `DEPLOY.md`), each account comes with a
+mailbox in Postwell, the owner's mail app. Without them nothing changes and no answer mentions one.
+
+- **Made after the account**, outside its transaction (`DemoMailboxesService.obtain`, 3 s at most). When
+  Postwell is silent, full (30 live demo mailboxes per app) or refuses, the account simply has none yet:
+  the creation's answer and the list carry `mailbox: null`, and `POST /api/admin/demo-accounts/:id/mailbox`
+  (admin, CSRF) asks again; 409 `{ code: "DEMO_MAILBOX_UNAVAILABLE" }` when it still fails. Asking twice
+  gives the same mailbox, so a lost answer costs nothing.
+- **Kept on the row** (`mailbox*` columns, migration `17_demo_mailbox`): the link and the password are
+  sealed like the account's own. The admin gets `{ address, url, password }`; the login is the address.
+- **What Postwell is told**: the demo row's id, the label (`PFA demo #<number>` without one), the
+  language and the end. Never the recipient's name, email or notes.
+- **Its end is the account's.** Sent again in the background after the first sign-in and after an edit.
+  Postwell takes 180 days at most, and an unused link never expires: the furthest end is then sent, and
+  moved on once a day. `mailboxEndsAt` is the end Postwell was last told.
+- **Deleted after the account**, by hand or by the job. The deletion wipes everything of the mailbox
+  but its id, which stays until Postwell confirms (404 included).
+- **Repair**: `DemoCleanupCron` ends with `DemoMailboxesService.repair`, which sends the ends that are
+  no longer right and tries the failed deletions again. Its failures are logged, never the job's.
+- **Welcome email**: once, when the first mailbox is kept, over SMTP and in the background: what PFA is,
+  the demo link, how long the account lasts. A failure is logged and not tried again.
+
+No address, link, login or password of a mailbox is ever logged.
+
 ## Activity log and notices (PFA-339)
 
 Every write use case reports what it did to the shared-kernel port `ActivityLog`
