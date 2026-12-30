@@ -1,4 +1,7 @@
 import { SshBackupConfig } from "@config/ssh-backup.config";
+import { errorCode } from "@infrastructure/zeus/error-code";
+import { ExternalCalls } from "@infrastructure/zeus/external-calls";
+import { EXTERNAL_API } from "@infrastructure/zeus/zeus-names";
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { SFTPWrapper } from "ssh2";
@@ -9,7 +12,10 @@ export class SshBackupService implements OnModuleDestroy {
   private readonly logger = new Logger(SshBackupService.name);
   private readonly config: SshBackupConfig;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly externalCalls: ExternalCalls,
+  ) {
     this.config = this.configService.getOrThrow<SshBackupConfig>("sshBackup");
   }
 
@@ -28,23 +34,19 @@ export class SshBackupService implements OnModuleDestroy {
   async copyFile(localPath: string, remotePath: string): Promise<void> {
     if (!this.config.enabled) return;
 
-    const sftp = await this.connect();
-    try {
+    await this.onServer(async (sftp) => {
       await this.ensureRemoteDir(sftp, remotePath);
       await new Promise<void>((resolve, reject) => {
         sftp.fastPut(localPath, remotePath, {}, (err) => (err ? reject(err) : resolve()));
       });
       this.logger.log(`Backup copy OK: ${remotePath}`);
-    } finally {
-      sftp.end();
-    }
+    });
   }
 
   async deleteFile(remotePath: string): Promise<void> {
     if (!this.config.enabled) return;
 
-    const sftp = await this.connect();
-    try {
+    await this.onServer(async (sftp) => {
       await new Promise<void>((resolve, reject) => {
         sftp.unlink(remotePath, (err) => {
           if (err && String((err as { code?: number | string }).code) === "2") {
@@ -56,9 +58,7 @@ export class SshBackupService implements OnModuleDestroy {
         });
       });
       this.logger.log(`Backup delete OK: ${remotePath}`);
-    } finally {
-      sftp.end();
-    }
+    });
   }
 
   /**
@@ -68,8 +68,7 @@ export class SshBackupService implements OnModuleDestroy {
   async deleteDirectory(remoteDir: string): Promise<void> {
     if (!this.config.enabled) return;
 
-    const sftp = await this.connect();
-    try {
+    await this.onServer(async (sftp) => {
       const names = await new Promise<string[]>((resolve, reject) => {
         sftp.readdir(remoteDir, (err, list) => {
           if (err && String((err as { code?: number | string }).code) === "2") {
@@ -90,19 +89,34 @@ export class SshBackupService implements OnModuleDestroy {
         );
       });
       this.logger.log(`Backup folder removed: ${remoteDir}`);
-    } finally {
-      sftp.end();
-    }
+    });
   }
 
   async fileExists(remotePath: string): Promise<boolean> {
-    const sftp = await this.connect();
-    try {
+    return this.onServer(async (sftp) => {
       return await new Promise<boolean>((resolve) => {
         sftp.stat(remotePath, (err) => resolve(!err));
       });
-    } finally {
-      sftp.end();
+    });
+  }
+
+  /** One visit to the backup server, counted for Zeus as one call (PFA-356). */
+  private async onServer<T>(work: (sftp: SFTPWrapper) => Promise<T>): Promise<T> {
+    const startedAt = new Date();
+    const record = (failure: string | null) =>
+      this.externalCalls.record({ api: EXTERNAL_API.receiptsBackup, startedAt, failure });
+    try {
+      const sftp = await this.connect();
+      try {
+        const result = await work(sftp);
+        record(null);
+        return result;
+      } finally {
+        sftp.end();
+      }
+    } catch (error) {
+      record(failureOf(error));
+      throw error;
     }
   }
 
@@ -160,4 +174,10 @@ export class SshBackupService implements OnModuleDestroy {
       });
     });
   }
+}
+
+/** SFTP numbers its refusals; the rest are the network's codes. */
+function failureOf(error: unknown): string {
+  const { code } = error as { code?: unknown };
+  return typeof code === "number" ? `SFTP ${code}` : errorCode(error);
 }

@@ -3,6 +3,8 @@ import { CLUSTER_MESSAGE, CRON_LEADER_ENV, SCALE_DECISION, SCALING } from "@clus
 import type { ClusterMessage, MetricsJson, WorkerExit } from "@cluster/interfaces/clusterTypes";
 import { decideScale } from "@cluster/scalingRules";
 import ecsFormat from "@elastic/ecs-pino-format";
+import { CallCounter } from "@infrastructure/zeus/call-counter";
+import { ZeusClient } from "@infrastructure/zeus/zeus-client";
 import pino from "pino";
 import { AggregatorRegistry, Gauge, Registry } from "prom-client";
 
@@ -30,6 +32,8 @@ class ClusterPrimary {
   private readonly retiring = new Set<number>();
   private readonly replies = new Map<number, (reply: Reply | null) => void>();
   private readonly registry = new Registry();
+  /** The workers' calls to outside services, counted here once for the whole API (PFA-356). */
+  private readonly externalCalls = new CallCounter(new ZeusClient((message) => logger.warn(message)));
   private leaderId: number | null = null;
   private lastChange = Date.now();
   private nextRequestId = 0;
@@ -61,6 +65,7 @@ class ClusterPrimary {
     cluster.on("exit", (worker, code, signal) => this.onExit(worker, { code, signal }));
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => this.stop());
 
+    this.externalCalls.start();
     this.fork();
     this.timer = setInterval(() => void this.sample(), SCALING.sampleMs);
     logger.info({ "cluster.max_workers": this.maxWorkers }, "API cluster started with 1 worker");
@@ -151,6 +156,9 @@ class ClusterPrimary {
           if (!worker.isDead()) worker.send({ type: CLUSTER_MESSAGE.metricsText, id: message.id, text });
         });
         return;
+      case CLUSTER_MESSAGE.externalCall:
+        this.externalCalls.add(message.call);
+        return;
       default:
         return;
     }
@@ -179,7 +187,7 @@ class ClusterPrimary {
     const retired = this.retiring.delete(worker.id);
 
     if (this.stopping) {
-      if (Object.values(cluster.workers ?? {}).every((other) => !other || other.isDead())) process.exit(0);
+      if (Object.values(cluster.workers ?? {}).every((other) => !other || other.isDead())) void this.leave();
       return;
     }
     if (retired) return;
@@ -196,12 +204,18 @@ class ClusterPrimary {
     this.stopping = true;
     if (this.timer) clearInterval(this.timer);
     const workers = Object.values(cluster.workers ?? {}).filter((worker): worker is Worker => !!worker);
-    if (workers.length === 0) process.exit(0);
+    if (workers.length === 0) void this.leave();
     // Once each: pm2 runs this app with `treekill: false`, so the workers hear it from here only —
     // a second SIGINT while Nest drains would kill the worker mid-request.
     for (const worker of workers) {
       if (!this.retiring.has(worker.id)) worker.process.kill("SIGINT");
     }
+  }
+
+  /** The last calls' count goes out first: two seconds at most. */
+  private async leave(): Promise<void> {
+    await this.externalCalls.stop();
+    process.exit(0);
   }
 }
 

@@ -15,7 +15,8 @@ export const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "
 
 const DEFAULT_REDIS_URL = "redis://localhost:6379";
 const DEFAULT_FRONTEND_URL = "http://localhost:3000";
-const DEFAULT_ZEUS_INGEST_URL = "http://127.0.0.1:6600/api/cron-runs";
+/** PFA's name in Zeus's registry. */
+const DEFAULT_ZEUS_APP_NAME = "pfa";
 
 /**
  * The one place the API reads its environment (PFA-264): typed, with each default written once.
@@ -114,11 +115,12 @@ export const env = {
       invoicesPath: process.env.PFA_BACKUP_INVOICES_SERVER_PATH ?? "",
     };
   },
+  /** Without an address or a token, nothing is reported to Zeus. The address has no default: Zeus's rule. */
   get zeus() {
     return {
-      url: process.env.ZEUS_INGEST_URL ?? DEFAULT_ZEUS_INGEST_URL,
+      url: process.env.ZEUS_INGEST_URL,
       token: process.env.ZEUS_INGEST_TOKEN,
-      app: process.env.ZEUS_APP_NAME,
+      app: process.env.ZEUS_APP_NAME || DEFAULT_ZEUS_APP_NAME,
     };
   },
 };

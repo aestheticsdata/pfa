@@ -49,6 +49,7 @@
  */
 
 import { env } from "@config/env";
+import { errorCode } from "@infrastructure/zeus/error-code";
 
 const TIMEOUT_MS = 2000;
 
@@ -82,7 +83,7 @@ const report = async (body: Record<string, unknown>): Promise<void> => {
 
   // Unconfigured is a silent no-op, deliberately: an app should run identically on a laptop with
   // no Zeus in sight and on ks-b with one.
-  if (!token || !app) return;
+  if (!url || !token) return;
 
   try {
     await fetch(url, {
@@ -150,9 +151,8 @@ export const withZeusReport = async (
       timezone,
       status: "failed",
       startedAt: startedAt.toISOString(),
-      // 200 chars is the contract; a longer message would be rejected whole and the failure would
-      // go unrecorded — the one report it is least acceptable to lose.
-      summary: error instanceof Error ? error.message.slice(0, 200) : "unknown error",
+      // A code, never the message: a database error may quote the values it was given (PFA-356).
+      summary: errorCode(error),
     });
 
     // Rethrown unchanged: reporting observes the job, it does not handle it.

@@ -1,6 +1,9 @@
 import { env } from "@config/env";
 import type { MailboxRequest, OpenedMailbox } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
 import { MailboxHost } from "@contexts/identity/domain/ports/mailbox-host";
+import { errorCode } from "@infrastructure/zeus/error-code";
+import { ExternalCalls } from "@infrastructure/zeus/external-calls";
+import { EXTERNAL_API } from "@infrastructure/zeus/zeus-names";
 import { Injectable, Logger } from "@nestjs/common";
 import { plainToInstance } from "class-transformer";
 import { IsEmail, IsNotEmpty, IsString, IsUrl, IsUUID, MaxLength, validateSync } from "class-validator";
@@ -42,6 +45,8 @@ interface Question {
   /** What is asked, without identifiers, for the log. */
   name: string;
   body?: object;
+  /** Whether PFA can use the answer; one it cannot use is a failed call for Zeus. */
+  isExpected: (answer: Answer) => boolean;
 }
 
 interface Answer {
@@ -55,6 +60,10 @@ interface Answer {
 export class PostwellMailboxHost extends MailboxHost {
   private readonly logger = new Logger(PostwellMailboxHost.name);
 
+  constructor(private readonly externalCalls: ExternalCalls) {
+    super();
+  }
+
   isConnected(): boolean {
     return env.postwell !== null;
   }
@@ -65,15 +74,12 @@ export class PostwellMailboxHost extends MailboxHost {
       path: "/api/v1/demo-mailboxes",
       name: "open a demo mailbox",
       body: { ...request, endsAt: endsAt.toISOString() },
+      isExpected: ({ isDone, content }) => isDone && mailboxOf(content) !== null,
     });
     if (!answer?.isDone) return null;
-    const mailbox = plainToInstance(DemoMailboxAnswer, answer.content);
-    if (!(mailbox instanceof DemoMailboxAnswer) || validateSync(mailbox).length > 0) {
-      this.logger.warn("Postwell's answer is not a demo mailbox");
-      return null;
-    }
-    const { id, address, login, url, password } = mailbox;
-    return { id, address, login, url, password };
+    const mailbox = mailboxOf(answer.content);
+    if (!mailbox) this.logger.warn("Postwell's answer is not a demo mailbox");
+    return mailbox;
   }
 
   async remove(mailboxId: string): Promise<boolean> {
@@ -81,14 +87,16 @@ export class PostwellMailboxHost extends MailboxHost {
       method: HTTP_METHOD.delete,
       path: `/api/v1/mailboxes/${encodeURIComponent(mailboxId)}`,
       name: "delete a mailbox",
+      isExpected: isRemoved,
     });
-    return answer !== null && (answer.isDone || answer.status === NOT_FOUND);
+    return answer !== null && isRemoved(answer);
   }
 
   /** Null when Postwell did not answer. */
-  private async ask({ method, path, name, body }: Question): Promise<Answer | null> {
+  private async ask({ method, path, name, body, isExpected }: Question): Promise<Answer | null> {
     const settings = env.postwell;
     if (!settings) return null;
+    const startedAt = new Date();
     try {
       const response = await fetch(new URL(path, settings.url), {
         method,
@@ -104,12 +112,36 @@ export class PostwellMailboxHost extends MailboxHost {
       });
       const content = jsonOf(await response.text());
       if (!response.ok) this.logger.warn(`Postwell answered ${response.status}${codeOf(content)}: ${name}`);
-      return { status: response.status, isDone: response.ok, content };
-    } catch {
+      const answer = { status: response.status, isDone: response.ok, content };
+      this.record(startedAt, isExpected(answer) ? null : refusalOf(answer));
+      return answer;
+    } catch (error) {
+      this.record(startedAt, errorCode(error));
       this.logger.warn(`Postwell does not answer: ${name}`);
       return null;
     }
   }
+
+  private record(startedAt: Date, failure: string | null): void {
+    this.externalCalls.record({ api: EXTERNAL_API.postwell, startedAt, failure });
+  }
+}
+
+/** Only what is known of a demo mailbox; null when the content is not one. */
+function mailboxOf(content: unknown): OpenedMailbox | null {
+  const mailbox = plainToInstance(DemoMailboxAnswer, content);
+  if (!(mailbox instanceof DemoMailboxAnswer) || validateSync(mailbox).length > 0) return null;
+  const { id, address, login, url, password } = mailbox;
+  return { id, address, login, url, password };
+}
+
+/** A mailbox that no longer exists is removed all the same. */
+function isRemoved({ isDone, status }: Answer): boolean {
+  return isDone || status === NOT_FOUND;
+}
+
+function refusalOf({ isDone, status }: Answer): string {
+  return isDone ? "unusable answer" : `HTTP ${status}`;
 }
 
 function jsonOf(text: string): unknown {

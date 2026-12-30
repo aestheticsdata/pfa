@@ -110,6 +110,30 @@ one port on the other side, and no shell. With the tunnel down, only the welcome
 Migration `17_demo_mailbox` (nullable columns) is applied by hand **before** the merge, whether the
 settings are there or not: the new API reads those columns. The previous version ignores them.
 
+### Reports to Zeus (COS-422, PFA-356)
+
+The API tells Zeus, the fleet's console, about its scheduled job and its calls to other servers.
+
+| Kind | Name in Zeus | What it is | What is a failure |
+|------|--------------|------------|-------------------|
+| Cron | `demo-cleanup` | The end of the demo accounts, every ten minutes (`0 */10 * * * *`) | An account that could not be deleted, or an error |
+| Service | `postwell` | Postwell's API: the demo accounts' mailboxes | No answer, a refusal, or an answer PFA cannot use. Deleting a mailbox that is already gone is not one |
+| Service | `postwell-smtp` | The welcome email, through the tunnel | A message that was not taken |
+| Service | `receipts-backup` | The copy of the receipts on the backup server, over SFTP | A copy or a deletion that did not work. Deleting what is not there is not one |
+
+A failed call is told at once, ten a minute at most; the number of calls goes out every five minutes and
+at each stop. Only codes and statuses leave, never an address, a label or an amount. With several workers
+(PFA-312), the cluster's primary process counts for all of them.
+
+| Variable | Description |
+|----------|-------------|
+| `ZEUS_INGEST_URL` | `http://127.0.0.1:6600/api/cron-runs` on ks-b. No default: unset, nothing is reported |
+| `ZEUS_INGEST_TOKEN` | Zeus's own `ZEUS_INGEST_TOKEN`. Unset, nothing is reported |
+| `ZEUS_APP_NAME` | PFA's name in Zeus's registry; `pfa` when unset |
+
+They live in pm2's `ecosystem.config.js`, not in `nest-api/.env`, which the primary process does not read.
+All three are already there: a deploy is enough.
+
 ## If It Works in Dev but Not in Prod
 
 1. **Check the cookie in DevTools**: Network tab → POST `/api/users` (login) request → Response Headers → is `Set-Cookie` present?

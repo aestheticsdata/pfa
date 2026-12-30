@@ -16,6 +16,8 @@ export const CLUSTER_MESSAGE = {
   /** From a worker: "aggregate everyone's metrics for me", answered with `metricsText`. */
   metricsAsk: "pfa.cluster.metrics-ask",
   metricsText: "pfa.cluster.metrics-text",
+  /** From a worker: a call to an outside service has ended, and the primary counts it for Zeus (PFA-356). */
+  externalCall: "pfa.cluster.external-call",
 } as const;
 
 export const SCALE_DECISION = {

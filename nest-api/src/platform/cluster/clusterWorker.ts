@@ -2,6 +2,7 @@ import cluster from "node:cluster";
 import { performance } from "node:perf_hooks";
 import { CLUSTER_MESSAGE, CRON_LEADER_ENV } from "@cluster/clusterConstants";
 import type { ClusterMessage, MetricsSource } from "@cluster/interfaces/clusterTypes";
+import type { MeasuredCall } from "@infrastructure/zeus/interfaces/zeusTypes";
 
 /**
  * The worker's side of the cluster (PFA-312): answers the primary's load and metrics questions,
@@ -48,6 +49,13 @@ export function askClusterMetrics(): Promise<string | null> {
     });
     process.send?.({ type: CLUSTER_MESSAGE.metricsAsk, id } satisfies ClusterMessage);
   });
+}
+
+/** Hands an ended call to the primary, which counts for every worker. Lost, without a word, if the primary is gone. */
+export function tellExternalCall(call: MeasuredCall): void {
+  if (!process.connected) return;
+  // With a callback, a send that fails is given to it; without one, it is an error nobody catches.
+  process.send?.({ type: CLUSTER_MESSAGE.externalCall, call } satisfies ClusterMessage, () => undefined);
 }
 
 function settle(id: number, text: string | null): void {

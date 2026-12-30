@@ -117,7 +117,7 @@ class EnvironmentVariables {
   @IsNotEmpty()
   PFA_BACKUP_INVOICES_SERVER_PATH?: string;
 
-  /** Cron reporting (COS-422): all three or none; unset = a silent no-op. */
+  /** Reports to Zeus (COS-422, PFA-356): without the address or the token, a silent no-op; the name defaults to pfa. */
   @IsOptional()
   @IsUrl({ require_tld: false, require_protocol: true })
   ZEUS_INGEST_URL?: string;

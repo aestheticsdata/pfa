@@ -11,6 +11,7 @@ import { PrismaModule } from "@db/prisma.module";
 import { EventsModule } from "@infrastructure/events/events.module";
 import { AllExceptionsFilter, buildLoggerParams, TraceIdMiddleware } from "@infrastructure/logger";
 import { SshBackupModule } from "@infrastructure/ssh-backup/ssh-backup.module";
+import { ZeusModule } from "@infrastructure/zeus/zeus.module";
 import { MonitoringModule } from "@monitoring/monitoring.module";
 import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
@@ -30,6 +31,7 @@ import { LoggerModule } from "nestjs-pino";
     PrismaModule,
     EventsModule,
     MonitoringModule,
+    ZeusModule,
     IdentityModule,
     // Before the Spending context: its `/spendings/upload` routes must win over `/spendings/:id`.
     ReceiptReadingModule,
