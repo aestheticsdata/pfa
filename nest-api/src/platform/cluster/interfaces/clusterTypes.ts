@@ -1,4 +1,5 @@
 import type { CLUSTER_MESSAGE, SCALE_DECISION } from "@cluster/clusterConstants";
+import type { MeasuredCall } from "@infrastructure/zeus/interfaces/zeusTypes";
 import type { Registry } from "prom-client";
 
 export type ScaleDecision = (typeof SCALE_DECISION)[keyof typeof SCALE_DECISION];
@@ -46,10 +47,22 @@ export interface MetricsText {
   text: string;
 }
 
+export interface ExternalCallEnded {
+  type: typeof CLUSTER_MESSAGE.externalCall;
+  call: MeasuredCall;
+}
+
 /** One registry's series as JSON — what `AggregatorRegistry.aggregate` merges. */
 export type MetricsJson = Awaited<ReturnType<Registry["getMetricsAsJSON"]>>;
 
-export type ClusterMessage = LoadRequest | LoadReport | MetricsRequest | MetricsReport | MetricsAsk | MetricsText;
+export type ClusterMessage =
+  | LoadRequest
+  | LoadReport
+  | MetricsRequest
+  | MetricsReport
+  | MetricsAsk
+  | MetricsText
+  | ExternalCallEnded;
 
 /** A worker's own metrics, as JSON for the primary to merge with the others'. */
 export type MetricsSource = () => Promise<MetricsJson>;

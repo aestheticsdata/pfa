@@ -2,6 +2,9 @@ import { env } from "@config/env";
 import type { WelcomeRequest } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
 import { WelcomeMailer } from "@contexts/identity/domain/ports/welcome-mailer";
 import { writeWelcomeEmail } from "@contexts/identity/domain/welcome-email";
+import { errorCode } from "@infrastructure/zeus/error-code";
+import { ExternalCalls } from "@infrastructure/zeus/external-calls";
+import { EXTERNAL_API } from "@infrastructure/zeus/zeus-names";
 import { Injectable, Logger } from "@nestjs/common";
 import { createTransport } from "nodemailer";
 
@@ -13,6 +16,10 @@ const SENDER_NAME = "PFA";
 @Injectable()
 export class SmtpWelcomeMailer extends WelcomeMailer {
   private readonly logger = new Logger(SmtpWelcomeMailer.name);
+
+  constructor(private readonly externalCalls: ExternalCalls) {
+    super();
+  }
 
   async send({ demoAccountId, to, path, lifetimeHours, language }: WelcomeRequest): Promise<void> {
     const settings = env.postwell;
@@ -31,6 +38,7 @@ export class SmtpWelcomeMailer extends WelcomeMailer {
       disableFileAccess: true,
       disableUrlAccess: true,
     });
+    const startedAt = new Date();
     try {
       await transport.sendMail({
         from: { name: SENDER_NAME, address: mailFrom },
@@ -41,13 +49,20 @@ export class SmtpWelcomeMailer extends WelcomeMailer {
         headers: { "Auto-Submitted": "auto-generated" },
         ...writeWelcomeEmail({ url: new URL(path, env.frontendUrl).href, lifetimeHours, language }),
       });
+      this.record(startedAt, null);
     } catch (error) {
       // The server's words repeat the address: only its number is logged.
       const { responseCode } = error as { responseCode?: unknown };
-      const reply = typeof responseCode === "number" ? responseCode : "no answer";
+      const isReply = typeof responseCode === "number";
+      this.record(startedAt, isReply ? `SMTP ${responseCode}` : errorCode(error));
+      const reply = isReply ? responseCode : "no answer";
       this.logger.warn(`Welcome email of demo account ${demoAccountId} not sent: ${reply}`);
     } finally {
       transport.close();
     }
+  }
+
+  private record(startedAt: Date, failure: string | null): void {
+    this.externalCalls.record({ api: EXTERNAL_API.postwellSmtp, startedAt, failure });
   }
 }

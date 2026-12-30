@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { SshBackupConfig } from "@config/ssh-backup.config";
 import { SshBackupService } from "@infrastructure/ssh-backup/ssh-backup.service";
+import { ExternalCalls } from "@infrastructure/zeus/external-calls";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { Test, TestingModule } from "@nestjs/testing";
 
@@ -44,7 +45,7 @@ describe("SshBackupService (integration)", () => {
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [ConfigModule.forRoot()],
-      providers: [SshBackupService],
+      providers: [SshBackupService, { provide: ExternalCalls, useValue: { record: () => undefined } }],
     })
       .overrideProvider(ConfigService)
       .useValue({ getOrThrow: () => sshConfig })
