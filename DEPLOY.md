@@ -110,16 +110,44 @@ one port on the other side, and no shell. With the tunnel down, only the welcome
 Migration `17_demo_mailbox` (nullable columns) is applied by hand **before** the merge, whether the
 settings are there or not: the new API reads those columns. The previous version ignores them.
 
+### Telling Keepsake (PFA-358)
+
+Keepsake is the owner's registry of the accounts made in every app. Optional: without these two settings nobody is
+told, and nothing else changes. One without the other stops the start-up. They live in pm2's `ecosystem.config.js`.
+
+| Variable | Description |
+|----------|-------------|
+| `KEEPSAKE_URL` | Keepsake's public address (`https://…`), without a path |
+| `KEEPSAKE_KEY` | PFA's key, shown once by Keepsake |
+
+**By the owner**, from the laptop, for the first key and for each new one:
+
+1. In Keepsake: Apps, Connect an app, PFA. Copy the key.
+2. `deploy/provisionKeepsake.sh` asks for it without showing it, tries it, and writes both settings on ks-b.
+3. Make the API read it: `ssh ks-b 'cd /var/www/pfa && pm2 reload ecosystem.config.js --env production'`
+
+The API then sends by itself the demo accounts that are there, and gives a sign of life at each start and once a day.
+What changes while the settings are not there is sent when they are. `nest-api/deploy-api.sh` copies the laptop's own
+`nest-api/ecosystem.config.js` over the server's when there is one: after such a deploy, run steps 2 and 3 again.
+
+Migration `18_keepsake_news` (two columns with a default) is applied by hand **before** the merge, whether the settings
+are there or not: the new API reads and writes those columns. The previous version ignores them.
+
+To send every account again, for a Keepsake that lost them: `UPDATE DemoAccounts SET keepsakePending = true WHERE
+deletedAt IS NULL;`. It leaves within seconds.
+
 ### Reports to Zeus (COS-422, PFA-356)
 
-The API tells Zeus, the fleet's console, about its scheduled job and its calls to other servers.
+The API tells Zeus, the fleet's console, about its scheduled jobs and its calls to other servers.
 
 | Kind | Name in Zeus | What it is | What is a failure |
 |------|--------------|------------|-------------------|
 | Cron | `demo-cleanup` | The end of the demo accounts, every ten minutes (`0 */10 * * * *`) | An account that could not be deleted, or an error |
+| Cron | `keepsake-sign-of-life` | At each start and once a day (`0 0 * * *`, UTC), tried again an hour after a failure | Keepsake did not take it |
 | Service | `postwell` | Postwell's API: the demo accounts' mailboxes | No answer, a refusal, or an answer PFA cannot use. Deleting a mailbox that is already gone is not one |
 | Service | `postwell-smtp` | The welcome email, through the tunnel | A message that was not taken |
 | Service | `receipts-backup` | The copy of the receipts on the backup server, over SFTP | A copy or a deletion that did not work. Deleting what is not there is not one |
+| Service | `keepsake` | Keepsake's API: the news of the demo accounts, and the sign of life | No answer, or a refusal. Deleting an account it never heard of is not one |
 
 A failed call is told at once, ten a minute at most; the number of calls goes out every five minutes and
 at each stop. Only codes and statuses leave, never an address, a label or an amount. With several workers

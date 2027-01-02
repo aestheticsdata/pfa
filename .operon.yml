@@ -82,7 +82,7 @@ workflows:
             trap 'node scripts/ci-test-database.mjs drop' EXIT
             export TEST_DATABASE_URL="$(node scripts/ci-test-database.mjs create)"
             DATABASE_URL="$TEST_DATABASE_URL" pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
-            NODE_OPTIONS=--experimental-vm-modules pnpm exec jest --config ./test/jest-e2e.json 'test/(transactions|demo-quota-ledger)\.e2e'
+            NODE_OPTIONS=--experimental-vm-modules pnpm exec jest --config ./test/jest-e2e.json 'test/(transactions|demo-quota-ledger|keepsake-marks)\.e2e'
 
   # API first, then the front (chained). pfa's deploy scripts report to Zeus with Zeus's own
   # settings (/var/www/zeus/…), not pfa's: `zeus_ecosystem` / `zeus_env` say so. The API builds with

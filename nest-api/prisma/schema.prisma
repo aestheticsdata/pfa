@@ -240,6 +240,11 @@ model DemoAccounts {
   mailboxPasswordCipher String?   @db.VarChar(255)
   // The end Postwell was last told: the cleanup job sends it again when it is no longer the right one.
   mailboxEndsAt         DateTime? @db.DateTime(3)
+  // Keepsake, the owner's registry, still has to hear of this account as it is now (PFA-358). Set by the
+  // transaction of each change, taken off once Keepsake has the news.
+  keepsakePending       Boolean   @default(true)
+  // When it last changed for Keepsake; null for an account older than that, until its first news leaves.
+  keepsakeChangedAt     DateTime? @db.DateTime(3)
 }
 
 // What a recruiter demo account has used of its quotas (PFA-338): one row per creation, edit,

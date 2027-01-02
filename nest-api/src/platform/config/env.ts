@@ -107,6 +107,11 @@ export const env = {
       },
     };
   },
+  /** The owner's registry of accounts (PFA-358); null when it is not connected. `env.validation.ts` refuses one without the other. */
+  get keepsake() {
+    const url = process.env.KEEPSAKE_URL;
+    return url ? { url, key: process.env.KEEPSAKE_KEY ?? "" } : null;
+  },
   get sshBackup() {
     return {
       host: process.env.PFA_BACKUP_SERVER_IP ?? "",
