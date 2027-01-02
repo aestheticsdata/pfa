@@ -8,6 +8,8 @@ import type {
   DemoProvisioning,
 } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type { KeptMailbox, MailboxKept } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
+import type { WaitingNews } from "@contexts/identity/domain/interfaces/keepsakeTypes";
+import { nextMoment } from "@contexts/identity/domain/keepsake";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
 import { ROLE } from "@contexts/identity/domain/role";
 import {
@@ -88,6 +90,7 @@ const toRow = (state: DemoAccountState) => ({
   createdAt: state.createdAt,
   firstUsedAt: state.firstUsedAt,
   deletedAt: state.deletedAt,
+  keepsakeChangedAt: state.createdAt,
 });
 
 type SampleRows = ReturnType<typeof demoSampleData>;
@@ -256,9 +259,13 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
 
   async save(demo: DemoAccount): Promise<void> {
     const { label, recipientName, linkedinUrl, contactEmail, notes, lifetimeHours } = demo.snapshot();
-    await this.prisma.demoAccounts.update({
-      where: { ID: demo.id },
-      data: { label, recipientName, linkedinUrl, contactEmail, notes, lifetimeHours },
+    await this.uow.run(async () => {
+      await this.uow.lock(Prisma.sql`SELECT ID FROM DemoAccounts WHERE ID = ${demo.id} FOR UPDATE`);
+      await this.uow.db.demoAccounts.update({
+        where: { ID: demo.id },
+        data: { label, recipientName, linkedinUrl, contactEmail, notes, lifetimeHours },
+      });
+      await this.markChanged(demo.id);
     });
   }
 
@@ -296,6 +303,7 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
           ...NO_MAILBOX_DETAILS,
         },
       });
+      if (!row.deletedAt) await this.markChanged(id);
       return userId;
     });
   }
@@ -310,6 +318,7 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
       const updated = await tx.users.updateMany({ where: demoUserWhere(row.userID), data: { password: passwordHash } });
       if (updated.count !== 1) throw new NotADemoAccount(row.userID);
       await tx.demoAccounts.update({ where: { ID: id }, data: { passwordCipher } });
+      await this.markChanged(id);
     });
   }
 
@@ -334,6 +343,8 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
           mailboxEndsAt: mailbox.endsAt,
         },
       });
+      // Asked again, Postwell gives the same mailbox with the same secrets: only its end moved.
+      if (row.mailboxID !== mailbox.id) await this.markChanged(id);
       return row.mailboxID ? MAILBOX_KEPT.again : MAILBOX_KEPT.first;
     });
   }
@@ -346,6 +357,45 @@ export class PrismaDemoAccountRepository extends DemoAccountRepository {
   }
 
   async markFirstUse(id: string, at: Date): Promise<void> {
-    await this.prisma.demoAccounts.updateMany({ where: { ID: id, firstUsedAt: null }, data: { firstUsedAt: at } });
+    await this.uow.run(async () => {
+      const where = { ID: id, firstUsedAt: null };
+      const first = await this.uow.db.demoAccounts.updateMany({ where, data: { firstUsedAt: at } });
+      // The account has an end from now on.
+      if (first.count > 0) await this.markChanged(id);
+    });
+  }
+
+  async waitingNews(now: Date): Promise<WaitingNews[]> {
+    // Written before it is sent, so that each new try has the same moment.
+    await this.prisma.demoAccounts.updateMany({
+      where: { keepsakePending: true, keepsakeChangedAt: null },
+      data: { keepsakeChangedAt: now },
+    });
+    const rows = await this.prisma.demoAccounts.findMany({
+      where: { keepsakePending: true },
+      orderBy: { number: "asc" },
+    });
+    return rows.flatMap((row) =>
+      row.keepsakeChangedAt ? [{ demo: toDemo(row), changedAt: row.keepsakeChangedAt }] : [],
+    );
+  }
+
+  async newsSettled(id: string, changedAt: Date): Promise<void> {
+    await this.prisma.demoAccounts.updateMany({
+      where: { ID: id, keepsakeChangedAt: changedAt },
+      data: { keepsakePending: false },
+    });
+  }
+
+  /**
+   * Keepsake has to hear of this change (PFA-358). Called last in the change's own unit of work, which holds
+   * the row's lock: of two changes, the later moment is always the one that saw the other.
+   */
+  private async markChanged(id: string): Promise<void> {
+    const where = { ID: id };
+    const { demoAccounts } = this.uow.db;
+    const row = await demoAccounts.findUnique({ where, select: { keepsakeChangedAt: true } });
+    const keepsakeChangedAt = nextMoment(row?.keepsakeChangedAt ?? null, new Date());
+    await demoAccounts.update({ where, data: { keepsakePending: true, keepsakeChangedAt } });
   }
 }

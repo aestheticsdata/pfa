@@ -161,6 +161,24 @@ mailbox in Postwell, the owner's mail app. Without them nothing changes and no a
 
 No address, link, login or password of a mailbox is ever logged.
 
+## Keepsake (PFA-358)
+
+With `KEEPSAKE_URL` and `KEEPSAKE_KEY` (see `DEPLOY.md`), Keepsake, the owner's registry of accounts, hears of every demo
+account. They are the only accounts that the owner makes here: sign-ups and bots are never told, nor the admin's account.
+
+- **A mark, no queue.** A change that Keepsake shows sets `keepsakePending` and `keepsakeChangedAt` on the row, in its
+  own transaction (`markChanged` in `prisma-demo-account.repository.ts`): creation, edit, new password, first mailbox,
+  first sign-in (the end is known from then on), deletion by hand or by the job. A new write of the repository that
+  changes what is told must call it too.
+- **Sent by `KeepsakeCron`**, every 15 seconds on the cron-leader worker: the account is read again when it leaves, whole,
+  with `keepsakeChangedAt` as `happenedAt`, the same at each try. The mark goes only if nothing changed meanwhile.
+- **What is told**: the demo row's id, the name of the admin's list (label, else recipient, else the number), the login,
+  the dates, the password, the demo link and the mailbox. A secret that PFA cannot read is left out. Never the notes, the
+  contact address or the LinkedIn page. A deletion tells the id only.
+- **Refusals**: 400 and 413 are given up until the next change, and logged; 401 rests an hour, or until a sign of life is
+  taken; 429 rests as long as asked; anything else is tried later and later, 30 minutes at most, for ever. The waits are in
+  memory: a restart tries everything at once.
+
 ## Activity log and notices (PFA-339)
 
 Every write use case reports what it did to the shared-kernel port `ActivityLog`

@@ -12,4 +12,6 @@ export const EXTERNAL_API = {
   postwellSmtp: "postwell-smtp",
   /** The other server that keeps a copy of the receipts, over SFTP. */
   receiptsBackup: "receipts-backup",
+  /** The owner's registry of accounts, told about the demo accounts (PFA-358). */
+  keepsake: "keepsake",
 } as const;

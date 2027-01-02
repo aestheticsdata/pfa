@@ -68,4 +68,22 @@ describe("validate (environment)", () => {
       expect(() => validate({ ...base, ...wrong })).not.toThrow(/smtp-secret/);
     });
   });
+
+  describe("Keepsake (PFA-358)", () => {
+    const keepsake = { KEEPSAKE_URL: "https://keepsake.test", KEEPSAKE_KEY: "keepsake_secret" };
+
+    it("accepts both settings, or none, or both empty", () => {
+      for (const settings of [keepsake, {}, { KEEPSAKE_URL: "", KEEPSAKE_KEY: "" }]) {
+        expect(() => validate({ ...base, ...settings })).not.toThrow();
+      }
+    });
+
+    it.each(Object.keys(keepsake))("names %s when it alone is missing, and never repeats the key", (name) => {
+      for (const value of [undefined, ""]) {
+        const incomplete = { ...base, ...keepsake, [name]: value };
+        expect(() => validate(incomplete)).toThrow(new RegExp(`${name}: .*together`));
+        expect(() => validate(incomplete)).not.toThrow(/keepsake_secret/);
+      }
+    });
+  });
 });

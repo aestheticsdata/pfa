@@ -4,6 +4,7 @@ import { DemoAccountsService } from "@contexts/identity/application/demo-account
 import { DemoActivityService } from "@contexts/identity/application/demo-activity.service";
 import { DemoMailboxesService } from "@contexts/identity/application/demo-mailboxes.service";
 import { DemoQuotasService } from "@contexts/identity/application/demo-quotas.service";
+import { KeepsakeNewsService } from "@contexts/identity/application/keepsake-news.service";
 import { SignInFlowService } from "@contexts/identity/application/sign-in-flow.service";
 import { SyntheticAccountsService } from "@contexts/identity/application/synthetic-accounts.service";
 import { AccountRepository } from "@contexts/identity/domain/ports/account.repository";
@@ -15,6 +16,7 @@ import { DemoActivityRepository } from "@contexts/identity/domain/ports/demo-act
 import { DemoLinkThrottle } from "@contexts/identity/domain/ports/demo-link-throttle";
 import { DemoQuotaLedger } from "@contexts/identity/domain/ports/demo-quota-ledger";
 import { DemoSecrets } from "@contexts/identity/domain/ports/demo-secrets";
+import { Keepsake } from "@contexts/identity/domain/ports/keepsake";
 import { MailboxHost } from "@contexts/identity/domain/ports/mailbox-host";
 import { PasswordHasher } from "@contexts/identity/domain/ports/password-hasher";
 import { SessionRegistry } from "@contexts/identity/domain/ports/session-registry";
@@ -27,6 +29,7 @@ import {
   PrismaAccountPurger,
   RedisSessionRegistry,
 } from "@contexts/identity/infrastructure/identity-adapters";
+import { KeepsakeOverHttp } from "@contexts/identity/infrastructure/keepsake-over-http";
 import { LocalAccountFiles } from "@contexts/identity/infrastructure/local-account-files";
 import { PostwellMailboxHost } from "@contexts/identity/infrastructure/postwell-mailbox-host";
 import { PrismaAccountRepository } from "@contexts/identity/infrastructure/prisma-account.repository";
@@ -44,6 +47,7 @@ import { DemoCleanupCron } from "@contexts/identity/interface/demo-cleanup.cron"
 import { AdminGuard } from "@contexts/identity/interface/guards/admin.guard";
 import { SyntheticIpGuard } from "@contexts/identity/interface/guards/synthetic-ip.guard";
 import { DemoQuotaInterceptor } from "@contexts/identity/interface/interceptors/demo-quota.interceptor";
+import { KeepsakeCron } from "@contexts/identity/interface/keepsake.cron";
 import { SyntheticAccountsController } from "@contexts/identity/interface/synthetic-accounts.controller";
 import { UsersController } from "@contexts/identity/interface/users.controller";
 import { Global, Module } from "@nestjs/common";
@@ -76,6 +80,8 @@ import { ActivityLog } from "@shared-kernel/activity-log";
     DemoMailboxesService,
     DemoQuotasService,
     DemoCleanupCron,
+    KeepsakeNewsService,
+    KeepsakeCron,
     DemoActivityService,
     { provide: ActivityLog, useExisting: DemoActivityService },
     { provide: DemoActivityRepository, useClass: PrismaDemoActivityRepository },
@@ -88,6 +94,7 @@ import { ActivityLog } from "@shared-kernel/activity-log";
     { provide: DemoAccountRepository, useClass: PrismaDemoAccountRepository },
     { provide: DemoSecrets, useClass: CryptoDemoSecrets },
     { provide: MailboxHost, useClass: PostwellMailboxHost },
+    { provide: Keepsake, useClass: KeepsakeOverHttp },
     { provide: WelcomeMailer, useClass: SmtpWelcomeMailer },
     { provide: DemoLinkThrottle, useClass: RedisDemoLinkThrottle },
     { provide: DemoQuotaLedger, useClass: PrismaDemoQuotaLedger },

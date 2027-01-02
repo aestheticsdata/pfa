@@ -38,6 +38,12 @@ const mailMessage = (rule: string) => ({
   message: `$property must be ${rule}: the POSTWELL_* settings and MAIL_FROM are set all together or not at all`,
 });
 
+/** The owner's registry of accounts (PFA-358): both or none, an empty one counting as missing. */
+const withKeepsake = (vars: EnvironmentVariables) => Boolean(vars.KEEPSAKE_URL || vars.KEEPSAKE_KEY);
+const keepsakeMessage = (rule: string) => ({
+  message: `$property must be ${rule}: KEEPSAKE_URL and KEEPSAKE_KEY are set together or not at all`,
+});
+
 /**
  * Every variable the API reads (PFA-264), checked when the app starts. Read them through
  * `env` (`@config/env`), never `process.env`. `.env.example` documents each one.
@@ -158,6 +164,18 @@ class EnvironmentVariables {
   @ValidateIf(withMail)
   @IsEmail({}, mailMessage("an email address"))
   MAIL_FROM?: string;
+
+  /** Keepsake, told about the demo accounts (PFA-358); unset = nobody is told. */
+  @ValidateIf(withKeepsake)
+  @IsUrl(
+    { protocols: ["http", "https"], require_tld: false, require_protocol: true },
+    keepsakeMessage("an http(s) URL"),
+  )
+  KEEPSAKE_URL?: string;
+
+  @ValidateIf(withKeepsake)
+  @IsNotEmpty(keepsakeMessage("set"))
+  KEEPSAKE_KEY?: string;
 }
 
 /** Stops the start-up on the first look at the environment, naming every variable at fault. */

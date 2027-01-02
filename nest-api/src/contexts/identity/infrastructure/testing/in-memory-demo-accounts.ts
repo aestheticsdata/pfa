@@ -7,6 +7,8 @@ import type {
   DemoProvisioning,
 } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type { KeptMailbox, MailboxKept } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
+import type { WaitingNews } from "@contexts/identity/domain/interfaces/keepsakeTypes";
+import { nextMoment } from "@contexts/identity/domain/keepsake";
 import { DemoAccountRepository } from "@contexts/identity/domain/ports/demo-account.repository";
 import { DemoSecrets } from "@contexts/identity/domain/ports/demo-secrets";
 import { ROLE } from "@contexts/identity/domain/role";
@@ -26,6 +28,9 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
   readonly erased: string[] = [];
   /** The password hashes a new password set, by user id. */
   readonly passwordHashes = new Map<string, string>();
+  /** When each account that Keepsake still has to hear of last changed (PFA-358); null: never told, no moment yet. */
+  readonly waiting = new Map<string, Date | null>();
+  private readonly changedAt = new Map<string, Date>();
 
   constructor(private readonly accounts: InMemoryAccountRepository) {
     super();
@@ -50,12 +55,14 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
   async provision(account: Account, { demo, today }: DemoProvisioning): Promise<void> {
     await this.accounts.add(account);
     this.rows.push(DemoAccount.restore(demo));
+    this.markChanged(demo.id);
     this.seeded.push({ userId: account.snapshot().id, today });
   }
 
   async save(demo: DemoAccount): Promise<void> {
     const index = this.rows.findIndex((row) => row.id === demo.id);
     this.rows[index] = DemoAccount.restore(demo.snapshot());
+    this.markChanged(demo.id);
   }
 
   async topUpSampleData(id: string, today: Date): Promise<number> {
@@ -87,6 +94,7 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
       tokenHash: `erased:${id}`,
       mailbox: state.mailbox && { ...NO_MAILBOX_DETAILS, id: state.mailbox.id },
     });
+    if (!state.deletedAt) this.markChanged(id);
     return userId;
   }
 
@@ -103,6 +111,7 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
     const at = this.accounts.accounts.findIndex((account) => account.snapshot().id === userId);
     this.accounts.accounts[at] = Account.restore({ ...user.snapshot(), passwordHash });
     this.rows[index] = DemoAccount.restore({ ...state, passwordCipher });
+    this.markChanged(id);
   }
 
   async keepMailbox(id: string, mailbox: KeptMailbox): Promise<MailboxKept> {
@@ -114,6 +123,7 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
       mailbox: isDeleted ? { ...NO_MAILBOX_DETAILS, id: mailbox.id } : mailbox,
     });
     if (isDeleted) return MAILBOX_KEPT.accountDeleted;
+    if (state.mailbox?.id !== mailbox.id) this.markChanged(id);
     return state.mailbox ? MAILBOX_KEPT.again : MAILBOX_KEPT.first;
   }
 
@@ -126,7 +136,29 @@ export class InMemoryDemoAccountRepository extends DemoAccountRepository {
   async markFirstUse(id: string, at: Date): Promise<void> {
     const index = this.rows.findIndex((row) => row.id === id);
     const state = this.rows[index].snapshot();
-    if (!state.firstUsedAt) this.rows[index] = DemoAccount.restore({ ...state, firstUsedAt: at });
+    if (state.firstUsedAt) return;
+    this.rows[index] = DemoAccount.restore({ ...state, firstUsedAt: at });
+    this.markChanged(id);
+  }
+
+  async waitingNews(now: Date): Promise<WaitingNews[]> {
+    return (await this.all()).flatMap((demo) => {
+      const known = this.waiting.get(demo.id);
+      if (known === undefined) return [];
+      const changedAt = known ?? now;
+      this.waiting.set(demo.id, changedAt);
+      return [{ demo, changedAt }];
+    });
+  }
+
+  async newsSettled(id: string, changedAt: Date): Promise<void> {
+    if (this.waiting.get(id)?.getTime() === changedAt.getTime()) this.waiting.delete(id);
+  }
+
+  private markChanged(id: string): void {
+    const moment = nextMoment(this.changedAt.get(id) ?? null, new Date());
+    this.changedAt.set(id, moment);
+    this.waiting.set(id, moment);
   }
 }
 

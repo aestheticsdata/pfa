@@ -2,8 +2,12 @@ import type { Account } from "@contexts/identity/domain/account";
 import type { DemoAccount } from "@contexts/identity/domain/demo-account";
 import type { DemoPasswordSecret, DemoProvisioning } from "@contexts/identity/domain/interfaces/demoAccountTypes";
 import type { KeptMailbox, MailboxKept } from "@contexts/identity/domain/interfaces/demoMailboxTypes";
+import type { WaitingNews } from "@contexts/identity/domain/interfaces/keepsakeTypes";
 
-/** The recruiter demo accounts (PFA-337): their rows, and the creation of one with its data. */
+/**
+ * The recruiter demo accounts (PFA-337): their rows, and the creation of one with its data. Each change that
+ * Keepsake shows (PFA-358) also marks the row, in the same transaction: its news then waits to be sent.
+ */
 export abstract class DemoAccountRepository {
   /** Every row, the deleted ones included: a handful at most, so the rules run in memory. */
   abstract all(): Promise<DemoAccount[]>;
@@ -46,4 +50,8 @@ export abstract class DemoAccountRepository {
   abstract forgetMailbox(id: string, mailboxId: string): Promise<void>;
   /** Sets `firstUsedAt` only if it is still empty, so two first visits at once start one lifetime. */
   abstract markFirstUse(id: string, at: Date): Promise<void>;
+  /** The accounts that Keepsake still has to hear of, the deleted ones too. One never told before changed `now`. */
+  abstract waitingNews(now: Date): Promise<WaitingNews[]>;
+  /** That news needs no more sending. A change made meanwhile still waits. */
+  abstract newsSettled(id: string, changedAt: Date): Promise<void>;
 }
